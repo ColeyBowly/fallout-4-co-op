@@ -52,10 +52,15 @@ function Get-LeakPatterns {
 		Where-Object { $_ -and $_.Length -ge 3 } | Select-Object -Unique
 }
 
+# Texts of ours that hold a user name by chance, taken out before the scan: the repository's public address, and "paste with
+# Ctrl+V" in Portuguese (lang\pt-br.txt). Whole phrases, so the name anywhere else is still refused.
+$LeakScanAllowed = @('ColeyBowly/fallout-4-co-op', 'ou cole com Ctrl+V')
+
 # The patterns found in $Bytes as 8-bit text or as UTF-16LE (at either byte alignment), ignoring case.
 function Find-Leaks([byte[]]$Bytes, [string[]]$Patterns) {
 	$latin1 = [Text.Encoding]::GetEncoding(28591)  # one char per byte, so binaries search as text
 	$text = $latin1.GetString($Bytes)
+	foreach ($phrase in $LeakScanAllowed) { $text = $text.Replace($phrase, '') }
 	foreach ($pattern in $Patterns) {
 		$wide = $latin1.GetString([Text.Encoding]::Unicode.GetBytes($pattern))
 		if ($text.IndexOf($pattern, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
@@ -69,6 +74,11 @@ function Find-Leaks([byte[]]$Bytes, [string[]]$Patterns) {
 function Assert-LeakScanWorks {
 	foreach ($probe in @([Text.Encoding]::Unicode.GetBytes("MZ`0C:\Users\x\src"), [Text.Encoding]::ASCII.GetBytes("MZ`0C:\Users\x\src"))) {
 		if (-not (Find-Leaks $probe @('Users\'))) { throw 'The leak scan missed a profile path in its own self-test' }
+	}
+	$allowed = $LeakScanAllowed -join ' '
+	if (Find-Leaks ([Text.Encoding]::ASCII.GetBytes($allowed)) @('cole')) { throw 'The leak scan refused an allowed phrase in its own self-test' }
+	foreach ($leak in 'D:\cole\src', 'by Cole', 'ColeyBowly') {
+		if (-not (Find-Leaks ([Text.Encoding]::ASCII.GetBytes("$allowed $leak")) @('cole'))) { throw "The leak scan missed '$leak' beside an allowed phrase in its own self-test" }
 	}
 }
 
