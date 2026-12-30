@@ -179,6 +179,27 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - Not tested: anyone really talking to anyone (both copies share a Steam account), open mic and mic test with a real microphone in the game (the
   room was silent, so Steam gave nothing), and how any of it sounds.
 
+### Walking Vault 111 together
+- Setup: two real games on one PC, host and friend, driven by the dev channel's virtual pad and pictures of both windows.
+- Fixed: the gear door opened only for the player who used the console. Now it opens for both. Seen twice with the friend at the console and
+  once with the host: the other game's glass, klaxon, lights and door follow, and its console is dead afterwards.
+- Fixed: a new name could give the character a new ID, and the host's session restarted on it. Seen: the host renamed Ann to Bea and the friend
+  Cas to Dee. Both got a new ID, the friend stayed joined, the host's session went on in the new ID's file (the old one is kept), and each
+  one's save made under the new ID loaded in the session without a question. A first name keeps the ID.
+- Fixed: the clean Pip-Boy never reached the player who didn't use the console; the script calls did nothing. It is now given and put on by
+  console commands, and the dusty one goes last. Seen once, for the friend after the host opened the door: all three steps within about 1.5 s
+  of closing the Pip-Boy, which opens normally afterwards.
+- Known leftover: "Pip-Boy was equipped" and "Pipboy Removed" show in the corner then.
+- Seen: both walked from the open door to the lift and stood on it with the exit question; the first names and SPECIAL were set at that
+  question. The host left first, the friend 4 minutes later. Out of Time's 10 and 15 came for each on their own arrival at the surface.
+- Not played, but set by console or dev command: both were put in the door's room with `setpos` and `setstage 1CC2A 3`; the console was started
+  with the dev `activate`; radroaches there were killed by console; the later names (Bea, Dee) came from `showspecialmenu` on the surface.
+- Not tested: leaving on the lift at the same moment; reaching the lift without a Pip-Boy; the clean Pip-Boy for a host; what one player sees of
+  the other riding up.
+- Open: the friend's arrival at the surface wasn't like the host's. They slid about 170 units aside, dropped about 300 and rode the platform
+  up; the host stood still at the top. Which of the two the game does alone isn't known yet.
+- Open: once, one of the two test games was gone right after its start, with no crash report. The next start was fine.
+
 ### Next
 1. A session with a friend over Steam.
 2. Walk the vault from pod to lift with two players.

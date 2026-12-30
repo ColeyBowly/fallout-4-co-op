@@ -47,6 +47,8 @@ namespace
 				} else if (act == Act::kGive) {
 					look.hasPipboy = true;
 				} else if (act == Act::kWear) {
+					look.wearsPipboy = true;
+				} else if (act == Act::kDrop) {
 					look.hasDusty = false;
 				}
 			}
@@ -70,7 +72,7 @@ TEST("vault door: a friend at the console lifts our glass, their press is ours, 
 	CHECK(game.did.size() == 2);  // no Pip-Boy yet
 	game.look.pipboyTaken = true;
 	game.Run(30s);
-	CHECK((game.did == std::vector{ Act::kGlass, Act::kPress, Act::kGive, Act::kWear }));
+	CHECK((game.did == std::vector{ Act::kGlass, Act::kPress, Act::kGive, Act::kWear, Act::kDrop }));
 }
 
 TEST("vault door: opened before we came, it opens once the vault has been loaded a moment, glass first")
@@ -147,13 +149,39 @@ TEST("vault door: reaching the lift without a Pip-Boy gives it, and one put on a
 	Game game;
 	game.look.pressed = game.look.moving = game.look.atLift = true;
 	game.Run(10s);
-	CHECK((game.did == std::vector{ Act::kGive, Act::kWear }));
+	CHECK((game.did == std::vector{ Act::kGive, Act::kWear, Act::kDrop }));
 
 	Game worn;
-	worn.look.pressed = worn.look.moving = worn.look.pipboyTaken = worn.look.hasPipboy = true;
+	worn.look.pressed = worn.look.moving = worn.look.pipboyTaken = worn.look.hasPipboy = worn.look.wearsPipboy = true;
 	worn.look.hasDusty = false;
 	worn.Run(10s);
 	CHECK(worn.did.empty());
+}
+
+TEST("vault door: the dusty Pip-Boy stays until the clean one is on the arm, and a step that never takes is given up")
+{
+	Book book;
+	auto look = InVault();
+	look.pressed = look.moving = look.pipboyTaken = true;
+	auto       now = T0;
+	const auto run = [&] {
+		std::vector<Act> did;
+		for (int i = 0; i < 120; ++i, now += 500ms) {
+			if (const auto act = book.See(look, now); act != Act::kNone) {
+				did.push_back(act);
+			}
+		}
+		return did;
+	};
+	CHECK((run() == std::vector{ Act::kGive, Act::kGive, Act::kGive }));  // the call that did nothing in the real game
+	look.hasPipboy = true;
+	CHECK((run() == std::vector{ Act::kWear, Act::kWear, Act::kWear }));  // never the dusty one gone meanwhile
+	look.wearsPipboy = true;
+	CHECK((run() == std::vector{ Act::kDrop, Act::kDrop, Act::kDrop }));
+	look.hasDusty = false;
+	CHECK(run().empty());
+	look.wearsPipboy = false;  // taken off by our player
+	CHECK(run().empty());
 }
 
 TEST("vault door: a new character alone in the vault keeps it shut, and one still in the pod gets the friend's press once out")

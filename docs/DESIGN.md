@@ -5038,7 +5038,8 @@ the other stood before a shut, silent door. MQ102's 7 (at the console) and 9 (th
 (`StageRules::IsVaultDoor`; the server takes them, `QuestSync` never sees them). On a friend's 7 our panel's glass lifts, on
 their 9 our game plays the button: the klaxon's sound and our own 9, whose panel animation opens the door with its lights as
 the game does it. Our console is dead after that. The clean Pip-Boy, which the console's 7 gives, is given once our player has
-taken theirs from the skeleton, or as they reach the lift without. Kept by the server as any stage, so a player who dies and
+taken theirs from the skeleton, or as they reach the lift without: given, then worn, and only then the dusty one goes, each step
+once the one before is seen done and at most three times (`VaultDoor::Book`). Kept by the server as any stage, so a player who dies and
 loads the pod's save finds the door opening again. While our own player is at the console theirs goes on, for up to 30 s.
 What a player in the opening picks up off the floor is not reported (`MatchPickups`): there is one pistol, and each needs one.
 With no friend in the vault it stays the player's own as before: somebody new who joins a session long under way

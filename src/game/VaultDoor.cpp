@@ -37,24 +37,29 @@ namespace VaultDoor
 			return static_cast<std::int32_t>(count);
 		}
 
+		bool Wears(RE::PlayerCharacter* a_player, std::uint32_t a_item)
+		{
+			const auto list = a_player->inventoryList;
+			if (!list) {
+				return false;
+			}
+			RE::BSAutoReadLock l{ list->rwLock };
+			for (auto& entry : list->data) {
+				if (entry.object && entry.object->GetFormID() == a_item) {
+					for (auto stack = entry.stackData.get(); stack; stack = stack->nextStack.get()) {
+						if (stack->IsEquipped()) {
+							return true;
+						}
+					}
+				}
+			}
+			return false;
+		}
+
 		void Play(std::uint32_t a_ref, const char* a_animation)
 		{
 			if (const auto ref = SaveGuard::LookUp<RE::TESObjectREFR>(a_ref)) {
 				Papyrus::CallMethod(ref, "ObjectReference", "PlayAnimation", true, RE::BSFixedString{ a_animation });
-			}
-		}
-
-		// The player's AddItem, EquipItem or RemoveItem with one item: its script object, then a_rest's arguments.
-		void ItemCall(RE::PlayerCharacter* a_player, std::string_view a_function, std::uint32_t a_item, const std::function<void(RE::BSScrapArray<RE::BSScript::Variable>&)>& a_rest)
-		{
-			const auto armor = RE::TESForm::GetFormByID<RE::TESObjectARMO>(a_item);
-			const auto item = armor ? Papyrus::BoundObject(armor, "Armor", true) : nullptr;
-			const auto self = Papyrus::BoundObject(static_cast<RE::Actor*>(a_player), "Actor", true);
-			if (!item || !self || !Papyrus::CallOn(self, a_function, [&](RE::BSScrapArray<RE::BSScript::Variable>& a_args) {
-					a_args.emplace_back() = item;
-					a_rest(a_args);
-				})) {
-				REX::WARN("VaultDoor: could not call {} for {:08X}", a_function, a_item);
 			}
 		}
 
@@ -97,21 +102,20 @@ namespace VaultDoor
 			case Act::kGive:
 				++given;
 				REX::INFO("VaultDoor: a friend used the console for us; giving our player the clean Pip-Boy it would have");
-				ItemCall(a_player, "AddItem", PIPBOY, [](auto& a_args) {
-					a_args.emplace_back() = std::int32_t{ 1 };
-					a_args.emplace_back() = true;  // silent
-				});
+				// By the console: the script's own AddItem, called from here, did nothing in the real game (2026-12-30), though the VM
+				// took the call. The last 1 keeps it out of the corner of the screen. (equipitem with such arguments equips nothing.)
+				ConsoleQueue::Run(std::format("player.additem {:08X} 1 1", PIPBOY));
 				break;
 			case Act::kWear:
-				ItemCall(a_player, "EquipItem", PIPBOY, [](auto& a_args) {
-					a_args.emplace_back() = false;
-					a_args.emplace_back() = true;  // silent
-				});
-				ItemCall(a_player, "RemoveItem", PIPBOY_DUSTY, [](auto& a_args) {
-					a_args.emplace_back() = std::int32_t{ 1 };
-					a_args.emplace_back() = true;  // silent
-					a_args.emplace_back();         // to nobody
-				});
+				ConsoleQueue::Run(std::format("player.equipitem {:08X}", PIPBOY));
+				break;
+			case Act::kDrop:
+				// Known leftover: it says "Pipboy Removed" in the corner of the screen, after "Pip-Boy was equipped" from the step
+				// before (two real games, 2026-12-30). The console's removeitem says the same.
+				if (const auto dusty = RE::TESForm::GetFormByID<RE::TESBoundObject>(PIPBOY_DUSTY)) {
+					RE::TESObjectREFR::RemoveItemData data{ dusty, 1 };
+					a_player->RemoveItem(data);
+				}
 				break;
 			case Act::kNone:
 				break;
@@ -155,6 +159,7 @@ namespace VaultDoor
 			look.atLift = talk && QuestStageLayout::IsStageDone(talk, AT_LIFT);
 			if (look.pressed && !look.panelUsed) {
 				look.hasPipboy = Held(player, PIPBOY) > 0;
+				look.wearsPipboy = Wears(player, PIPBOY);
 				look.hasDusty = Held(player, PIPBOY_DUSTY) > 0;
 			}
 		}

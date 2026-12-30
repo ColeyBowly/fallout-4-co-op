@@ -40,6 +40,7 @@ namespace VaultDoor
 		bool pressed = false;       // 9
 		bool atLift = false;        // our player has reached the lift (DialogueVault111 97)
 		bool hasPipboy = false;     // the clean one
+		bool wearsPipboy = false;   // ... on the arm
 		bool hasDusty = false;
 	};
 
@@ -52,7 +53,8 @@ namespace VaultDoor
 		kPress,      // a friend pressed the button: so does ours, and our console is done with
 		kForce,      // the panel's animation never came to its end: open the door without it
 		kGive,       // the clean Pip-Boy
-		kWear,       // ... on the arm, and the dusty one gone
+		kWear,       // ... on the arm
+		kDrop,       // ... and the dusty one gone, only then: an arm without either has no Pip-Boy to open
 	};
 
 	class Book
@@ -62,7 +64,8 @@ namespace VaultDoor
 		static constexpr auto GLASS = std::chrono::seconds(2);       // the glass takes this long to lift (the game's other vault consoles wait as long)
 		static constexpr auto OWN = std::chrono::seconds(30);        // our player's own time at the console, before a friend's press opens ours all the same
 		static constexpr auto STUCK = std::chrono::seconds(12);      // the button down, and the door not moving this long after
-		static constexpr auto GIVE_AGAIN = std::chrono::seconds(5);  // an item asked for and not seen
+		static constexpr auto GIVE_AGAIN = std::chrono::seconds(5);  // an item's step asked for and not seen
+		static constexpr int  GIVE_TRIES = 3;                        // each step this often, then our player keeps what they have
 
 		// A friend's stage, now or before we joined.
 		void TakePanel() { friendAtPanel = true; }
@@ -142,21 +145,29 @@ namespace VaultDoor
 			if (!a_look.pipboyTaken && !a_look.atLift) {
 				return Act::kNone;
 			}
-			if (a_look.hasPipboy && !a_look.hasDusty && !wearDue) {
+			// One step at a look, each once the one before is seen done.
+			const auto step = !a_look.hasPipboy ? Act::kGive : !a_look.wearsPipboy ? Act::kWear : a_look.hasDusty ? Act::kDrop : Act::kNone;
+			if (step != itemStep) {
+				itemStep = step;
+				itemTries = 0;
+			} else if (askedAt && a_now - *askedAt < GIVE_AGAIN) {
 				return Act::kNone;
 			}
-			if (askedAt && a_now - *askedAt < (a_look.hasPipboy && wearDue ? Clock::duration{} : GIVE_AGAIN)) {
+			if (step == Act::kNone || itemTries >= GIVE_TRIES || itemsDone) {
+				itemsDone |= step == Act::kNone;  // from now on it is theirs, to take off too
 				return Act::kNone;
 			}
+			++itemTries;
 			askedAt = a_now;
-			wearDue = !a_look.hasPipboy;
-			return a_look.hasPipboy ? Act::kWear : Act::kGive;
+			return step;
 		}
 
 		bool                             friendAtPanel = false, friendPressed = false;
 		bool                             toldPanel = false, toldDoor = false;
 		bool                             forced = false;
-		bool                             wearDue = false;  // the clean one was given here, and isn't on the arm yet
+		bool                             itemsDone = false;
+		Act                              itemStep = Act::kNone;
+		int                              itemTries = 0;
 		std::optional<Clock::time_point> loadedSince, ownSince, pressedSince, glassAt, pressAt, askedAt;
 	};
 
