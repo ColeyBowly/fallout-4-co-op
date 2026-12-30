@@ -1,5 +1,8 @@
 # Agent Instructions
 
+> **This copy belongs to Cole's project. Read CLAUDE.md first: its rules win.** The rules below are upstream's. Their merge,
+> release, publishing, tracker and rig rules do not apply here.
+
 ## Project rules (every agent, every tool)
 
 These are the maintainer's standing wishes. They hold for Claude Code, Codex, cloud sessions, API harnesses and
