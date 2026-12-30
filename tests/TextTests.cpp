@@ -365,11 +365,11 @@ TEST("text: every English key is unique and gives the literal the mod showed bef
 		{ "quests.ask_no", {}, "No, keep them separate" },
 		{ "host.err_back", {}, "the shared world is still being put back, it tries again in a moment" },
 		{ "world.history_full", { { "percent", 85 } }, "Multiplayer: the session's shared history is 85% full; loot and kill sharing stop at 100%. The host can start a fresh session by removing the session file (see the docs)" },
-		{ "reject.not_client", {}, "Not an F4Multiplayer client" },
+		{ "reject.not_client", {}, "F4Multiplayer and Sole Survivors cannot play together. Install the same mod on both PCs." },
 		{ "reject.game_version", { { "session", "1.11.240" }, { "you", "1.11.191" } }, "This session plays Fallout 4 1.11.240 and you have 1.11.191. Everyone needs the same version of the game." },
-		{ "reject.version_older", { { "host", "0.22" }, { "you", "0.23.1" } }, "The host has F4Multiplayer 0.22 and you have 0.23.1. Both players need the same version: the host should update to the latest from the Nexus Files tab, and remove or disable the old copy in the mod manager or Data\\F4SE\\Plugins." },
-		{ "reject.version_older_unknown", { { "you", "0.23.1" } }, "The host has an older F4Multiplayer than your 0.23.1. Both players need the same version: the host should update to the latest from the Nexus Files tab, and remove or disable the old copy in the mod manager or Data\\F4SE\\Plugins." },
-		{ "reject.version_newer", { { "host", "0.24.0" }, { "you", "0.23.1" } }, "The host has F4Multiplayer 0.24.0 and you have 0.23.1. Both players need the same version: update to the latest from the Nexus Files tab, and remove or disable the old copy in the mod manager or Data\\F4SE\\Plugins." },
+		{ "reject.version_older", { { "host", "0.22" }, { "you", "0.23.1" } }, "The host has Sole Survivors 0.22 and you have 0.23.1. Both players need the same version: the host should update to the latest release, and remove or disable the old copy in the mod manager or Data\\F4SE\\Plugins." },
+		{ "reject.version_older_unknown", { { "you", "0.23.1" } }, "The host has an older Sole Survivors than your 0.23.1. Both players need the same version: the host should update to the latest release, and remove or disable the old copy in the mod manager or Data\\F4SE\\Plugins." },
+		{ "reject.version_newer", { { "host", "0.24.0" }, { "you", "0.23.1" } }, "The host has Sole Survivors 0.24.0 and you have 0.23.1. Both players need the same version: update to the latest release, and remove or disable the old copy in the mod manager or Data\\F4SE\\Plugins." },
 		{ "reject.password", {}, "Wrong password" },
 		{ "reject.host_not_ready", {}, "The host isn't in the game yet" },
 		{ "reject.full", {}, "Server is full" },
@@ -761,6 +761,10 @@ TEST("text: every English key is unique and gives the literal the mod showed bef
 		{ "report.after_problem", { { "file", "F4Multiplayer-report-2026-11-29_10-15-00.txt" } },
 			"Multiplayer: the game crashed or froze, so a bug report is ready to attach: F4Multiplayer-report-2026-11-29_10-15-00.txt, next to F4Multiplayer.log." },
 		{ "report.failed", {}, "Multiplayer: the bug report couldn't be written (F4Multiplayer.log says why)" },
+		{ "menu.report_folder", {}, "Open report folder" },
+		{ "menu.report_page", {}, "Open bug report form" },
+		{ "menu.report_privacy", {}, "Known Steam names, email addresses and Windows user and computer names are removed. Steam IDs are replaced and IP addresses masked. Review the text before attaching it. Nothing is posted automatically." },
+		{ "menu.report_ready", {}, "View saved bug report" },
 		{ "menu.report_written", {}, "Bug report written" },
 		{ "menu.report_written_text", { { "file", "F4Multiplayer-report-2026-11-29_10-15-00.txt" } },
 			"F4Multiplayer-report-2026-11-29_10-15-00.txt is next to F4Multiplayer.log, in Documents/My Games/Fallout4/F4SE. Attach that one file to your bug report." },
@@ -782,7 +786,7 @@ TEST("text: every English key is unique and gives the literal the mod showed bef
 		{ "report.stage_no_answer", { { "player", "Ann" } }, "Ann: didn't answer" },
 		{ "report.asks", { { "player", "Ann" }, { "key", "F1" } }, "Multiplayer: Ann asks for your log for a bug report. Open the menu (F1) to answer." },
 		{ "menu.report_asks", { { "player", "Ann" } }, "Ann asks for your log" },
-		{ "menu.report_ask", { { "player", "Ann" } }, "Ann is writing a bug report and asks for your log too.\n\nIt holds the F4Multiplayer logs of this launch and the last, your newest crash and hang reports, and your list of mods. Names, Steam IDs, addresses and your Windows user name are taken out first. Ann gets it and may post it publicly.\n\nA copy of exactly what is sent is saved next to your F4Multiplayer.log." },
+		{ "menu.report_ask", { { "player", "Ann" } }, "Ann is writing a bug report and asks for your log too.\n\nIt holds the Sole Survivors logs of this launch and the last, your newest crash and hang reports, and your list of mods. Names, Steam IDs, addresses and your Windows user name are taken out first. Ann gets it and may post it publicly.\n\nA copy of exactly what is sent is saved next to your F4Multiplayer.log." },
 		{ "menu.report_dont_send", {}, "Don't send" },
 		{ "menu.report_send", {}, "Send" },
 		{ "menu.report_sending_text", { { "player", "Ann" }, { "file", "F4Multiplayer-report-2026-12-24_10-00-00-sent.txt" } }, "Your log goes to Ann now, a little at a time while you play. The copy is F4Multiplayer-report-2026-12-24_10-00-00-sent.txt, next to F4Multiplayer.log." },
@@ -935,27 +939,27 @@ TEST("text: every English key is unique and gives the literal the mod showed bef
 		{ "mods.order", {}, "In another place in your load order (no need to change these):" },
 		{ "mods.light_here", { { "name", "A.esp" } }, "A.esp (light in your game, full in the host's)" },
 		{ "mods.full_here", { { "name", "A.esp" } }, "A.esp (full in your game, light in the host's)" },
-		{ "startup.title", {}, "F4Multiplayer is off" },
+		{ "startup.title", {}, "Sole Survivors is off" },
 		{ "startup.old_gen", { { "need", "1.11.240" }, { "have", "1.10.163" } },
-			"F4Multiplayer needs Fallout 4 1.11.240 (the next-gen update), and this game is 1.10.163, the old-gen version (a downgraded game?). The mod is off for this launch. Update Fallout 4 in Steam, with the F4SE and the Address Library file made for 1.11.240, or remove F4Multiplayer." },
+			"Sole Survivors needs Fallout 4 1.11.240 (the next-gen update), and this game is 1.10.163, the old-gen version (a downgraded game?). The mod is off for this launch. Update Fallout 4 in Steam, with the F4SE and the Address Library file made for 1.11.240, or remove Sole Survivors." },
 		{ "startup.older_game", { { "need", "1.11.240" }, { "have", "1.11.191" } },
-			"F4Multiplayer needs Fallout 4 1.11.240, and this game is 1.11.191. The mod is off for this launch. Update Fallout 4 in Steam to 1.11.240, with the F4SE and the Address Library file made for it." },
+			"Sole Survivors needs Fallout 4 1.11.240, and this game is 1.11.191. The mod is off for this launch. Update Fallout 4 in Steam to 1.11.240, with the F4SE and the Address Library file made for it." },
 		{ "startup.newer_game", { { "need", "1.11.240" }, { "have", "1.11.250" } },
-			"F4Multiplayer needs Fallout 4 1.11.240, and this game is 1.11.250, newer than this F4Multiplayer knows. The mod is off for this launch. Look for an F4Multiplayer update on the Nexus Files tab." },
+			"Sole Survivors needs Fallout 4 1.11.240, and this game is 1.11.250, newer than this Sole Survivors knows. The mod is off for this launch. Look for a Sole Survivors update." },
 		{ "startup.no_library", { { "need", "1.11.240" }, { "file", "version-1-11-240-0.bin" } },
-			"F4Multiplayer needs the Address Library for F4SE Plugins, its file for Fallout 4 1.11.240: version-1-11-240-0.bin is not in Data\\F4SE\\Plugins. The mod is off for this launch. Install the Address Library's file for 1.11.240 (enable and deploy it in your mod manager), then start the game again." },
+			"Sole Survivors needs the Address Library for F4SE Plugins, its file for Fallout 4 1.11.240: version-1-11-240-0.bin is not in Data\\F4SE\\Plugins. The mod is off for this launch. Install the Address Library's file for 1.11.240 (enable and deploy it in your mod manager), then start the game again." },
 		{ "startup.library_other", { { "need", "1.11.240" }, { "file", "version-1-11-240-0.bin" }, { "have", "1.11.191" } },
-			"F4Multiplayer needs the Address Library's file for Fallout 4 1.11.240 (version-1-11-240-0.bin), but Data\\F4SE\\Plugins has it only for 1.11.191. The mod is off for this launch. Install the Address Library's file for 1.11.240 (enable and deploy it in your mod manager), then start the game again." },
+			"Sole Survivors needs the Address Library's file for Fallout 4 1.11.240 (version-1-11-240-0.bin), but Data\\F4SE\\Plugins has it only for 1.11.191. The mod is off for this launch. Install the Address Library's file for 1.11.240 (enable and deploy it in your mod manager), then start the game again." },
 		{ "startup.library_damaged", { { "need", "1.11.240" }, { "file", "version-1-11-240-0.bin" } },
-			"The Address Library file version-1-11-240-0.bin in Data\\F4SE\\Plugins is cut off or empty. F4Multiplayer is off for this launch. Download the Address Library's file for 1.11.240 again, then start the game again." },
+			"The Address Library file version-1-11-240-0.bin in Data\\F4SE\\Plugins is cut off or empty. Sole Survivors is off for this launch. Download the Address Library's file for 1.11.240 again, then start the game again." },
 		{ "startup.engine_differs", { { "need", "1.11.240" }, { "have", "1.11.191" } },
-			"F4Multiplayer can't run safely in this version of Fallout 4 (1.11.191): some of the game's code it needs is different or missing. The mod is off for this launch, so your saves are not at risk. F4Multiplayer is tested with Fallout 4 1.11.240." },
+			"Sole Survivors can't run safely in this version of Fallout 4 (1.11.191): some of the game's code it needs is different or missing. The mod is off for this launch, so your saves are not at risk. Sole Survivors is tested with Fallout 4 1.11.240." },
 		{ "startup.old_f4se", { { "need", "0.7.1" }, { "have", "0.7.0" } },
-			"F4Multiplayer needs a newer F4SE than 0.7.0 in this version of Fallout 4: at least 0.7.1. The mod is off for this launch. Install the newest F4SE made for your version of the game, then start the game again." },
+			"Sole Survivors needs a newer F4SE than 0.7.0 in this version of Fallout 4: at least 0.7.1. The mod is off for this launch. Install the newest F4SE made for your version of the game, then start the game again." },
 		{ "startup.experimental", { { "need", "1.11.240" }, { "have", "1.11.191" } },
-			"F4Multiplayer is experimental in Fallout 4 1.11.191: it is tested with 1.11.240 only. Some of it may be off, and F4Multiplayer.log says what." },
+			"Sole Survivors is experimental in Fallout 4 1.11.191: it is tested with 1.11.240 only. Some of it may be off, and F4Multiplayer.log says what." },
 		{ "startup.only_looked_at", { { "need", "1.11.240" }, { "have", "1.10.984" } },
-			"F4Multiplayer can't run in Fallout 4 1.10.984 yet: it is built for 1.11.240. It only compared this game's code with what it needs and wrote the result to F4Multiplayer.log, which helps us get there. The mod is off for this launch." },
+			"Sole Survivors can't run in Fallout 4 1.10.984 yet: it is built for 1.11.240. It only compared this game's code with what it needs and wrote the result to F4Multiplayer.log, which helps us get there. The mod is off for this launch." },
 		{ "startup.see_log", {}, "F4SE may then say that a plugin failed to load and ask whether to go on: choose the answer that keeps playing, and the game starts without the mod. F4Multiplayer.log in Documents\\My Games\\Fallout4\\F4SE says the same." },
 		{ "menu.session_options_joined", {}, "You are in a friend's session: their rules are the ones in play. These are yours, for a session you host." },
 		{ "menu.group_seeing", {}, "Friends you see" },
@@ -1134,8 +1138,8 @@ TEST("text: every English key is unique and gives the literal the mod showed bef
 TEST("text: a server's refusals read in the player's language, and a changed server's own text is shown as it came")
 {
 	English english;
+	CHECK(Text::Reject("Not an F4Multiplayer client") == "F4Multiplayer and Sole Survivors cannot play together. Install the same mod on both PCs.");
 	const std::vector<std::string> sent = {
-		"Not an F4Multiplayer client",
 		"Wrong password",
 		"The host isn't in the game yet",
 		"Server is full",
@@ -1160,10 +1164,10 @@ TEST("text: a server's refusals read in the player's language, and a changed ser
 		"reject.order_all = Alle brauchen dieselben Mods.\n"));
 	CHECK(Text::Reject("Wrong password") == "Falsches Passwort");
 	CHECK(Text::Reject("Server is full") == "Server is full");  // no German text: the English
-	CHECK(Text::Reject(sent[5]) == "Deine Ladereihenfolge ist anders.");
-	CHECK(Text::Reject(sent[7]) == "Deine Ladereihenfolge ist anders. Alle brauchen dieselben Mods.");
+	CHECK(Text::Reject(sent[4]) == "Deine Ladereihenfolge ist anders.");
+	CHECK(Text::Reject(sent[6]) == "Deine Ladereihenfolge ist anders. Alle brauchen dieselben Mods.");
 	// No German text for the texture sentence: it stays English.
-	CHECK(Text::Reject(sent[8]) == "Deine Ladereihenfolge ist anders. Texture plugins may differ only when they load last.");
+	CHECK(Text::Reject(sent[7]) == "Deine Ladereihenfolge ist anders. Texture plugins may differ only when they load last.");
 	CHECK(Text::Reject("Some refusal a changed server made up") == "Some refusal a changed server made up");
 	CHECK(Text::Reject("") == "");
 }
@@ -1224,6 +1228,7 @@ TEST("text: every language file holds only the mod's keys, with the placeholders
 		if (file.stem() != "en" && file.stem() != "en-gb") {
 			for (const auto& [key, translated] : table) {
 				static const std::set<std::string_view> KEPT = { "mainmenu.entry", "menu.hc_password_button", "menu.kb_ping", "party.ping_info", "party.tag_pipboy", "session.notice",
+					"menu.report_folder", "menu.report_page", "menu.report_privacy", "menu.report_ready",  // fork additions awaiting translation
 					"talk.busy" /* English in every file until translated (0.23.0) */ };
 				if (key.starts_with("key.") || KEPT.contains(key)) {
 					continue;
@@ -1461,23 +1466,23 @@ TEST("text: the package script ships no settings file, and the install guide nam
 TEST("text: a version mismatch names mod versions, never a number, and says who updates")
 {
 	English english;
-	const std::string hostUpdates = "Both players need the same version: the host should update to the latest from the Nexus Files tab, and remove or disable the old copy in the mod manager or Data\\F4SE\\Plugins.";
-	const std::string youUpdate = "Both players need the same version: update to the latest from the Nexus Files tab, and remove or disable the old copy in the mod manager or Data\\F4SE\\Plugins.";
+	const std::string hostUpdates = "Both players need the same version: the host should update to the latest release, and remove or disable the old copy in the mod manager or Data\\F4SE\\Plugins.";
+	const std::string youUpdate = "Both players need the same version: update to the latest release, and remove or disable the old copy in the mod manager or Data\\F4SE\\Plugins.";
 	// A server from 0.24.0 on names both versions; the client shows its own text for them.
-	CHECK(Text::Reject(VersionCheck::Refusal(true, "0.24.1", "0.25.0"), "0.25.0") == "The host has F4Multiplayer 0.24.1 and you have 0.25.0. " + hostUpdates);
-	CHECK(Text::Reject(VersionCheck::Refusal(false, "1.0.2", "0.24.3"), "0.24.3") == "The host has F4Multiplayer 1.0.2 and you have 0.24.3. " + youUpdate);
+	CHECK(Text::Reject(VersionCheck::Refusal(true, "0.24.1", "0.25.0"), "0.25.0") == "The host has Sole Survivors 0.24.1 and you have 0.25.0. " + hostUpdates);
+	CHECK(Text::Reject(VersionCheck::Refusal(false, "1.0.2", "0.24.3"), "0.24.3") == "The host has Sole Survivors 1.0.2 and you have 0.24.3. " + youUpdate);
 	// The English of the same, for the log.
-	CHECK(Text::Reject(VersionCheck::Refusal(false, "1.0.2", "0.24.3"), "0.24.3", true) == "The host has F4Multiplayer 1.0.2 and you have 0.24.3. " + youUpdate);
+	CHECK(Text::Reject(VersionCheck::Refusal(false, "1.0.2", "0.24.3"), "0.24.3", true) == "The host has Sole Survivors 1.0.2 and you have 0.24.3. " + youUpdate);
 
 	// A server at 0.23 or older says numbers: the host has the older version (ours is above all of them), named by the table.
 	const auto refusal = [](int a_server, int a_you) {
 		return std::format("Version mismatch: server uses protocol {}, you have {}. Install the same mod version.", a_server, a_you);
 	};
-	CHECK(Text::Reject(refusal(86, Protocol::HELLO_NUMBER), "0.24.0") == "The host has F4Multiplayer 0.23 and you have 0.24.0. " + hostUpdates);
-	CHECK(Text::Reject(refusal(62, Protocol::HELLO_NUMBER), "0.24.0") == "The host has F4Multiplayer 0.13.0 to 0.15.1 and you have 0.24.0. " + hostUpdates);
+	CHECK(Text::Reject(refusal(86, Protocol::HELLO_NUMBER), "0.24.0") == "The host has Sole Survivors 0.23 and you have 0.24.0. " + hostUpdates);
+	CHECK(Text::Reject(refusal(62, Protocol::HELLO_NUMBER), "0.24.0") == "The host has Sole Survivors 0.13.0 to 0.15.1 and you have 0.24.0. " + hostUpdates);
 	// A number older than the table's first line, or one no release used: the host's is just "older".
-	CHECK(Text::Reject(refusal(30, Protocol::HELLO_NUMBER), "0.24.0") == "The host has an older F4Multiplayer than your 0.24.0. " + hostUpdates);
-	CHECK(Text::Reject(refusal(80, Protocol::HELLO_NUMBER), "0.24.0") == "The host has an older F4Multiplayer than your 0.24.0. " + hostUpdates);
+	CHECK(Text::Reject(refusal(30, Protocol::HELLO_NUMBER), "0.24.0") == "The host has an older Sole Survivors than your 0.24.0. " + hostUpdates);
+	CHECK(Text::Reject(refusal(80, Protocol::HELLO_NUMBER), "0.24.0") == "The host has an older Sole Survivors than your 0.24.0. " + hostUpdates);
 	// Whatever the text, no number of the protocol's reaches the player.
 	for (const auto& reason : { refusal(86, 87), refusal(30, 87), std::string{ "Version mismatch: server uses protocol x, you have 87. Install the same mod version." } }) {
 		const auto shown = Text::Reject(reason, "0.24.0");
@@ -1493,9 +1498,9 @@ TEST("text: a version mismatch names mod versions, never a number, and says who 
 	CHECK(Text::Reject(VersionCheck::Refusal(true, "0.24.1", "0.25.0"), "0.25.0") == "Der Host hat 0.24.1, du 0.25.0.");
 	CHECK(Text::Reject(VersionCheck::Refusal(false, "0.25.0", "0.24.1"), "0.24.1") == "Der Host hat 0.25.0, du 0.24.1; aktualisiere.");
 	// ... and the log keeps the English.
-	CHECK(Text::Reject(VersionCheck::Refusal(true, "0.24.1", "0.25.0"), "0.25.0", true) == "The host has F4Multiplayer 0.24.1 and you have 0.25.0. " + hostUpdates);
+	CHECK(Text::Reject(VersionCheck::Refusal(true, "0.24.1", "0.25.0"), "0.25.0", true) == "The host has Sole Survivors 0.24.1 and you have 0.25.0. " + hostUpdates);
 	// No German text for the unknown-host case: the English.
-	CHECK(Text::Reject(refusal(30, Protocol::HELLO_NUMBER), "0.24.0") == "The host has an older F4Multiplayer than your 0.24.0. " + hostUpdates);
+	CHECK(Text::Reject(refusal(30, Protocol::HELLO_NUMBER), "0.24.0") == "The host has an older Sole Survivors than your 0.24.0. " + hostUpdates);
 }
 
 TEST("text: the protocol numbers are frozen, every one a release used is named, and this build's version parses")

@@ -74,7 +74,7 @@ TEST("crash report: the report says what, where, which thread, the phase, the se
 {
 	const std::array<CrashReport::Where, 2> callers{ { { "Fallout4.exe", 0x34D7BC, 0x7FF6801AD7BC }, { "KERNEL32.DLL", 0x2DDA7, 0x7FFAD521DDA7 } } };
 	const auto                              text = Report(AccessViolation(), callers);
-	CHECK(text.starts_with("F4Multiplayer 0.16.1 crash report, 2026-11-04 07:04:37\n"));
+	CHECK(text.starts_with("Sole Survivors 0.16.1 crash report, 2026-11-04 07:04:37\n"));
 	CHECK(text.find("EXCEPTION_ACCESS_VIOLATION (0xC0000005) at Fallout4.exe+0x3486C7, reading 0xC8 (a null pointer, or a field of one), on thread 1234 (the main thread).") != std::string::npos);
 	CHECK(text.find("The game was while saving; the session: hosting, 2 players; the plugin had been loaded for 1286 s.") != std::string::npos);
 	CHECK(text.find("  Fallout4.exe+0x34D7BC\n  KERNEL32.DLL+0x2DDA7\n") != std::string::npos);

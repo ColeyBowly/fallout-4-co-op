@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModIdentity.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -344,9 +345,9 @@ namespace HangWatch
 	inline std::string ReportText(const Report& a_report)
 	{
 		auto text = std::format(
-			"F4Multiplayer {} hang report, {}\n"
+			"{} {} hang report, {}\n"
 			"The game's main thread (thread {}) hadn't read its window messages for {} s ({}; the limit there is {} s).\n",
-			a_report.version, a_report.time, a_report.threadId, a_report.stalledSeconds, Describe(a_report.phase), a_report.limitSeconds);
+			ModIdentity::NAME, a_report.version, a_report.time, a_report.threadId, a_report.stalledSeconds, Describe(a_report.phase), a_report.limitSeconds);
 		const auto callers = [&](const std::vector<std::string>& a_callers, std::string_view a_indent) {
 			for (const auto& caller : a_callers) {
 				text += std::format("{}{}\n", a_indent, caller);

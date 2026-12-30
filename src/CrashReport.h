@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModIdentity.h"
 #include "HangDetector.h"
 
 #include <algorithm>
@@ -314,7 +315,8 @@ namespace CrashReport
 	void WriteReport(Text<N>& a_text, std::string_view a_version, std::string_view a_time, const Facts& a_facts, const Where& a_where, std::span<const Where> a_callers,
 		std::span<const Register> a_registers = {})
 	{
-		a_text.Append("F4Multiplayer ");
+		a_text.Append(ModIdentity::NAME);
+		a_text.Append(" ");
 		a_text.Append(a_version);
 		a_text.Append(" crash report, ");
 		a_text.Append(a_time);

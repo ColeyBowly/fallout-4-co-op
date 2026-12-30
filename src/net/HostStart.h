@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModIdentity.h"
 #include "CrashReport.h"
 #include "LogRotation.h"
 #include "ReportBundle.h"
@@ -42,14 +43,14 @@ namespace HostStart
 
 	// The marker's text: for a player who finds the file, what it is.
 	constexpr std::string_view MARKER_TEXT =
-		"F4Multiplayer: hosting was starting and our own game was not in it yet. If the game closed before it was, the next "
+		" hosting was starting and our own game was not in it yet. If the game closed before it was, the next "
 		"launch turns bHost off (hosting didn't get going). This file goes once hosting has started.\n";
 
 	// True when written.
 	inline bool WriteMarker(const std::filesystem::path& a_path)
 	{
 		std::ofstream out{ a_path, std::ios::binary | std::ios::trunc };
-		out << MARKER_TEXT;
+		out << ModIdentity::NAME << MARKER_TEXT;
 		return static_cast<bool>(out.flush());
 	}
 
@@ -163,9 +164,9 @@ namespace HostStart
 
 	inline std::optional<CrashHead> ReadHead(std::string_view a_text)
 	{
-		constexpr std::string_view START = "F4Multiplayer ";
+		const std::string start = std::string{ ModIdentity::NAME } + " ";
 		constexpr std::string_view TITLE = " crash report";
-		if (!a_text.starts_with(START)) {
+		if (!a_text.starts_with(start)) {
 			return std::nullopt;
 		}
 		const auto titleAt = a_text.find(TITLE);
@@ -173,7 +174,7 @@ namespace HostStart
 		if (titleAt == std::string_view::npos || (lineEnd != std::string_view::npos && titleAt > lineEnd)) {
 			return std::nullopt;
 		}
-		const auto version = ParseVersion(a_text.substr(START.size(), titleAt - START.size()));
+		const auto version = ParseVersion(a_text.substr(start.size(), titleAt - start.size()));
 		if (!version) {
 			return std::nullopt;
 		}

@@ -1,4 +1,8 @@
-# F4Multiplayer: install and play
+# Sole Survivors
+
+Sole Survivors is a fork of [F4Multiplayer](https://github.com/Jolley71717/F4Multiplayer) by Jolley71717, licensed under GPL-3.0-or-later with the Modding and Linking exceptions.
+
+Install only one of the two mods. They share files and cannot join each other. Everyone in a session needs Sole Survivors.
 
 Four players by default; the host can allow more (`iMaxPlayers`, see [Settings](#settings)). Everyone needs:
 
@@ -855,12 +859,12 @@ The mod changes no Windows settings and installs nothing outside these folders.
   usually recovers ("connection restored"); after 20 seconds you're disconnected and the mod keeps
   trying to reconnect.
 
-- Bug reports: attach one file, `F4Multiplayer-report-<date>_<time>.txt`, from
+- [Report a Sole Survivors bug](https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=bug_report.yml). Attach one file, `F4Multiplayer-report-<date>_<time>.txt`, from
   `Documents\My Games\Fallout4\F4SE`. It holds this launch's log and the one before, the mod's newest
   crash and hang reports, a crash logger's newest crash log and F4SE's log, with Steam names, Steam IDs, IP
-  addresses and your Windows user name and folder taken out (never a `.dmp`). The F1 menu's *About*
-  page has *Write a bug report*; after a crash the mod writes one at the next start by itself, and
-  after a hang right away (a note on screen names the file). For a game that won't start, or never
+  addresses and your Windows user name and folder taken out (never a `.dmp`). Choose *Write a bug report* on the F1 menu.
+  Use *Open report folder* to review it and *Open bug report form* to attach it. Nothing is posted automatically.
+  After a crash or freeze, choose *View saved bug report* on the next launch. For a game that won't start, or never
   reaches the menu: right-click `F4Multiplayer-report.ps1` in the mod's `F4Multiplayer` folder >
   *Run with PowerShell*. If Windows says the file is blocked, right-click it > *Properties* > tick
   *Unblock* > *OK*, and run it again. The script can't know the Steam names of the players and friends
@@ -891,7 +895,7 @@ The mod changes no Windows settings and installs nothing outside these folders.
   screenshots and logs from older versions can still hold names: the bug report file (above) takes
   them out of the logs and crash logs. `sLogLevel = debug` adds more detail when you are asked for it.
 - "Your mods differ from the host's (N): see F1" (joined and told so): the multiplayer menu's *Compare mods* page lists every plugin you are missing and every one only you have (the log has them too); you can play, but what comes from those is left out in the other game. Plugins in another place in your load order are listed as nothing to change. Plugins the host lets differ (`sIgnoredPlugins`) are listed only where they move another plugin. To share a mod's content, install or disable yours to match, then restart the game: it loads mods only when it starts. "You just asked the host; try again in a few seconds": *Ask the host again* works once in five seconds.
-- "The host has F4Multiplayer 0.22 and you have 0.23.1" (or "a newer / an older F4Multiplayer than your ..."): everyone needs the same version of this mod. The message says who is behind: that player updates to the latest from the Nexus Files tab and removes or disables the old copy (in the mod manager, or in `Data\F4SE\Plugins`).
+- When versions differ, the message says who needs to update. Install the same Sole Survivors release on both PCs and disable any older copy.
 - No "Invite to Game" or "Join Game" in Steam: the host must have started the game with F4SE and
   `bHost = true`; check the host's log for a "Steam: hosting lobby" line.
 - An invite arrives but accepting it (or Join Game) does nothing, and F1 and the hotkeys do nothing
@@ -919,4 +923,4 @@ The mod changes no Windows settings and installs nothing outside these folders.
 
 ---
 
-Fallout 4 is a trademark of Bethesda Softworks LLC. F4Multiplayer is a free fan-made mod, not affiliated with or endorsed by Bethesda Softworks or ZeniMax Media.
+Fallout 4 is a trademark of Bethesda Softworks LLC. Sole Survivors is a free fan-made mod, not affiliated with or endorsed by Bethesda Softworks or ZeniMax Media.

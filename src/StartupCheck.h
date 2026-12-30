@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModIdentity.h"
 #include <algorithm>
 #include <compare>
 #include <cstdint>
@@ -270,7 +271,7 @@ namespace StartupCheck
 		}
 
 		if (problem != Problem::kNone) {
-			lines.push_back({ true, "Startup: F4Multiplayer is off for this launch: " + Explain(a_facts, problem, true) });
+			lines.push_back({ true, std::format("Startup: {} is off for this launch: ", ModIdentity::NAME) + Explain(a_facts, problem, true) });
 		}
 		if (a_facts.game == OLD_GAME) {
 			lines.push_back({ false, "Startup: a small first part of the mod can be tried on this game, experimental and unsupported. docs/OLDGEN.md in the mod's repository says how (bExperimentalOldGame)" });

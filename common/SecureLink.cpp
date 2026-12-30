@@ -211,6 +211,15 @@ namespace SecureLink
 			}
 			return step;
 		}
+		// An upstream host on another minor refuses the link before our distinct Hello can reach it.
+		// Show only our own fixed explanation, never the unauthenticated text.
+		if (Protocol::PeekType(a_data) == Protocol::MessageType::kReject) {
+			const auto refusal = Protocol::DecodeReject(a_data);
+			if (refusal && refusal->reason.starts_with("The host has F4Multiplayer ")) {
+				step.packet = Reject(REFUSAL_NOT_CLIENT);
+				return step;
+			}
+		}
 		if (IsLinkRefusal(a_data)) {
 			step.packet.emplace(a_data.begin(), a_data.end());
 		}

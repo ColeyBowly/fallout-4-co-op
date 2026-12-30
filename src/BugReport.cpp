@@ -1,5 +1,6 @@
 #include "BugReport.h"
 
+#include "ModIdentity.h"
 #include "Log.h"
 #include "Protocol.h"
 #include "ReportBundle.h"
@@ -11,6 +12,7 @@
 
 #include <Windows.h>
 #include <ShlObj.h>
+#include <shellapi.h>
 
 #include <chrono>
 #include <mutex>
@@ -40,6 +42,14 @@ namespace BugReport
 		// before anyone looked (GitHub #817).
 		std::mutex  noticeLock;
 		std::string notice;
+		std::string readyFile;
+
+		void Announce(const std::string& a_file)
+		{
+			std::scoped_lock l{ noticeLock };
+			readyFile = a_file;
+			notice = Text::Format("report.after_problem", { { "file", a_file } });
+		}
 
 		constexpr auto STEAM_WAIT = std::chrono::seconds{ 20 };
 
@@ -213,6 +223,35 @@ namespace BugReport
 		}
 	}
 
+	std::string ReadyFile()
+	{
+		std::scoped_lock l{ noticeLock };
+		return readyFile;
+	}
+
+	// Only local button presses reach this. No path, command or URL comes from a player or a language file.
+	void Open(Destination a_destination)
+	{
+		try {
+			const auto target = a_destination == Destination::kFolder ? Log::Path().parent_path() : ReportBundle::Path(ModIdentity::BUG_REPORT);
+			if (target.empty()) {
+				return;
+			}
+			std::thread{ [target] {
+				const auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+				const auto result = ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+				if (SUCCEEDED(com)) {
+					CoUninitialize();
+				}
+				if (reinterpret_cast<INT_PTR>(result) <= 32) {
+					REX::WARN("Bug report: Windows could not open the selected destination");
+				}
+			} }.detach();
+		} catch (const std::exception&) {
+			REX::WARN("Bug report: could not start the shell worker");
+		}
+	}
+
 	Result Write(Why a_why)
 	{
 		Result          result;
@@ -248,8 +287,10 @@ namespace BugReport
 		REX::INFO("Bug report: wrote {} ({})", result.shown, WhyText(a_why));
 		const bool afterProblem = a_why == Why::kAfterCrash || a_why == Why::kHang;
 		if (afterProblem) {
-			std::scoped_lock l{ noticeLock };
-			notice = Text::Format("report.after_problem", { { "file", result.file } });  // shown by Frame
+			if (a_why == Why::kHang) {
+				ReportBundle::RememberHang(log.parent_path(), result.file);
+			}
+			Announce(result.file);
 		} else {
 			Hud::Notify(Text::Format("report.written", { { "file", result.file } }));
 		}
@@ -335,6 +376,9 @@ namespace BugReport
 		bool due = false;
 		try {
 			due = ReportBundle::NeedsReport(log.parent_path(), Convert(log.filename().wstring(), CP_UTF8));
+			if (const auto file = ReportBundle::TakeHang(log.parent_path()); !due && !file.empty()) {
+				Announce(file);
+			}
 		} catch (const std::exception& e) {
 			REX::WARN("Bug report: couldn't look for an earlier launch's crash ({})", e.what());
 		}

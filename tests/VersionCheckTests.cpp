@@ -47,9 +47,9 @@ TEST("version check: the same major.minor joins whatever the patch; another mino
 TEST("version check: the refusal names both full versions, fits any version's reject, and reads back")
 {
 	const auto older = VersionCheck::Refusal(true, "0.24.1", "0.25.0");
-	CHECK(older == "The host has F4Multiplayer 0.24.1 and you have 0.25.0. Both players need the same version: the host should update.");
+	CHECK(older == "The host has Sole Survivors 0.24.1 and you have 0.25.0. Both players need the same version: the host should update.");
 	const auto newer = VersionCheck::Refusal(false, "1.0.0", "0.24.3");
-	CHECK(newer == "The host has F4Multiplayer 1.0.0 and you have 0.24.3. Both players need the same version: update to the latest from the Nexus Files tab.");
+	CHECK(newer == "The host has Sole Survivors 1.0.0 and you have 0.24.3. Both players need the same version: update to the latest release.");
 
 	const auto back = VersionCheck::ReadRefusal(older);
 	REQUIRE(back);
@@ -68,6 +68,6 @@ TEST("version check: the refusal names both full versions, fits any version's re
 	CHECK(VersionCheck::Refusal(true, longest, longest).size() <= Protocol::MAX_REASON_LENGTH);
 
 	CHECK(!VersionCheck::ReadRefusal("Server is full"));
-	CHECK(!VersionCheck::ReadRefusal("The host has F4Multiplayer 0.24.1 and you have 0.25.0."));
-	CHECK(!VersionCheck::ReadRefusal("The host has F4Multiplayer  and you have 0.25.0. Both players need the same version: the host should update."));
+	CHECK(!VersionCheck::ReadRefusal("The host has Sole Survivors 0.24.1 and you have 0.25.0."));
+	CHECK(!VersionCheck::ReadRefusal("The host has Sole Survivors  and you have 0.25.0. Both players need the same version: the host should update."));
 }

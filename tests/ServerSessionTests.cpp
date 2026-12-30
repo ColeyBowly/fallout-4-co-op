@@ -138,6 +138,19 @@ namespace
 
 // ---- rejections --------------------------------------------------------------------------
 
+TEST("server session: upstream cannot join the fork even with the same version and load order")
+{
+	Fixture f;
+	auto hello = Fixture::MakeHello("Alice");
+	CHECK(hello.magic != 0x504D3446);  // upstream rejects our Hello at its magic check
+	hello.magic = 0x504D3446;
+	const auto reject = JoinRejected(f, 1, Protocol::Encode(hello));
+	REQUIRE(reject);
+	CHECK(Contains(reject->reason, "This host runs Sole Survivors. F4Multiplayer cannot join."));
+	CHECK(f.fake->WaitDisconnected(1));
+	CHECK(OfType(f.fake->Take(1), MT::kWelcome).empty());
+}
+
 TEST("server session: a hello with the wrong magic is rejected")
 {
 	Fixture f;
@@ -202,7 +215,7 @@ TEST("server session: a joiner of another minor or major is refused, naming both
 		REQUIRE(reject);
 		CHECK(reject->reason == VersionCheck::Refusal(c.hostOlder, ours, c.theirs));
 		CHECK(reject->reason.size() <= Protocol::MAX_REASON_LENGTH);
-		CHECK(f.Logged(std::format("they have F4Multiplayer {}; this server has {}", c.theirs, ours)));
+		CHECK(f.Logged(std::format("they have Sole Survivors {}; this server has {}", c.theirs, ours)));
 		CHECK(!Contains(reject->reason, std::to_string(Protocol::HELLO_NUMBER)));
 		CHECK(f.fake->WaitDisconnected(1));
 	}
@@ -236,7 +249,7 @@ TEST("server session: a copy at 0.23 or older (the old protocol number) is refus
 		CHECK(!Contains(reject->reason, "protocol"));
 		CHECK(!Contains(reject->reason, std::format(" {} ", number)));
 		CHECK(reject->reason.size() <= Protocol::MAX_REASON_LENGTH);
-		CHECK(f.Logged(std::format("they have F4Multiplayer {}; this server has {}", theirs, ours)));
+		CHECK(f.Logged(std::format("they have Sole Survivors {}; this server has {}", theirs, ours)));
 		CHECK(!f.Logged("protocol"));
 		CHECK(f.fake->WaitDisconnected(1));
 	}

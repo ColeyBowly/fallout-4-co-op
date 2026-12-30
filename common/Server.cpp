@@ -1,3 +1,4 @@
+#include "ModIdentity.h"
 #include "Server.h"
 
 #include "AddressAllowList.h"
@@ -2737,6 +2738,10 @@ void Server::Run()
 	// a_again: a hello on a connection already in the session (their game restarted; see welcome).
 	const auto handleHello = [&](Player& a_player, std::span<const std::uint8_t> a_data, bool a_again) {
 		const auto hello = Protocol::DecodeHello(a_data);
+		if (hello && hello->magic == Protocol::UPSTREAM_MAGIC) {
+			reject(a_player, std::format("This host runs {}. F4Multiplayer cannot join. Both players must install the same mod.", ModIdentity::NAME));
+			return;
+		}
 		if (!hello || hello->magic != Protocol::MAGIC) {
 			reject(a_player, "Not an F4Multiplayer client");
 			return;
@@ -2749,7 +2754,7 @@ void Server::Run()
 			// Its game shows the refusal's English as it came.
 			const auto names = ModVersions::NamesOf(hello->number);
 			const std::string theirs = names.empty() ? std::string{ "an older version" } : std::string{ names };
-			log(std::format("server: player {} refused: a different mod version (they have F4Multiplayer {}; this server has {})", a_player.id, theirs, ours));
+			log(std::format("server: player {} refused: a different mod version (they have {} {}; this server has {})", a_player.id, ModIdentity::NAME, theirs, ours));
 			reject(a_player, VersionCheck::Refusal(false, ours, theirs));
 			return;
 		}
@@ -2760,7 +2765,7 @@ void Server::Run()
 			return;
 		} else if (verdict != VersionCheck::Verdict::kJoins) {
 			const auto theirs = VersionCheck::Format(*VersionCheck::Parse(hello->modVersion));
-			log(std::format("server: player {} refused: a different mod version (they have F4Multiplayer {}; this server has {})", a_player.id, theirs, ours));
+			log(std::format("server: player {} refused: a different mod version (they have {} {}; this server has {})", a_player.id, ModIdentity::NAME, theirs, ours));
 			reject(a_player, VersionCheck::Refusal(verdict == VersionCheck::Verdict::kHostOlder, ours, theirs));
 			return;
 		}

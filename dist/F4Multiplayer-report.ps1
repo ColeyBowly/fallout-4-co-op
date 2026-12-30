@@ -1,7 +1,7 @@
 <#
 F4Multiplayer-report.ps1: the bug report file, for a game that won't start (or never gets to the mod's menu).
 
-The mod writes the bug report itself: the multiplayer menu (F1) > About > Write a bug report, and on its own at the
+The mod writes the bug report itself: the multiplayer menu (F1) > Write a bug report, and on its own at the
 next start after a crash, or right after a hang. This script writes the same file from what is on disk when the game
 can't: F4Multiplayer-report-<date>_<time>.txt, next to F4Multiplayer.log in Documents\My Games\Fallout4\F4SE. It holds
 the mod's log and the one before it, the mod's newest crash and hang reports, a crash logger's newest crash log and
@@ -470,8 +470,8 @@ function Write-Report([string]$Dir) {
 		$gathered += , [pscustomobject]@{ Part = $part; Text = $text; Size = $size; Age = $age }
 	}
 	$out = New-Object System.Text.StringBuilder
-	[void]$out.Append("F4Multiplayer bug report, $($now.ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)) (written by F4Multiplayer-report.ps1, outside the game)`n")
-	[void]$out.Append("Attach this one file to your bug report: https://github.com/Jolley71717/F4Multiplayer/issues/new?template=bug_report.yml`n")
+	[void]$out.Append("Sole Survivors bug report, $($now.ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)) (written by F4Multiplayer-report.ps1, outside the game)`n")
+	[void]$out.Append("Attach this one file to your bug report: https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=bug_report.yml`n")
 	[void]$out.Append("Taken out of every file below: any name an older build of the mod logged; Steam IDs (as ~ aliases: the same account has the same alias all through this file); the last part of IP addresses; e-mail addresses; your Windows user name, computer name and user folder (%USERNAME%, %COMPUTERNAME%, %USERPROFILE%). No .dmp file is ever in it. It is plain text: read it before you post it.`n")
 	[void]$out.Append("This script can't know the Steam names of the players and friends your game saw (only the mod knows them): look for them in the file and take them out before you post it.`n")
 	[void]$out.Append("It holds:`n")
@@ -584,7 +584,7 @@ try {
 	exit 1
 }
 Write-Host "Bug report written: $($written.Path)"
-Write-Host "Attach that one file to your bug report: https://github.com/Jolley71717/F4Multiplayer/issues/new?template=bug_report.yml"
+Write-Host "Attach that one file to your bug report: https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=bug_report.yml"
 Write-Host "This script can't know the Steam names of the players and friends your game saw: open the file in Notepad and take out any you find before you post it."
 if ($written.Parts -eq 0) { Write-Host "(No log or crash report was in that folder, so the file holds only its header.)" }
 if ($written.Problem) {

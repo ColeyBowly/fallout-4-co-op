@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModIdentity.h"
 #include "CodePrint.h"
 #include "EngineIds.h"
 #include "GameVersions.h"
@@ -352,7 +353,7 @@ namespace EngineCheck
 		list("globals taken on their number alone", a_report.unproven);
 		if (!a_report.MayRun()) {
 			const auto it = a_report.why.find(Feature::kCore);
-			lines.push_back({ true, std::format("Engine check: F4Multiplayer can't run in this game: {}", it == a_report.why.end() ? "" : it->second) });
+			lines.push_back({ true, std::format("Engine check: {} can't run in this game: {}", ModIdentity::NAME, it == a_report.why.end() ? "" : it->second) });
 			return lines;
 		}
 		for (const auto& [feature, why] : a_report.why) {

@@ -42,7 +42,4 @@ Known issues:
 - Quest enemies are shared this way only when no mod changes them or their quest marker; with an unofficial patch or
   a previs mod that does, they can still exist in one game only.
 
-Reporting a problem: the [bug form](https://github.com/Jolley71717/F4Multiplayer/issues/new?template=bug_report.yml),
-with the plugin log (`Documents\My Games\Fallout4\F4SE\F4Multiplayer.log`, or `F4Multiplayer.1.log` if you restarted
-the game since) and, after a crash, the crash log from Buffout 4 or Addictol. The plugin log names players as
-`player N` and leaves Steam ids and addresses out; crash logs and screenshots can still hold names.
+For Sole Survivors, [report a problem here](https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=bug_report.yml). Review the text file from F1 > Write a bug report before attaching it.

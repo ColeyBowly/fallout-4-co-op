@@ -1,3 +1,4 @@
+#include "ModIdentity.h"
 #include "game/UiPanel.h"
 #include "game/UiMainMenuEntry.h"
 
@@ -504,6 +505,7 @@ namespace UiPanel
 				while (version.ends_with(".0") && std::ranges::count(version, '.') > 2) {
 					version.resize(version.size() - 2);  // 0.10.1.0: 0.10.1
 				}
+				version += std::format("   {}", ModIdentity::NAME);
 				const auto back = Text::Get("mpmenu.back");
 				const auto backKey = UiKeyNames::Display(UiKeyNames::ESCAPE) + ")";
 				const std::array<GValue, 9> args{ GValue(static_cast<double>(boxLeft.load())), GValue(static_cast<double>(boxTop.load())),

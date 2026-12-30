@@ -99,11 +99,11 @@ TEST("startup check: an old-gen, an unlisted older or a newer game turns the mod
 	CHECK(StartupCheck::Explain(facts, Problem::kOlderGame, true).find("this game is 1.11.190") != std::string::npos);
 	facts.game = { 1, 11, 250, 0 };
 	CHECK(StartupCheck::Check(facts) == Problem::kNewerGame);
-	CHECK(StartupCheck::Explain(facts, Problem::kNewerGame, true).find("newer than this F4Multiplayer knows") != std::string::npos);
+	CHECK(StartupCheck::Explain(facts, Problem::kNewerGame, true).find("newer than this Sole Survivors knows") != std::string::npos);
 	facts.game = { 1, 11, 240, 1 };
 	CHECK(StartupCheck::Check(facts) == Problem::kNewerGame);
 	// The log says it is off, and why, in English.
-	CHECK(Has(StartupCheck::Lines(facts), "Startup: F4Multiplayer is off for this launch: F4Multiplayer needs Fallout 4 1.11.240", true));
+	CHECK(Has(StartupCheck::Lines(facts), "Startup: Sole Survivors is off for this launch: Sole Survivors needs Fallout 4 1.11.240", true));
 }
 
 TEST("startup check: an experimental game version runs with a warning that says so, and needs its own files")
@@ -186,7 +186,7 @@ TEST("startup check: a plugin folder that could not be looked in is a warning, n
 	facts.libraryWhole.reset();
 	CHECK(StartupCheck::Check(facts) == Problem::kNone);
 	CHECK(Has(StartupCheck::Lines(facts), "Startup: Address Library: could not look for version-1-11-240-0.bin", true));
-	CHECK(!Has(StartupCheck::Lines(facts), "F4Multiplayer is off", true));
+	CHECK(!Has(StartupCheck::Lines(facts), "Sole Survivors is off", true));
 	facts.game = { 1, 10, 163, 0 };  // the game still comes first
 	CHECK(StartupCheck::Check(facts) == Problem::kOldGen);
 }
@@ -222,7 +222,7 @@ TEST("startup check: every problem has a text the English table holds, with the 
 		REQUIRE(!key.empty());
 		CHECK(Text::GetEnglish(key) != key);
 		for (const auto& name : Text::Placeholders(Text::GetEnglish(key))) {
-			CHECK(name == "need" || name == "have" || name == "file");
+			CHECK(name == "need" || name == "have" || name == "file" || name == "product");
 		}
 		auto facts = Good();
 		facts.game = { 1, 10, 163, 0 };
