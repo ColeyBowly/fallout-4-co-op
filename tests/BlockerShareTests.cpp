@@ -163,6 +163,16 @@ TEST("blocker share: only a plugin's collision marker is an invisible wall, and 
 	CHECK(!BlockerShare::Polled(false, true, false, true, false));
 }
 
+TEST("blocker share: the floor under a player coming up from Vault 111 is each player's own, never said nor taken away")
+{
+	constexpr auto PLATFORM = BlockerShare::VAULT_111_PLATFORM;
+	const RS       gone = BlockerShare::Read(PLATFORM, true);
+	CHECK(!BlockerShare::Opened(gone, BlockerShare::Read(PLATFORM, false)));
+	CHECK(!BlockerShare::Opened(gone, RS{}));
+	CHECK(BlockerShare::Decide(gone, false) == BlockerShare::Apply::kNothing);
+	CHECK(!BlockerShare::EachPlayersOwn(HALL_WALL));
+}
+
 TEST("blocker share: a friend's wall coming down is news; a wall put back up never is; ours down already takes nothing")
 {
 	RS up = BlockerShare::Read(HALL_WALL, false), down = BlockerShare::Read(HALL_WALL, true);

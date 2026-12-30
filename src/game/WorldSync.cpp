@@ -3659,7 +3659,7 @@ namespace WorldSync
 				// A wall: read while it stands loaded, and once more when it is down (no 3D then) until that is said.
 				const auto said = watched.find(a_id);
 				if (!ref->GetParentCell() || !BlockerShare::WorthReading(ref->IsDisabled(), ref->Get3D() != nullptr, ref->IsDeleted(),
-						said != watched.end() && said->second.lastSent.open == Protocol::RefState::kYes && !said->second.held)) {
+						BlockerShare::EachPlayersOwn(a_id) || (said != watched.end() && said->second.lastSent.open == Protocol::RefState::kYes && !said->second.held))) {
 					forget();
 					return;
 				}

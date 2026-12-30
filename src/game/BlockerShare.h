@@ -37,6 +37,17 @@ namespace BlockerShare
 		return a_base == COLLISION_MARKER;
 	}
 
+	// Not a wall but a floor, and each player's own: V111ElevatorCollisionPlatform, which holds a player up at the top of Vault
+	// 111's shaft while the lift rises past them into the daylight. The arrival's script (vaultExitCommonwealthSCRIPT) takes it
+	// away once its own player is up. Shared, it was gone for a friend who came up later: they arrived on the shut hatch, which
+	// slid them aside, fell to the lift 300 below and rode up on it (two real games, 2026-12-30).
+	inline constexpr std::uint32_t VAULT_111_PLATFORM = 0x0004BAEE;
+
+	constexpr bool EachPlayersOwn(std::uint32_t a_ref)
+	{
+		return a_ref == VAULT_111_PLATFORM;
+	}
+
 	// What a game reads of a blocker: the way is open (kYes) when the marker is disabled. A disabled reference has no 3D,
 	// so this needs none.
 	constexpr RefState Read(std::uint32_t a_ref, bool a_disabled)
@@ -51,19 +62,19 @@ namespace BlockerShare
 	// open now. A wall coming back is never news (the way is ours to keep open, however our own script goes on).
 	constexpr bool Opened(const RefState& a_now, const RefState& a_lastSent)
 	{
-		return a_now.open == RefState::kYes && a_lastSent.open != RefState::kYes;
+		return a_now.open == RefState::kYes && a_lastSent.open != RefState::kYes && !EachPlayersOwn(a_now.refId);
 	}
 
 	// What our game does with a friend's state of a blocker.
 	enum class Apply
 	{
-		kNothing,  // their wall stands, or says nothing, or ours is down already
+		kNothing,  // their wall stands, or says nothing, or ours is down already or our own to keep (an older session may hold it)
 		kOpen,     // theirs is down and ours stands: disable it
 	};
 
 	constexpr Apply Decide(const RefState& a_theirs, bool a_oursDisabled)
 	{
-		return a_theirs.open == RefState::kYes && !a_oursDisabled ? Apply::kOpen : Apply::kNothing;
+		return a_theirs.open == RefState::kYes && !a_oursDisabled && !EachPlayersOwn(a_theirs.refId) ? Apply::kOpen : Apply::kNothing;
 	}
 
 	// Whether the walk of the loaded references puts a collision marker on the poll's list: one that stands (loaded, its

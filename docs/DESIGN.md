@@ -4153,6 +4153,8 @@ Which open states are shared (src/game/DoorShare.h, SharedGates.h, LairDoors.h, 
   DLC04_UpstairsHallCollisionRef, a quest each game runs for itself (not shared with sQuests = story), so the friend's
   door was open in the host's game with its wall still up. A live report is judged against the thing's own cell (the
   sender in that cell, within 1500), not only our player's (`RemotePlayers::PositionIn`), and a refusal says why.
+  One marker is a floor and stays each player's own (`BlockerShare::EachPlayersOwn`): Vault 111's platform at the top of the
+  shaft (0004BAEE), which each game's arrival takes away once its own player is up. Shared, a later friend fell down the shaft;
 - ambush furniture, the hole a creature lies in (src/game/AmbushShare.h), such as the manhole the Concord Deathclaw
   bursts out of in When Freedom Calls, a mirelurk's mound or a mole rat's burrow. The creature sits in a FURN with its own
   behavior graph (closed, then open), and nothing of the opening is a script's. Its ambush package seats it, and its
