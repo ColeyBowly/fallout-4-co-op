@@ -201,12 +201,37 @@ What was changed and decided in this project, newest first. Local only: nothing 
   question. The host left first, the friend 4 minutes later. Out of Time's 10 and 15 came for each on their own arrival at the surface.
 - Not played, but set by console or dev command: both were put in the door's room with `setpos` and `setstage 1CC2A 3`; the console was started
   with the dev `activate`; radroaches there were killed by console; the later names (Bea, Dee) came from `showspecialmenu` on the surface.
-- Not tested: leaving on the lift at the same moment; reaching the lift without a Pip-Boy; the clean Pip-Boy for a host; what one player sees of
-  the other riding up.
-- Open: the friend's arrival at the surface wasn't like the host's. They slid about 170 units aside, dropped about 300 and rode the platform
-  up; the host stood still at the top. Which of the two the game does alone isn't known yet.
-- Open: once, one of the two test games was gone right after its start, with no crash report. The next start was fine.
+- Seen since (first note above was once, for the friend): the clean Pip-Boy given to a host who took the dusty one after the friend opened
+  the door, and to a host who walked to the lift without any (one run each). On the wrist and opening normally both times.
+- Seen: both leave on the lift at the same moment. Each sees the other the whole way up and at the top, both stand still where they arrive,
+  and both get "Go home" and "Completed: Exit Vault 111".
+- Fixed: a friend who came up later slid 170 units aside and dropped 300. The arrival's own script takes away the invisible floor its player
+  stood on, and we shared that as an invisible wall taken down. Now each player keeps their own. Seen with the fix: the host up first, the
+  friend about a minute later; both stand still at the same place, as a player alone does.
+- A later one arrives inside a friend who never stepped off the spot. One step parts them.
+- Explained: "one of the two test games was gone right after its start". The game doesn't start while another copy's window is up; both
+  have to be started at the same moment. No fault of the mod.
+
+### From the vault to the Museum of Freedom together
+- Setup as above, builds from `3264b762` with the fixes here. Pad and scripts walk and shoot. For most of it the dev `netsim 60 15 1` was on (60 ms,
+  15 ms jitter, 1 % loss); it only delays the movement of players and NPCs, not the other messages, so it is no full test of a real connection.
+- Walked by both: the vault's surface to Sanctuary, and Sanctuary to Concord. In Concord both fought the raiders in the street, took a
+  musket each and went into the museum. Its first three raiders fell too; the host went down there and the friend helped them up.
+- Same in both games: Codsworth's place, his whole conversation (the friend sees the same four answers and "Tester1 is choosing"), the search,
+  who is dead, Preston on the balcony and his words, "Out of Time" done and "When Freedom Calls" started. Out of Time's stages were at most
+  about 1 s apart in the walked run.
+- Fixed: Preston, going in from the balcony, was put back out by turns in each game, 17 times in 73 s, until both copies happened to be inside.
+  Any NPC leaving through a door beside both players could do that. Seen with the fix, both players right below him: he goes in once in each
+  game, 3.3 s apart, and stays in.
+- Helped by console: `moveto`/`setpos` over a few places the test's own route-finding got stuck, vault conversation stages 70, 72 and 74 set, health
+  raised to 250-400, pistols, ammunition and stimpaks given. The fix's three runs jumped to the street and killed its raiders by console.
+- Not tested: the rest of the museum, the power armour and the deathclaw; the friend leading the talk with Codsworth; a real internet connection.
+- Open: when Codsworth speaks to one player, the other's "Talk" does nothing, and nothing says why.
+- Open: Preston's copy waits outside while the player whose game should run him next has a menu open (seen: 45 s in the "give" menu; he went in
+  8 s after it closed).
+- Open: both games crashed at once (Fallout4.exe+0x33AC17, the game's own grass loading, none of our code on the stack) after a test script
+  threw both players across the map twice within 2.5 s. Put down to that, not proven; not seen in play.
 
 ### Next
 1. A session with a friend over Steam.
-2. Walk the vault from pod to lift with two players.
+2. Finish the Museum of Freedom with two players: power armour, deathclaw, the way back to Sanctuary.
