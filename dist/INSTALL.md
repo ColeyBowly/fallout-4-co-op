@@ -185,7 +185,7 @@ you pick another.
 Only in the ini: `sTransport`, `iPort` and `sServerAddress` (the menu's *Join by address* needs none of them),
 `sIgnoredPlugins`, `sQuestModsLeftOut`, `iPuppetBaseForm` and `iMyAppearance` (plugin names and form ids, typed rather than chosen),
 `iFastLoadingSeconds`, `bPingHintShown` and `bMoreQuestsAsked` (kept by the mod itself), and the ones for the mod's developers and bug reports (`bMenuIcons`, `bMenuBadges`,
-`bSharedRolls`, `bChainHooks`, `iHangSeconds`, `bHangDump`, `bCrashReport`, `sLogLevel`, `bDevChannel`, `iDevChannelPort`).
+`bSharedRolls`, `bChainHooks`, `iHangSeconds`, `bHangDump`, `bCrashReport`, `bCallGuard`, `bSteadySound`, `sLogLevel`, `bDevChannel`, `iDevChannelPort`).
 
 ### Host settings
 
@@ -412,7 +412,10 @@ These change only your own game. Set them as you like; friends don't need the sa
 - `bSyncQuests` (true): turn it off and your game leaves the shared quests: nothing comes to you, nothing goes out.
 - `bSharedRadiants` (true): needs `bSyncQuests` and the shared story. Everyone in the session needs it on for the
   repeatable jobs to match.
-- `bHideTutorials` (true): the game's tutorial hints stay hidden in a session.
+- `bHideTutorials` (true): the game's tutorial hints stay hidden in a session, and the tutorial boxes that come up in a
+  fight (low health, a crippled limb) are notices in the corner instead.
+- `bSteadySound` (true): the game's sound carries on when your sound device goes away or you pick another one. Without it
+  Fallout 4 can freeze, crash or stay silent then.
 - `bRunInBackground` (true): your game keeps running when you alt-tab, while you are in a session or from the moment
   you start hosting or accept a join (so the main menu and the load before it go on too).
 - `bForceSteamRelay` (false): on, all your Steam connections go through Steam's relays, joining and hosting, so no other

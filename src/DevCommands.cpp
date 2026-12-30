@@ -1,5 +1,6 @@
 ﻿#include "DevCommands.h"
 #include "Runtime.h"
+#include "SteadySound.h"
 
 #include "Config.h"
 #include "BugReport.h"
@@ -6640,6 +6641,11 @@ namespace DevCommands
 			return TalkTogether::Describe() + " " + UiTalkChoices::Describe();
 		}
 
+		std::string SoundState(std::string_view)
+		{
+			return SteadySound::Describe();
+		}
+
 		struct Entry
 		{
 			std::string_view name;
@@ -6652,6 +6658,7 @@ namespace DevCommands
 			Entry{ "talkhud", TalkHudState },
 			Entry{ "pinghud", PingHudState },
 			Entry{ "talkchoices", TalkChoicesState },
+			Entry{ "sound", SoundState },
 			Entry{ "frames", Frames },
 			Entry{ "perf", PerfStats },
 			Entry{ "stall", Stall },

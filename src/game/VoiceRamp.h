@@ -20,6 +20,15 @@ namespace VoiceRamp
 	// the start of a new sentence.
 	inline constexpr auto UNDERRUN_GAP = 1s;
 
+	// Pieces handed to the device and none of them played for this long: the device is gone (unplugged, or its driver
+	// restarted), and Windows never says they are done. A new one is opened then.
+	inline constexpr auto STUCK_AFTER = 2s;
+
+	constexpr bool Stuck(std::size_t a_queued, Clock::duration a_sincePlayed)
+	{
+		return a_queued != 0 && a_sincePlayed >= STUCK_AFTER;
+	}
+
 	// Fades the first samples in, from silence to their own level.
 	inline void FadeIn(std::span<std::int16_t> a_samples, std::size_t a_ramp = RAMP_SAMPLES)
 	{

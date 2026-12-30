@@ -10,6 +10,7 @@
 #include "game/OpenMenus.h"
 #include "game/MoveSync.h"
 #include "game/RealTimeVats.h"
+#include "game/TutorialBoxes.h"
 #include "game/VatsTime.h"
 
 #include <atomic>
@@ -50,6 +51,35 @@ namespace RealTime
 			if (const auto value = tutorials.Update(Config::Get().hideTutorials, a_session, setting->GetBinary())) {
 				setting->SetBinary(*value);
 				REX::INFO("RealTime: {}", *value ? "out of the session, the game's tutorial hints are back" : "in a session, the game's tutorial hints are hidden (bHideTutorials)");
+			}
+		}
+
+		std::vector<RE::BGSMessage*> notices;  // the boxes shown as notices now
+
+		// The tutorial boxes that come in a fight, as notices in a session (TutorialBoxes.h).
+		void TutorialsAsNotices(bool a_session)
+		{
+			const bool wanted = a_session && Config::Get().hideTutorials;
+			if (wanted == !notices.empty()) {
+				return;
+			}
+			if (wanted) {
+				for (const auto id : TutorialBoxes::IN_A_FIGHT) {
+					const auto message = RE::TESForm::GetFormByID<RE::BGSMessage>(id);
+					if (message && TutorialBoxes::MakeNotice(message->flags, !message->buttonList.empty())) {
+						message->flags &= ~TutorialBoxes::BOX;
+						notices.push_back(message);
+					}
+				}
+				if (!notices.empty()) {
+					REX::INFO("RealTime: in a session, {} of the game's tutorial boxes are notices (bHideTutorials)", notices.size());
+				}
+			} else {
+				for (const auto message : notices) {
+					message->flags |= TutorialBoxes::BOX;
+				}
+				notices.clear();
+				REX::INFO("RealTime: out of the session, the game's tutorial boxes are boxes again");
 			}
 		}
 
@@ -281,6 +311,7 @@ namespace RealTime
 	void Frame(bool a_session)
 	{
 		HideTutorials(a_session);
+		TutorialsAsNotices(a_session);
 		Vats();
 		TimeLine(a_session);
 	}

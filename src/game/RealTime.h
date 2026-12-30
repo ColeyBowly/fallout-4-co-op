@@ -9,7 +9,8 @@
 
 // What runs differently in a session: VATS in real time, by the host's rules (HostRules; game/RealTimeVats.h), the
 // group's VATS slow motion (the host's bGroupVatsSlowdown; game/VatsTime.h), and, by the player's own bHideTutorials, the
-// game's tutorial hints hidden (its bShowTutorials, put back as it was after). Main thread.
+// game's tutorial hints hidden (its bShowTutorials, put back as it was after) and its tutorial boxes that come in a fight shown
+// as notices (TutorialBoxes.h). Main thread.
 namespace RealTime
 {
 	// Every frame. a_session: hosting, or joined to someone's.

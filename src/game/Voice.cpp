@@ -91,6 +91,7 @@ namespace Voice
 			void*                               device = nullptr;
 			std::deque<std::unique_ptr<Buffer>> queued;
 			Clock::time_point                   lastHeard{};
+			Clock::time_point                   lastPlayed{};  // when the device last finished a piece, or was given the first
 		};
 
 		Mic                                    mic = Mic::kOff;
@@ -212,6 +213,7 @@ namespace Voice
 					spare.push_back(std::move(a_speaker.queued.front()));
 				}
 				a_speaker.queued.pop_front();
+				a_speaker.lastPlayed = Clock::now();
 				++buffersPlayed;
 			}
 		}
@@ -272,6 +274,15 @@ namespace Voice
 			const bool heardBefore = speaker.lastHeard != Clock::time_point{};
 			const auto sinceLast = now - speaker.lastHeard;
 			speaker.lastHeard = now;
+			if (speaker.device) {
+				Recycle(speaker);
+				if (speaker.queued.empty()) {
+					speaker.lastPlayed = now;
+				} else if (VoiceRamp::Stuck(speaker.queued.size(), now - speaker.lastPlayed)) {
+					REX::INFO("Voice: the sound device stopped playing; opening one again");
+					Close(speaker);
+				}
+			}
 			if (!speaker.device) {
 				F4MP_WAVEFORMATEX format{};
 				format.formatTag = 1;  // PCM
@@ -285,8 +296,8 @@ namespace Voice
 					REX::WARN("Voice: could not open an audio output");
 					return;
 				}
+				speaker.lastPlayed = now;
 			}
-			Recycle(speaker);
 			if (speaker.queued.size() >= MAX_QUEUED) {
 				return;  // far behind (the game was paused); drop until it catches up
 			}
@@ -303,7 +314,9 @@ namespace Voice
 				Queue(speaker, underrun ? longSilence : silence);
 				VoiceRamp::FadeIn(samples);
 			}
-			Queue(speaker, samples);
+			if (!Queue(speaker, samples)) {
+				Close(speaker);  // the device is gone; the next piece opens one
+			}
 		}
 
 		// Not while a box takes text: the talk key may be a letter of what is typed.

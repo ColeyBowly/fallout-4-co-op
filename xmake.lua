@@ -302,3 +302,6 @@ target("F4MPTests")
     set_pcxxheader("tests/pch.h")
     add_includedirs("src")  -- for headers with no game dependency, e.g. game/ShotLoops.h
     add_headerfiles("tests/**.h")
+    if is_plat("windows") then
+        add_syslinks("ole32")  -- SteadyStreamTests' sound devices are COM objects
+    end

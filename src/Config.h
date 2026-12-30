@@ -278,7 +278,8 @@ namespace Config
 		// hidden but stay solid (bPutAwayWalkThrough).
 		bool putAwayWalkThrough = false;
 
-		// Not a host's rule: in a session, the game's tutorial hints (its help messages) stay hidden (bShowTutorials).
+		// Not a host's rule: in a session, the game's tutorial hints (its help messages) stay hidden (bShowTutorials), and
+		// its tutorial boxes that come in a fight are notices (game/TutorialBoxes.h).
 		bool hideTutorials = true;
 
 		// Locations a friend discovers show up on your map, ready for fast travel.
@@ -325,6 +326,10 @@ namespace Config
 		// (common/CallGuard.h): a register one of them changes and does not put back, which crashed a player's network
 		// thread, is put back and logged (bCallGuard). Off only to rule the guard out.
 		bool callGuard = true;
+
+		// The game's sound goes on, on another device, when the one it plays through goes away (SteadyStream.h), which
+		// otherwise freezes, crashes or silences the game (bSteadySound).
+		bool steadySound = true;
 
 		// What the log holds (sLogLevel): "info" (the default) or "debug", which adds the friend scans (by
 		// alias) and the lines characters say. HUD messages name players and are never logged. Applied by

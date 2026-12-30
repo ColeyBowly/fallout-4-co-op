@@ -43,7 +43,7 @@ What was changed and decided in this project, newest first. Local only: nothing 
 ### More findings
 - **Walk/run flicker explained.** With run toggled on and a gentle stick, a friend's first 0.2 s of walking shows as a run
   (`Gait::WalkPace`, `WALK_HOLD`). Upstream chose that so a real run starts as a run. Left as it is.
-- **The audio freeze** is in Microsoft's XAudio 2.7, which the game loads. Not worked around.
+- **The audio freeze** is in Microsoft's XAudio 2.7, which the game loads. Worked around since: see below.
 
 ### Co-op conversations
 - While one player talks to an NPC, friends within about 20 m see the same four answers and suggest one with the arrow keys or a
@@ -71,8 +71,22 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - The game's own tutorial message boxes still stop a player mid-fight in a session (`bHideTutorials` hides only the hints).
 - Not tested: Steam invites and voice, sound, a real internet connection, a real controller, long sessions, interiors, workshop building.
 
+### The game keeps its sound when an audio device goes
+- **Fixed.** Windows' XAudio 2.7 dies or locks up when its sound device goes away (a headset unplugged, a USB device resetting,
+  a monitor with speakers sleeping). It now never hears of it: our stand-in device sits between XAudio and Windows, keeps the
+  sound's clock running and moves it to the device Windows uses now. `bSteadySound` (on) turns it off.
+- A friend's voice comes back the same way: its output is opened again if it stays stuck for 2 s.
+- Measured without the game (a small program on the same XAudio, a virtual sound device switched off and on): as Windows ships it, 5 of
+  8 runs crashed and 3 went silent for good. With the fix 18 of 18 kept playing, after a gap of about 45 ms.
+- In two real games: the device taken away 10 times from each, 20 of 20 played on within 48 to 60 ms. With the fix off in one copy, that
+  copy had no sound from then on. Following 6 changes of device, the sound was measured on the new one each time.
+- Not tested: a real headset pulled out, a PC with no sound device left (unit test only), the voice part in the game.
+
+### Tutorial boxes no longer stop a player in a session
+- The ten boxes that can come up in a fight (low health, a crippled limb, being hunted) are corner notices in a session. Others, which
+  come up while looking at something new, stay boxes. Alone, all are as the game made them. Follows `bHideTutorials`.
+- Seen in both real games: "Your leg has been crippled" as a notice, no box. The low health one was not seen, only its setting.
+
 ### Next
-1. Keep an audio device change from freezing the game.
-2. Keep tutorial boxes from stopping a player in a session.
-3. A session with a friend over Steam.
-4. The Vault 111 opening together. Friends already see each other there; roaches and doors are each player's own.
+1. The Vault 111 escape together.
+2. A session with a friend over Steam.

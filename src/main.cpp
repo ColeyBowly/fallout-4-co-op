@@ -71,6 +71,7 @@
 #include "oldgame/OldGame.h"
 #include "NestedPump.h"
 #include "Startup.h"
+#include "SteadySound.h"
 #include "Runtime.h"
 #include "game/SaveGuard.h"
 #include "game/SettlementAttacks.h"
@@ -1504,6 +1505,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
 	}
 	CrashWatch::Install();  // a crash to desktop is written up before the game closes (CrashReport.h; bCrashReport)
 	CallGuardSetup::Install();  // the mod's calls into Windows' network and timer functions are checked as they come back (CallGuard.h; bCallGuard)
+	SteadySound::Install();  // the game's sound outlives its sound device (SteadyStream.h; bSteadySound); before the game makes its sound engine
 	BugReport::Install();   // what of this PC the bug report takes out, read now (BugReport.h)
 	Perf::StartTracy();  // a developer build with Tracy only (Perf.h)
 

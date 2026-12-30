@@ -383,6 +383,8 @@ namespace Config
 				a_settings.crashReport = detail::ParseBool(value);
 			} else if (key == "bCallGuard") {
 				a_settings.callGuard = detail::ParseBool(value);
+			} else if (key == "bSteadySound") {
+				a_settings.steadySound = detail::ParseBool(value);
 			} else if (key == "bEngineMovement") {
 				a_settings.engineMovement = detail::ParseBool(value);
 			} else if (key == "bQuestClassifierShadow") {

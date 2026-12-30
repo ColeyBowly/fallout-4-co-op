@@ -132,6 +132,19 @@
   image and logs "mod frames: none in N return addresses (whole stack)" or "mod frame: #D of N" on each such
   line, so the rig's `hang_check` can judge a stack as deep as the log's list is long.
   The judgement is `src/HangDetector.h`, unit tested.
+- **Sound device loss:** `src/SteadyStream.h` (game-free, unit tested with made-up devices), put in XAudio 2.7's way by
+  `src/SteadySoundHook.h` at plugin load (`bSteadySound`), before the game makes its engine. XAudio 2.7 can't outlive its
+  device. Its session listener (`CEngineRendererConnection::OnSessionDisconnected` -> `CLeapSystem::OnCriticalError`, which
+  holds the engine's lock and, in `StopGraph`, waits for the mixing thread) and the mixing thread
+  (`CGraphManager::ThreadProc`, which waits for that lock to report the same error) can deadlock, and the game's main
+  thread then waits at its next sound. In a test program with the same DLL and a device switched off, it crashed 5 times of
+  8 (a null buffer written, XAudio2_7.dll+34C29) and went silent for good 3 times; the game's own handler for the error
+  (BSXAudio2Graph's vtable, slot 2) is empty. XAudio's one import of `CoCreateInstance` is replaced, so the
+  `IMMDeviceEnumerator` it makes, the devices from it and their `IAudioClient` are ours. The client never answers "device
+  invalidated": without a device it takes the frames at a device's pace and sets XAudio's event from a timer, while a
+  thread of its own opens Windows' default device (or the one asked for, if it is back) with the first one's format and
+  `AUTOCONVERTPCM`, and hands over. It does the same when Windows' default device changes. XAudio's session listener is
+  told yes and never registered. A device held in exclusive mode is left alone. The dev channel's `sound` has the counts.
 - **Crash report:** `src/CrashWatch.cpp`, an unhandled-exception filter put in at plugin load (`bCrashReport`), in
   front of whatever filter was there (a crash logger that loaded before the plugin) and handing the exception on to
   it, or to Windows, after. Most players have no crash logger, and a crash left nothing but a log that stops. The
@@ -7942,7 +7955,10 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   keeps into its own targets and frees the list, so between frames it is always empty.
 - Tutorial hints: the game's
   `bShowTutorials:Interface`, which its help messages read each time, is held off in a session
-  (Background::Switch) and put back after; its tutorial message boxes are not gated by it.
+  (Background::Switch) and put back after. Its tutorial message boxes are not gated by it: the ten that come in a fight
+  (low health, crippled limbs, being searched for; `src/game/TutorialBoxes.h`) have the box bit of their BGSMessage
+  (+78, DNAM's first bit) taken off in a session, so `Message.Show` puts them in the corner as a notice, and put back
+  after. The bit is the loaded form's only: no change flag is set, so no save has it.
 - Menus still pause: clearing `kPausesGame` as a menu is made (wrapping its `UIMenuEntry::create`) was tried
   and taken out. The UI counts `menuMode` from the flag after the menu has handled its show message
   (0x141a811bc) and again at close (0x141a80a49). Made without it, the Pip-Boy came up with a blank screen
