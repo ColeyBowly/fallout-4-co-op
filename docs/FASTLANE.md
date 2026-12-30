@@ -145,10 +145,15 @@ anywhere plays where the game stands.
 | `storymoves` | a mission's moves bring the player along: near, sitting, and a scene's own move. Needs the test plugin (tools/rig/testmod) |
 | `questclassifier` | the quest classifier's shadow mode reads the game's own quest data, finds the moves and hostile factions the hand tables know, and applies nothing ([QUEST-CLASSIFIER.md](QUEST-CLASSIFIER.md)). Set `bQuestClassifierShadow = true` before the game starts | anywhere in a save, or the console's `coc` |
 
+## Recording a path
+
+`tools\fastlane\record.ps1 -Points '<x>,<y>','<x>,<y>' -Out edge.replay [-Speed 0.45] [-Trace edge.csv]` has our own player walk
+or run those points in the running game (`walkto`, so the game's own movement) and writes the path for `--replay`. The bot's
+circle goes through whatever is in its way, and the game pushes the stand-in back out: judge movement near obstacles by a
+recorded path instead.
+
 ## Follow-ups
 
-- A recorder that writes a real session's states to a `--replay` file. The engine trace (`trace start <hz> probe`) of a player
-  has these columns, so this is a short converter. Not written yet.
 - `describe` says whether an actor sits or is in power armor (`sit`, `pa`), not yet who sits in a given piece of furniture.
 - `expect smooth` samples over the dev channel. A frame-exact version would start the engine trace for the span and
   run `jitter.awk` on it.
