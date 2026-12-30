@@ -867,6 +867,10 @@ namespace FormTranslate
 				return true;
 			}, typed);
 			break;
+		case MessageType::kNpcIdle:
+			// An idle the other side lacks (a mod's): nothing to play there.
+			Apply<NpcIdle>(a_packet, ctx, DecodeNpcIdle, [&](NpcIdle& m) { return ctx.Key(m.refId) && ctx.Key(m.idle); }, plain);
+			break;
 		case MessageType::kReportLimbs:
 		case MessageType::kLimbs:
 			Apply<NpcLimbs>(a_packet, ctx, DecodeNpcLimbs, [&](NpcLimbs& m) { return ctx.Key(m.refId); }, typed);

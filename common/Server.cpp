@@ -6354,6 +6354,20 @@ void Server::Run()
 		broadcast(Protocol::Encode(*report, Protocol::MessageType::kNpcSeat), true, a_player.key);
 	};
 
+	// An idle an NPC begins, or is stopped in (Protocol::NpcIdle), from the player whose game runs it alone: passed on, never kept.
+	const auto handleNpcIdle = [&](Player& a_player, std::span<const std::uint8_t> a_data) {
+		if (!allowEvent(a_player)) {
+			return;
+		}
+		auto       report = Protocol::DecodeNpcIdle(a_data);
+		const auto owner = report ? actorOwners.find(report->refId) : actorOwners.end();
+		if (owner == actorOwners.end() || owner->second.playerId != a_player.id || deadActors.contains(report->refId)) {
+			return;  // a hand-over crossed it, or it is dead or gone
+		}
+		report->playerId = a_player.id;
+		broadcast(Protocol::Encode(*report), true, a_player.key);
+	};
+
 	// A limb an NPC lost (Protocol::NpcLimbs). The engine takes one off in the game where the hit lands, so it is believed of the
 	// game that runs the NPC, of a player who is fighting it, and of anyone once it lies dead (a corpse is shot at too).
 	const auto handleLimbs = [&](Player& a_player, std::span<const std::uint8_t> a_data) {
@@ -9305,6 +9319,9 @@ void Server::Run()
 			break;
 		case MessageType::kReportNpcSeat:
 			handleNpcSeat(a_player, a_data);
+			break;
+		case MessageType::kNpcIdle:
+			handleNpcIdle(a_player, a_data);
 			break;
 		case MessageType::kReportLimbs:
 			handleLimbs(a_player, a_data);

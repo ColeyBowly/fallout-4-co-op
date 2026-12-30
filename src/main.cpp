@@ -1,6 +1,7 @@
 #include "Config.h"
 #include "DevChannel.h"
 #include "DevCommands.h"
+#include "game/NpcIdles.h"
 #include "game/GameClock.h"
 #include "game/Trades.h"
 #include "game/UiMainMenuEntry.h"
@@ -1474,7 +1475,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
 	// the move button, the menu's Accept, the menu's Store key, the scrap confirmation's Yes, the store box's Yes, the general
 	// pick's run and filter, the wire pick's run and filter, and both picks' casts and hits), CombatReactions::Install's
 	// one, EffectTasks::Install's one, PatrolSleep::Install's one, ExitInventory::Install's one, KillBlasts::Install's two share one, Puppets::InstallMoveStep's one,
-	// SyncAnimProbe::Install's two share one, KillMoveSync::InstallXpHook's one, CreatureKills::Install's two,
+	// SyncAnimProbe::Install's two share one, NpcIdles::Install's two jumps (each a 14-byte branch stub and a 19-byte way on), KillMoveSync::InstallXpHook's one, CreatureKills::Install's two,
 	// CellEffects::Install's five calls share four (debris's two share one; an effect's attach, an explosion's strike and its reach one each),
 	// FriendBlasts::Install's five share three (the explosion's targets' one call, and a hazard's NPCs' and its player's two each),
 	// FriendBot::Install's two share one (dev channel only), AutoSave::Install's nine share five (the save gate, the three kinds of save it tells apart, and the exit save's name),
@@ -1549,6 +1550,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
 	ActivateWatch::Install();    // dev channel only: the player's activate presses can be logged (controls watch; ActivateWatch.h)
 	EngineCheck::Install(EngineIds::Feature::kSyncAnimMark, &SyncAnimMark::InstallConstructorFix);  // no actor built from now on starts marked as in a synced animation
 	SyncAnimProbe::Install();    // paired animations (kill moves) seen as they start, for KillMoveSync (and logged with the dev channel)
+	NpcIdles::Install();         // the idles NPCs play seen as they begin and stop, for NpcSync
 	TalkTogether::Install();     // what our player can answer is read in the dialogue menu's own update, for the friends beside them (TalkTogether.h)
 	Dialogue::Install();         // a conversation never puts our player in a scene of other people's, where its menu has no choices (TalkScene.h)
 	GrabSync::Install();         // a paired clip's own stop, which tells a creature's grab played to its end from one cut off (PlayerGrabs.h)

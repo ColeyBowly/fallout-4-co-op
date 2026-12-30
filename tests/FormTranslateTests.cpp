@@ -683,6 +683,18 @@ TEST("form translate: an NPC's seat goes by its own game's IDs, and furniture th
 	CHECK((!After(Encode(NpcSeat{ 2, MINE, chair }, MT::kReportNpcSeat), MISSING, Way::kToSession)));
 }
 
+TEST("form translate: an NPC's idle goes by its own game's IDs, and one the other side lacks isn't sent")
+{
+	const auto packet = After(Encode(NpcIdle{ 2, SHARED, SHARED }), MISSING, Way::kToSession);
+	REQUIRE(packet);
+	CHECK((DecodeNpcIdle(*packet) == NpcIdle{ 2, SESSION_SHARED, SESSION_SHARED }));
+	const auto stopped = After(Encode(NpcIdle{ 2, SHARED, 0 }), MISSING, Way::kToSession);
+	REQUIRE(stopped);
+	CHECK((DecodeNpcIdle(*stopped) == NpcIdle{ 2, SESSION_SHARED, 0 }));
+	CHECK(!After(Encode(NpcIdle{ 2, SHARED, MINE }), MISSING, Way::kToSession));
+	CHECK(!After(Encode(NpcIdle{ 2, MINE, SHARED }), MISSING, Way::kToSession));
+}
+
 TEST("form translate: the host's settlements leave out a workbench the other side lacks, in the other side's order")
 {
 	using Protocol::HostSettlements;

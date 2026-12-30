@@ -43,6 +43,8 @@
 #include "game/NpcHold.h"
 #include "game/NpcNameRules.h"
 #include "game/NpcNaming.h"
+#include "game/NpcIdleRules.h"
+#include "game/NpcIdles.h"
 #include "game/NpcPlace.h"
 #include "game/NpcSeatCopy.h"
 #include "game/NpcSeatRules.h"
@@ -509,6 +511,11 @@ namespace NpcSync
 		std::unordered_map<std::uint32_t, Clock::time_point> seatOwnerSince;
 		std::uint32_t seatsTold = 0;     // seats of ours told, getting up included
 		std::uint32_t seatsHeard = 0;    // ... and heard of friends'
+		// The idles NPCs play (NpcIdleRules.h): told of those we run, and played on our copies.
+		NpcIdleRules::Teller idleTeller;
+		NpcIdleRules::Copies idleCopies;
+		std::unordered_map<std::uint32_t, std::pair<std::uint32_t, Clock::time_point>> idlesOfTheirOwn;  // what this game's scripts began on a copy, lately
+		std::uint32_t idlesTold = 0, idlesHeard = 0, idlesPlayed = 0, idlesStopped = 0;
 		std::uint32_t seatsEntered = 0;  // copies the engine put in their owner's furniture
 		std::uint32_t seatsMissed = 0;   // ... and left beside it: the ways in did not take, or no such furniture here
 		std::uint32_t seatsLeft = 0;     // stood up out of it
@@ -517,6 +524,7 @@ namespace NpcSync
 		{
 			seatTeller.Forget(a_id);
 			seatCopies.Forget(a_id);
+			idleCopies.Forget(a_id);
 			seatOwnerSince.erase(a_id);
 		}
 
@@ -524,6 +532,9 @@ namespace NpcSync
 		{
 			seatTeller.Clear();
 			seatCopies.Clear();
+			idleTeller.Clear();
+			idleCopies.Clear();
+			idlesOfTheirOwn.clear();
 			seatOwnerSince.clear();
 		}
 		Clock::time_point     nextScan{};
@@ -1867,6 +1878,66 @@ namespace NpcSync
 							told->base, a_owner, copy.found ? "it never got in" : "no such furniture here", a_actor->GetFormID(), seatsMissed);
 					}
 				}
+				break;
+			}
+		}
+
+		// What the NPCs we run began to play since the last frame is told.
+		void SendIdles(Clock::time_point a_now)
+		{
+			std::vector<NpcIdleRules::Seen> ours;
+			for (const auto& seen : NpcIdles::Take()) {
+				const auto id = SessionId(seen.actor);
+				if (id == 0) {
+					continue;
+				}
+				if (owned.contains(id)) {
+					ours.push_back({ id, seen.idle });
+				} else if (seen.idle != 0 && mirrors.contains(id)) {
+					if (idlesOfTheirOwn.size() >= 256) {
+						idlesOfTheirOwn.clear();
+					}
+					idlesOfTheirOwn[id] = { seen.idle, a_now };
+				}
+			}
+			for (const auto& say : idleTeller.Take(ours, a_now)) {
+				outgoing.push_back({ Protocol::Encode(say), true });
+				if (MoveSync::Loggable(++idlesTold)) {
+					REX::INFO("NpcSync: {:08X} (ours) {} ({} idles told so far)", say.refId, say.idle ? std::format("plays idle {:08X}", say.idle) : std::string{ "stops its idle" }, idlesTold);
+				}
+			}
+		}
+
+		// Plays on our copy what its owner's plays (NpcIdleRules::Copies).
+		void StepIdle(std::uint32_t a_id, RE::Actor* a_actor, Mirror& a_mirror, const Protocol::ActorState& a_latest, Clock::time_point a_now)
+		{
+			const auto idle = idleCopies.IdleOf(a_id);
+			if (idle == 0) {
+				return;
+			}
+			const auto own = idlesOfTheirOwn.find(a_id);
+			const auto figure = a_actor->Get3D();
+			const auto act = idleCopies.Step(a_id,
+				{ .figure = figure,
+					.ready = !a_mirror.work.On() && a_actor->currentProcess && !a_actor->IsDead(false) && !Puppets::IsNpcDown(a_actor) && a_latest.life != Protocol::ActorLife::kDown &&
+				             !a_actor->GetCurrentScene() && a_id != talkingTo && (!Puppets::IsHeld(a_actor) || a_mirror.seat.held),
+					.walks = a_latest.speed > 1.0f,
+					.itself = own != idlesOfTheirOwn.end() && own->second.first == idle && a_now - own->second.second < 3s },
+				a_now);
+			switch (act) {
+			case NpcIdleRules::Do::kNothing:
+				break;
+			case NpcIdleRules::Do::kPlay:
+				{
+					const bool said = NpcIdles::Play(a_actor, idle);
+					if (MoveSync::Loggable(++idlesPlayed)) {
+						REX::INFO("NpcSync: our copy {:08X} plays idle {:08X} as its owner's does, the engine said {} ({} so far)", a_actor->GetFormID(), idle, said, idlesPlayed);
+					}
+				}
+				break;
+			case NpcIdleRules::Do::kStop:
+				NpcIdles::Stop(a_actor);
+				++idlesStopped;
 				break;
 			}
 		}
@@ -3721,6 +3792,7 @@ namespace NpcSync
 				MirrorDown(id, actor, owner, latest);
 				if (!loading) {
 					StepSeat(id, owner, actor, mirror, latest->state, a_now, played);
+					StepIdle(id, actor, mirror, latest->state, a_now);
 				}
 				// The pace its owner's game runs it at (their Jet, their console's multiplier): its legs are stepped by it.
 				if (auto motion = Sample(mirror, a_now)) {
@@ -4399,6 +4471,7 @@ namespace NpcSync
 			}
 			SendOwnedStates(now);
 		}
+		SendIdles(now);
 		if (now >= nextSeats) {
 			nextSeats = now + SEAT_INTERVAL;
 			WatchSeats(now);
@@ -4624,6 +4697,15 @@ namespace NpcSync
 		++seatsHeard;
 		seatOwnerSince.erase(a_seat.refId);  // the word a change of owner waits for
 		seatCopies.On(a_seat);
+	}
+
+	void ApplyIdle(const Protocol::NpcIdle& a_idle)
+	{
+		if (a_idle.playerId == localId || OwnerOf(a_idle.refId) == localId) {
+			return;
+		}
+		++idlesHeard;
+		idleCopies.On(a_idle.refId, a_idle.idle, Clock::now());
 	}
 
 	void ApplyIdentity(const Protocol::NpcIdentity& a_identity)
@@ -5059,6 +5141,7 @@ namespace NpcSync
 		       // names: names our game reported/put on our references (SyncNames).
 		       std::format(" npcNames={}/{}", namesSaid, namesPut) +
 		       // npcSeats: seats of ours told/of friends' heard/copies that got in/left beside theirs/stood up; kept: seats known of friends' now.
+		       std::format(" npcIdles={}/{}/{}/{} npcIdlesLeft={} npcIdlesKept={}", idlesTold, idlesHeard, idlesPlayed, idlesStopped, idleTeller.Left(), idleCopies.Size()) +
 		       std::format(" npcSeats={}/{}/{}/{}/{} npcSeatsKept={}", seatsTold, seatsHeard, seatsEntered, seatsMissed, seatsLeft, seatCopies.Size()) +
 		       // talkReplays: our Es on copies played again once ours/granted ones not played (TalkReplay.h).
 		       // companionWaits: our companion's claims held back while a friend talks to it, each stretch once.

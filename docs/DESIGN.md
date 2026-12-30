@@ -1502,7 +1502,7 @@ so first, and its next state says it is back:
   for them again for 5 min"; in a menu: "not counted"), and in the friend's "which nobody ran for a moment ...: our
   copy of it is kept". Not seen in a game.
 - A friendly NPC goes to a friend much sooner (`FriendlyHandOff.h`, game-free and tested): a copy runs no AI, so a
-  friend beside an NPC the other game runs saw it walk but never greet them, turn to them or play its idles. Not
+  friend beside an NPC the other game runs saw it walk but never greet them or turn to them. Not
   hostile to the owner or (by the friend's stand-in) the friend, not in combat, not the owner's companion,
   conversation partner, one holding them, a settler they command or one they fought lately; the owner more than
   2000 units off (or in another space), a friend whose game runs within 800 units and at most a third as far. The
@@ -2562,8 +2562,7 @@ game had. So each one is shared as a spawn, run by the game that made it for goo
   meanwhile is left running), so the friend's own flight is never left unstartable. The two are watched in every mode,
   so a save's hollow run of one (none of its made actors left) is swept as any watched encounter's, in story mode too.
 - Not yet (random encounters): two encounters both already running as the world came up (a load, a session's start)
-  are both settled and run side by side until one ends on its own, their actors shared both ways; idles are not mirrored (a copy's AI is off, so hands up, cowering, sitting and the
-  pointed gun's pose are not played; `AIProcess::PlayIdle` would, given a hook on the owner's `SetupSpecialIdle`);
+  are both settled and run side by side until one ends on its own, their actors shared both ways;
   only the owner can take part in the encounter's dialogue (the friend sees and hears it; talking to a copy gives
   the NPC's plain greeting); XP and karma are the owner's. Diamond City's accusation (FFDiamondCity12) is a scene
   of placed actors, not an encounter: see "A town's scene over placed NPCs" below.
@@ -2656,8 +2655,8 @@ running.
   the scene doesn't play again there). A game without this ignores the stages (no shared quest) and plays its own run.
 - Protocol: none changed; the stages are any quest's. `net status`: `placedScenes: roles= followed= yielded= marked=
   endsFollowed= stopped= sent= claimsForFriends=`; the log says each change of role and why.
-- Not yet: a copy's idles (the crowd's cowering, Kyle's gun at Riley's head) and the head shot's dismemberment are not
-  mirrored; only the runner's player can talk to Kyle and Riley; the runner's player leaving Diamond City ends the
+- The crowd's cowering and Kyle's gun at Riley's head go as any NPC's idles ("An NPC's idles"), not looked at in this scene.
+- Not yet: the head shot's dismemberment is not mirrored; only the runner's player can talk to Kyle and Riley; the runner's player leaving Diamond City ends the
   scene for everyone (its 300); two scenes that both started before a claim reached the other game (a race of a
   fraction of a second) leave the yielded game's scene playing over the runner's NPCs until it ends.
 
@@ -7385,6 +7384,25 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   `FurnitureClassRelaxation`, so `NpcSeatCopy::Kinds` knows one by `IsSleepFurniture` and its lying animations, and both count as
   furniture an NPC rests in (`NpcSeatRules::Run::rests`). Dev: `mirror <ref>` says `seat=`, `seatHeld=` and
   `sitsIn=`, `net status` says `npcSeats=` told/heard/got in/missed/stood up.
+- An NPC at a work spot (`NpcWork.h`, `WorkPose.{h,cpp}`; the same two messages). The game that runs it names the work furniture
+  too (`Seats::WorkAt`, `NpcSeatRules::Run::works`: a person, in furniture whose `AnimFurn*` keyword the table has). A copy is not
+  put into it (the engine never took one there): it plays that keyword's own files where its owner's copy stands, as a friend's
+  stand-in does at a workbench (`StandInWork::Track`): the way in, the pose round and round, the way out. The table's 72 keywords,
+  folders and lengths come from `HumanRaceSubGraphData`; left out are a single quest's scenes, seats, beds and ambushes. A
+  played file that follows another empties the hands, so what it holds (a broom, a cleaver) is given 0.4 s into the pose by the
+  engine's own events (`AnimObjLoad` with the object, `AnimObjDraw`) and taken with `AnimObjUnequip`. Meanwhile the copy is held (`Puppets::Hold`), its
+  controller rests (2229653, 2229652; again when the engine lifts that) and it is put back on the spot, or planks and counters
+  push it out. Its 3D made anew starts the pose again. A fight, a talk, a scene here, a fall or its owner's copy walking ends it
+  at once. A copy this game's own AI had put into the very spot named stays in it. Dev: `mirror <ref>` has `work=` and `workBegun=`.
+- An NPC's idles (`NpcIdleRules.h`, `NpcIdles.cpp`; `kNpcIdle` 292). Idle markers, packages, scenes, scripts and lines all go through
+  `AIProcess::SetupSpecialIdle` (2231704) and end through `StopCurrentIdle` (2231705), both hooked at their first bytes. The game
+  that runs the NPC tells each that began, of a plugin file and on nobody else (one on two actors is a kill move or a grab), and
+  the end of one that no other follows: 12 a second at most, where a full market has about one in four seconds. The server takes it from the
+  NPC's owner, not for a dead one, passes it on and keeps nothing, so a joiner misses a pose already held. A copy plays the same
+  idle, its own conditions off, if it is free within 3 s: alive, up, at no work spot, in no scene or talk here and not held but for a
+  seat. A figure made anew plays it again for 10 minutes (hands up lasts); a copy whose owner's walks 1.5 s after it began is done with it. One that this
+  game's own script began on the copy within 3 s is not played twice. `net status`: `npcIdles=` told/heard/played/stopped,
+  `npcIdlesLeft=` (over the 12), `npcIdlesKept=`. The console's `<ref>.playidle IdleClapping` in the running game tries it.
 - Limbs blown off (`LimbRules.h`, `Limbs.cpp`, `common/NpcLimbs.h`; `kReportLimbs` 290, `kLimbs` 291). The engine rolls for a
   limb as a hit lands (`DoHitMe` +CD2CA0, then +C88E70), in the game where it lands, and keeps what an actor lost in its
   `ExtraDismemberedLimbs`: a bit a limb for one that is gone (+18), another for one that burst (+1A), 16 limbs. So no hook: an NPC that was
@@ -10972,6 +10990,7 @@ game trusts that connection, and `Welcome::hostId` names it.
 | `kPlayerDamaged` | the game whose NPC (or player, with friendly fire) hit the victim's stand-in | a known victim, not the sender; no hit by a dead NPC, a spawn only from its owner; within 32768 units of the victim, in the same space, either of them as they are or were before they last changed place in the 30 s before (`HIT_REACH`, `nearPlayerLately`; refusals logged once a connection); at most 500 a hit and 1500 a second per reporter | taken when our copy of the NPC is here to see, or the reporter is within 20000 units; never from a reporter we can see is farther than 32768 units in our cell or worldspace, whatever the hit names (`PlayerHits::Judge`, `kFarOff`) | no |
 | `kRevived` | a friend helping a downed player up | a known player, not the sender, whose last status says they are down (`PlayerStatus::downed`), and the helper within 2048 units of them in the same space (`HELP_UP_REACH`, as for hits); refusals logged once a connection | taken only from a friend whose stand-in is within 2048 units of our player in our cell or worldspace (`DownRules::HelpFromBeside`), and only while we are down: each help-up uses one of our revives | no |
 | `kKillMove` | the game that runs the attacker (its player, or an NPC it runs) | the event budget; an NPC attacker only from its owner; a victim not dead, within 4096 units of the reporter where another game that ran it last had it (`KILL_MOVE_REACH`); an actor id, never the attacker, and a plugin file's idle | played only on our copies of both, loaded, alive, within 1024 units of each other and in no pair already; the victim's death waits at most 8 s for it | no |
+| `kNpcIdle` (292, both ways) | the game that runs the NPC | the event budget; only from the NPC's owner, the NPC not dead; a plugin file's idle or 0 (stopped); goes on as the sender's; not kept | played only on a copy, alive, up, in no scene or talk of its own | no |
 | `kPlayerGrab` | the game that runs the NPC that grabs | the event budget; a beginning only from the NPC's owner, the NPC not dead, the victim another player here within 32768 units of the reporter, in the same space (`HIT_REACH`, as for hits); an NPC's id and a plugin file's idle; an end is passed on as it comes, and ends only the same player's grab with its number; a refusal only from the victim, to the runner alone; a kill move only while the host's rule is on | played only on a copy the sender runs, loaded, alive, within 1024 units and in no pair already; on our own player only while free to be grabbed and 3 s after the last; a kill move only with a blow that our own game finds would put our player down; ended after 10 s whatever comes | no |
 | `kPlayerVitals` | each player's own game | the event budget; health finite and not negative; the sender's own id; only while the host's kill moves are on | only whether a creature we run asks for a kill move on that player; their own game judges the blow again | no |
 | `kRackWeapons` | the player whose racks show the weapons | the event budget; at most 64 entries, each a dropped item's checks | a copy only of a weapon (`RackShare::Receivable`), never anything else a list names, within 6144 units of us | no |

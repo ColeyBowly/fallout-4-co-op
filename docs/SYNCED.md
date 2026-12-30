@@ -2,7 +2,7 @@
 
 Each of you plays in your own game, with your own save. The mod keeps your games matching where it counts: the
 same enemies, much of the same loot, the same quests and the host's settlements. This page lists, system by system, what is
-shared between players and what isn't. It is written for version 0.21.0.
+shared between players and what isn't. It is written for version 0.44.0 and what came after it.
 
 What each word means:
 
@@ -39,8 +39,8 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Emotes (F2 to F4) | Synced | Point, cheer, clap. Not in power armor. |
 | Ping (F8) | Synced | An enemy, an item, a friend or a spot, in the world and on everyone's compass for 15 seconds: look here, enemy here or going here. Tap a friend's mark to say you're on your way. |
 | Voice chat | Synced | Steam voice, from where the friend stands: louder the closer, to their side, dull through a wall. Too far away or in another place, they come over the Pip-Boy's radio (your own `bVoiceRadio`, on by default). Their name shows while you hear them. Their mouth doesn't move. |
-| Sitting and lying down | Partly | Chairs, couches, benches, stools, beds and sleeping bags show. At a work spot (hoeing, hammering) a friend just stands; for workbenches and terminals see the next row. In a vertibird a friend sits in a seat of it. NPCs a friend's game runs sit and lie in the same kinds of furniture. |
-| Lockpicking, hacking, looting, crafting | Partly | A friend is seen working at a workbench, a cooking or chemistry station, a power armor station or a terminal, going through a box or a body, and picking a lock. Talking, trading and building show no animation. Their tag says "[in a menu]". In the Pip-Boy their tag says "[Pip-Boy]" and they glance at their wrist now and then. |
+| Sitting and lying down | Partly | Chairs, couches, benches, stools, beds and sleeping bags show. At a settlement's work spot (hoeing, hammering) a friend just stands; for workbenches and terminals see the next row. In a vertibird a friend sits in a seat of it. NPCs a friend's game runs sit and lie in the same kinds of furniture; their work is the row "NPCs' idle and work animations". |
+| Lockpicking, hacking, looting, crafting | Partly | A friend is seen working at a workbench, a cooking or chemistry station (with the hammer or spoon in hand), a power armor station or a terminal, going through a box or a body, and picking a lock. Talking, trading and building show no animation. Their tag says "[in a menu]". In the Pip-Boy their tag says "[Pip-Boy]" and they glance at their wrist now and then. |
 | Pip-Boy light | Synced | |
 | Level, SPECIAL, perks, caps, inventory | Your own | Nothing a friend does changes your character: no item, perk or point is taken from you or put on you for them. |
 | XP | Partly | You get half the XP of a friend's kills. A player behind the group's average level earns a little more (catch-up XP, the host's `iCatchUpXp`). Quest XP comes with the quest in each game. |
@@ -58,7 +58,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Kills | Synced | Dead for everyone. The kill message names who did it. |
 | Leveled enemies and legendaries | Synced | Built the same in every game, at the level the host picks (`sNpcLevel`, the group's average by default). |
 | Random encounters and ambushes | Partly | Shared, fights and calm meetings alike (traders, travellers). Only the player whose game runs it can talk in it; the others see and hear it. Up to 32 such NPCs per player, 128 per session, are shared at once. |
-| Enemy idle and work animations | Partly | An NPC run by a friend's game walks, fights, sits on chairs and lies in beds, but doesn't play its idle or work animations (hands up, cowering, hammering) in your game, or greet you. Talking to it works. |
+| NPCs' idle and work animations | Partly | An NPC run by a friend's game walks, fights, sits and lies in beds, works at its spot (behind a counter, sweeping, carving, hoeing, on guard) with its tool in hand, and plays what it does in between (thinking, clapping, hands up, cowering). A few spots made for one quest's scene show it standing. One already holding a pose as you join stands until its next one. It greets the player whose game runs it; talking to it works for everyone. |
 | An enemy whose player opens a menu | Partly | Its copies stand still for a few seconds, then a friend's game nearby takes it over. One in a fight fights on in your game meanwhile, and your game takes it over when you hit it, or once the player in the menu hasn't hit it for about 10 seconds. Enemies of a random encounter aren't taken over. |
 | Creatures' kill moves on players | Synced | When a creature's blow would put a player down anyway, its kill move can play on them, and everyone sees it. They go down as it ends, and friends can help them up. The host can turn it off (`bCreatureKillMoves`). |
 | Two hits at the same moment | Synced | Both count. If a hit can't be counted (the enemy is already dead in the other game, say), its health goes back up at once, not seconds later. |

@@ -232,6 +232,16 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - Open: both games crashed at once (Fallout4.exe+0x33AC17, the game's own grass loading, none of our code on the stack) after a test script
   threw both players across the map twice within 2.5 s. Put down to that, not proven; not seen in play.
 
+### NPCs at their work, and what they do in between
+- An NPC another game runs stood still at its counter, broom or bench, and through every idle. Now it works there with its tool in hand and
+  plays the same idles as in the game that runs it.
+- Setup: two real games on one PC in Diamond City's market, by day; pictures of the same NPC from the same place in both.
+- Seen the same in both: Moe, Arturo and Myrna at their stalls, Polly carving, Pastor Clements sweeping (broom put away at once as he goes into a
+  fight), Doctor Sun leaving his bench and coming back, residents at a cooking fire and an armor bench. Idles: a guard clapping and cheering
+  (asked for by the console in the game that ran him); in 45 s of the market's own, 12 told, 12 heard, 8 played, 3 stopped.
+- Friends at a workbench hold the bench's tool too: seen with the cooking fire's spoon; armor bench, weapons bench and chemistry station looked at again.
+- Not seen: held poses (hands up, cowering) in a real encounter, a wall lean or newspaper a copy walks up to, women at work, robots.
+
 ### Next
 1. A session with a friend over Steam.
 2. Finish the Museum of Freedom with two players: power armour, deathclaw, the way back to Sanctuary.

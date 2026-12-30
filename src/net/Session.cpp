@@ -1516,6 +1516,11 @@ namespace Session
 					Limbs::Apply(*msg);
 				}
 				break;
+			case MessageType::kNpcIdle:
+				if (const auto msg = Protocol::DecodeNpcIdle(a_data)) {
+					NpcSync::ApplyIdle(*msg);
+				}
+				break;
 			case MessageType::kNpcSeat:
 				if (const auto msg = Protocol::DecodeNpcSeat(a_data)) {
 					NpcSync::ApplySeat(*msg);

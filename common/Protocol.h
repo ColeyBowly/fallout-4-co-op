@@ -255,7 +255,8 @@ namespace Protocol
 	// bytes, no session layout change.
 	//
 	// After 0.44.0 (the release that takes it is a new minor version): the limbs NPCs lose (kReportLimbs 290, kLimbs 291,
-	// NpcLimbs), and three more kinds of menu (MenuKind::kLock to kTrading, a value of a byte that was there). New message ids
+	// NpcLimbs), three more kinds of menu (MenuKind::kLock to kTrading, a value of a byte that was there), work spots among the
+	// furniture of an NPC (NpcSeat), and the idles NPCs play (kNpcIdle 292, NpcIdle). New message ids
 	// only, no welcome bytes, no session layout change.
 	inline constexpr std::uint16_t LAST_NUMBER = 86;
 	// What every hello from 0.24.0 on holds in the old number's slot: above every number a release used, so no server
@@ -452,6 +453,7 @@ namespace Protocol
 	//   287       which saves a world was made from (kWorldOrigin, the same number both ways)
 	//   288, 289  a conversation's choices for the friends beside it, and what they suggest (kTalkChoices, kTalkSuggestion, both ways)
 	//   290, 291  the limbs an NPC has lost (kReportLimbs, kLimbs)
+	//   292       an idle an NPC plays (kNpcIdle, the same number both ways)
 	// A new type also goes in IsMessageType() and Samples() in tests/ProtocolSamples.h (the tests fail to build or fail without them), so the robustness tests reach its decoder.
 	// Up to 254 a type is one byte on the wire. 255 is none: it says that the real one follows in two bytes, and those
 	// begin at 256, so each type has one way to be written (Writer, Reader::Type; PeekType for a packet not read yet).
@@ -691,6 +693,7 @@ namespace Protocol
 		kTalkSuggestion = 289,    // both ways: which of a friend's choices the sender, or another player, would take (TalkSuggestion)
 		kReportLimbs = 290,       // an NPC lost a limb, or its head burst, in the sender's game (NpcLimbs: all it has lost there)
 		kLimbs = 291,             // all an NPC has lost in the session, or that it is whole again (NpcLimbs; a joiner gets each one that lost any)
+		kNpcIdle = 292,           // both ways: an idle an NPC the sender (or another player) runs begins to play, or that it is stopped (NpcIdle)
 		kPlacing = 252,           // both ways: the piece the sender (or another player) holds in workshop mode now, or that they hold none (Placing)
 	};
 
@@ -3536,6 +3539,18 @@ namespace Protocol
 		std::optional<Seat> seat;
 
 		bool operator==(const NpcSeat&) const = default;
+	};
+
+	// An idle an NPC begins in the game that runs it (thinking, looking through a shop's wares, hands up, cowering): the others
+	// play it on their copies (src/game/NpcIdleRules.h). idle: a plugin file's record (TESIdleForm); 0: the one it plays is
+	// stopped. playerId is ignored client -> server.
+	struct NpcIdle
+	{
+		std::uint32_t playerId = 0;
+		std::uint32_t refId = 0;
+		std::uint32_t idle = 0;
+
+		bool operator==(const NpcIdle&) const = default;
 	};
 
 	// The limbs an NPC has lost (kReportLimbs, kLimbs), a bit for each of the engine's first 16 (BGSBodyPartDefs::LIMB_ENUM: the
@@ -8335,6 +8350,29 @@ namespace Protocol
 			msg.seat = ReadSeat(r);
 		}
 		if (!r.Ok() || !r.AtEnd() || seated > 1 || !IsActorRef(msg.refId) || (msg.seat && !msg.seat->Valid())) {
+			return std::nullopt;
+		}
+		return msg;
+	}
+
+	inline std::vector<std::uint8_t> Encode(const NpcIdle& a_msg)
+	{
+		Writer w{ MessageType::kNpcIdle };
+		w.U32(a_msg.playerId);
+		w.U32(a_msg.refId);
+		w.U32(a_msg.idle);
+		return w.Data();
+	}
+
+	inline std::optional<NpcIdle> DecodeNpcIdle(std::span<const std::uint8_t> a_data)
+	{
+		Reader r{ a_data };
+		r.Type();
+		NpcIdle msg;
+		msg.playerId = r.U32();
+		msg.refId = r.U32();
+		msg.idle = r.U32();
+		if (!r.Ok() || !r.AtEnd() || !IsActorRef(msg.refId) || (msg.idle != 0 && !IsDataFileForm(msg.idle))) {
 			return std::nullopt;
 		}
 		return msg;

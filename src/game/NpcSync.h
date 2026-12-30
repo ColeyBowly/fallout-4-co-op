@@ -77,6 +77,8 @@ namespace NpcSync
 
 	// The furniture an NPC sits in in its owner's game, or none (NpcSeatRules.h): our copy is put in the same.
 	void ApplySeat(const Protocol::NpcSeat& a_seat);
+	// An idle an NPC another game runs begins there, or is stopped in (NpcIdleRules.h).
+	void ApplyIdle(const Protocol::NpcIdle& a_idle);
 
 	// A friend's NPC died (WorldSync's death from its game): what the dressings gave our copy of it is forgotten
 	// (RolledGear::Given), so the copy a cell's reset brings back with a fresh roll on the same reference is dressed afresh.
