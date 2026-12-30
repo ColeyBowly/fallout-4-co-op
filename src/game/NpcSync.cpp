@@ -216,6 +216,7 @@ namespace NpcSync
 		QuestPutBack::Book                                   questPutBack;
 		Clock::time_point                                    nextPutBack{};
 		std::unordered_set<std::uint32_t>                    keptApart;  // copies not brought in for a stage the games disagree about, logged once each
+		NpcPlace::WentAhead                                  wentAhead;  // those our game ran that went through a door ahead of a friend's copy
 		std::uint32_t                                        refusedTalk = 0;  // the NPC of a conversation we are ending (0: none)
 		std::uint32_t                                        refusedOwner = 0;
 		Clock::time_point                                    refusedAt{};
@@ -654,6 +655,23 @@ namespace NpcSync
 				return { cell->GetFormID(), 0 };
 			}
 			return { 0, cell->worldSpace ? cell->worldSpace->GetFormID() : 0 };
+		}
+
+		// We stop running one whose 3D is gone here: whether it left our player through a door (NpcPlace::WentAhead).
+		void NoteWentAhead(std::uint32_t a_id, const Owned& a_track, Clock::time_point a_now)
+		{
+			const auto actor = SaveGuard::LookUp<RE::Actor>(a_id);
+			const auto player = RE::PlayerCharacter::GetSingleton();
+			if (!actor || !player || !a_track.lastState || actor->IsDead(false)) {
+				return;
+			}
+			const auto spot = [](const RE::TESObjectREFR* a_ref) {
+				const auto [cell, worldspace] = SpaceOf(a_ref);
+				return NpcPlace::Spot{ cell, worldspace, a_ref->data.location.x, a_ref->data.location.y, a_ref->data.location.z };
+			};
+			if (const auto now = spot(actor); wentAhead.LetGo(a_id, RemoteEdits::SpotOf(*a_track.lastState), now, spot(player), a_now)) {
+				REX::INFO("NpcSync: {:08X} went from our player into cell {:08X} ws {:08X}; it stays there while a friend's copy follows", a_id, now.cell, now.worldspace);
+			}
 		}
 
 		std::uint32_t copiesDowned = 0;  // copies laid down with their runner's NPC (CopyDown), and stood up again
@@ -1395,6 +1413,7 @@ namespace NpcSync
 						continue;
 					}
 					saidPlaced(it->first);
+					NoteWentAhead(it->first, it->second, a_now);
 					SayHeldBuild(it->first);
 					hold.Forget(it->first);
 					released.push_back(it->first);
@@ -3313,6 +3332,10 @@ namespace NpcSync
 					keptApart.erase(a_state.refId);
 				}
 			}
+			// Ours went through a door with our player watching, and theirs is still on its way there (NpcPlace::WentAhead).
+			if (copy.movable && wentAhead.Stays(a_state.refId, RemoteEdits::SpotOf(a_state), Clock::now())) {
+				copy.movable = false;
+			}
 			if (copy.movable) {
 				notBrought.erase(a_state.refId);
 			}
@@ -4654,6 +4677,7 @@ namespace NpcSync
 		benchHold.Loaded();
 		worldLoadedAt = Clock::now();
 		keptApart.clear();
+		wentAhead.Clear();
 		questHold.Clear();
 		questPutBack.Loaded();
 		MirrorFrames::Forget();  // every mirror left its copy before the load (Session's LeaveAll step); what is noted names the old game
@@ -4725,6 +4749,7 @@ namespace NpcSync
 		talkFirm = false;
 		peerTalks.Clear();
 		keptApart.clear();
+		wentAhead.Clear();
 		questHold.Clear();  // questPutBack stays: one move for each load, not for each session
 		refusedTalk = 0;
 		holding.clear();

@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <optional>
+#include <unordered_map>
 
 // Where our copy of an NPC a friend's game runs stands, against where their game has it: whether ours is moved to
 // theirs (NpcSync's BringIn), and whether ours is mirrored from there (UpdateMirrors). Each game's own story can
@@ -107,6 +108,60 @@ namespace NpcPlace
 		       a_ours.holdsUs     ? "holding our player in a conversation or scene" :
 		                            "nothing";
 	}
+
+	// An NPC our game ran that left the place our player is in by its own feet or its own script: Preston goes back into
+	// the museum from its balcony, with both players below. Our copy is then in a cell nobody has loaded and we stop
+	// running it; the friend's copy, held on the balcony till then, starts to walk only now, and its states said "here,
+	// near you" meanwhile. Ours was pulled back out for them, stood on the balcony again as the friend's went in, ran
+	// there by our AI, went in, and so on: 17 times in 73 s in two real games (2026-12-30), until both happened to be
+	// inside at once. So ours stays where it went for as long as the friend's needs to follow.
+	class WentAhead
+	{
+	public:
+		// The friend's copy has this long to go the same way. Past it the two games' stories differ, and ours is brought
+		// over as any other.
+		static constexpr std::chrono::steady_clock::duration KEPT = std::chrono::seconds{ 60 };
+
+		// We stop running one: a_last, where it was in the last state we sent; a_now, where it is; a_player, our player.
+		// Our player gone from where it was is the one who left, not the NPC. True: it went ahead.
+		bool LetGo(std::uint32_t a_id, const Spot& a_last, const Spot& a_now, const Spot& a_player, std::chrono::steady_clock::time_point a_at)
+		{
+			std::erase_if(gone, [&](const auto& a_entry) { return a_at - a_entry.second.at >= KEPT; });
+			const bool known = a_now.cell != 0 || a_now.worldspace != 0;
+			if (!known || RemoteEdits::SameSpace(a_last, a_now) || !RemoteEdits::SameSpace(a_last, a_player)) {
+				gone.erase(a_id);
+				return false;
+			}
+			gone.insert_or_assign(a_id, Gone{ a_last, a_at });
+			return true;
+		}
+
+		// Whether ours is left where it is, with the friend's game having theirs at a_owners. Theirs anywhere but where ours
+		// set off from ends it: it has followed, or it goes its own way.
+		bool Stays(std::uint32_t a_id, const Spot& a_owners, std::chrono::steady_clock::time_point a_now)
+		{
+			const auto it = gone.find(a_id);
+			if (it == gone.end()) {
+				return false;
+			}
+			if (a_now - it->second.at < KEPT && RemoteEdits::SameSpace(it->second.from, a_owners)) {
+				return true;
+			}
+			gone.erase(it);
+			return false;
+		}
+
+		void Clear() { gone.clear(); }
+
+	private:
+		struct Gone
+		{
+			Spot                                  from;
+			std::chrono::steady_clock::time_point at;
+		};
+
+		std::unordered_map<std::uint32_t, Gone> gone;
+	};
 
 	// Our copy as RetryBudget::Plan takes it, with a_why from Decide. off and unusable are the copy's own (unusable
 	// also covers a character of our own story that is off here: NpcSync's CopyFor).

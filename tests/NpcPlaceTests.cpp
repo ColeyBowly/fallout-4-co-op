@@ -718,3 +718,69 @@ TEST("npc place: a held copy whose owner's menu-closed status lands before their
 	CHECK(WhileSilent(false, statusClosedAt + 1s - *stoppedSeenAt, false, 5s) == Silent::kHold);
 	CHECK(WhileSilent(false, statusClosedAt + 2100ms - *stoppedSeenAt, false, 6100ms) == Silent::kRelease);
 }
+
+// Preston goes back into the museum from its balcony with both players in the street below. Whoever runs him stops as he
+// goes through the door; the friend's game takes him on where its copy still stands, and walks him in 3.4 s later. Two real
+// games (2026-12-30) pulled each other's copy back out that way, 17 times.
+TEST("npc place: one that went through a door first is not pulled back out by a friend's copy still on its way")
+{
+	using Clock = std::chrono::steady_clock;
+	const Spot street{ 0, WORLD, -57150.0f, 70330.0f, 6173.0f };
+	const Spot balcony{ 0, WORLD, -56710.0f, 70115.0f, 6894.0f };
+	const Spot inside{ MUSEUM, 0, 842.0f, 2.0f, 640.0f };
+
+	// Two games, in turns of the NPC's walk: with a_book, how often a copy is moved back to the balcony.
+	const auto play = [&](bool a_book) {
+		NpcPlace::WentAhead ahead[2];
+		Spot                at[2] = { balcony, balcony };
+		int                 pulled = 0, runner = 0;
+		auto                now = Clock::time_point{} + 100s;
+		for (int turn = 0; turn < 20 && at[runner].cell == 0; ++turn) {
+			now += 3400ms;
+			at[runner] = inside;
+			ahead[runner].LetGo(PRESTON, balcony, inside, street, now);
+			const int other = 1 - runner;
+			if (at[other].cell != 0) {
+				break;  // both are in: nobody runs him
+			}
+			// The other game runs its own now, and says where: does ours follow it back out?
+			const NpcPlace::Ours ours{ .exists = true, .at = at[runner] };
+			CHECK(NpcPlace::Decide(at[other], ours, street, true) == Why::kMove);
+			if (!a_book || !ahead[runner].Stays(PRESTON, at[other], now + 200ms)) {
+				at[runner] = at[other];
+				++pulled;
+			}
+			runner = other;
+		}
+		return pulled;
+	};
+	CHECK(play(false) == 20);
+	CHECK(play(true) == 0);
+}
+
+TEST("npc place: only one that left our player stays where it went, and only while the friend's follows")
+{
+	const Spot street{ 0, WORLD, -57150.0f, 70330.0f, 6173.0f };
+	const Spot balcony{ 0, WORLD, -56710.0f, 70115.0f, 6894.0f };
+	const Spot inside{ MUSEUM, 0, 842.0f, 2.0f, 640.0f };
+	const auto t0 = std::chrono::steady_clock::time_point{} + 100s;
+
+	NpcPlace::WentAhead ahead;
+	CHECK(!ahead.Stays(PRESTON, balcony, t0));  // nothing known of it: brought over as ever
+	CHECK(ahead.LetGo(PRESTON, balcony, inside, street, t0));
+	CHECK(ahead.Stays(PRESTON, balcony, t0 + 5s));
+	CHECK(!ahead.Stays(STURGES, balcony, t0 + 5s));
+	CHECK(!ahead.Stays(PRESTON, balcony, t0 + NpcPlace::WentAhead::KEPT));  // the friend's never followed: theirs counts
+
+	// The friend's followed, and comes out again with its player later: ours comes along.
+	CHECK(ahead.LetGo(PRESTON, balcony, inside, street, t0));
+	CHECK(!ahead.Stays(PRESTON, inside, t0 + 4s));
+	CHECK(!ahead.Stays(PRESTON, balcony, t0 + 20s));
+
+	// Our player is the one who left (out of the museum, it stands inside), or walked away from it outdoors.
+	CHECK(!ahead.LetGo(PRESTON, inside, inside, street, t0));
+	CHECK(!ahead.LetGo(PRESTON, inside, balcony, street, t0));
+	CHECK(!ahead.LetGo(PRESTON, balcony, balcony, Off(street, 20000.0f), t0));
+	CHECK(!ahead.LetGo(PRESTON, balcony, Spot{}, street, t0));  // where it is isn't known
+	CHECK(!ahead.Stays(PRESTON, balcony, t0 + 1s));
+}

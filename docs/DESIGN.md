@@ -1102,7 +1102,10 @@ so first, and its next state says it is back:
   doubled again, so the copy fell that much further behind and then caught up; a state with no `sentMs` takes the
   arrival clock as before. If the owner's copy is in a
   different cell or worldspace (a companion that followed its player through a door), the local copy
-  is not moved there; it runs its own AI meanwhile. The same goes outdoors when the owner's copy is more than
+  is not moved there; it runs its own AI meanwhile. It goes the other way round when one we ran goes through a door on its own
+  with our player staying behind: the friend's copy sets off only once their game runs it, and its states, still from this side
+  of the door, must not bring ours back out (`NpcPlace::WentAhead`: ours stays for up to 60 s, until theirs has followed).
+  Without that, Preston went in and out of the museum's balcony door by turns in two games for over a minute. The same goes outdoors when the owner's copy is more than
   a cell (4096 units) away from ours (fast travel, script moves), when no state came for 3 s (the
   owner's game is paused, loading or gone; owners send nothing while a menu pauses them), and for
   our own current companion (Dogmeat has one owner like any companion: a second player's recruit of him is dismissed with a notice). In an interior a copy follows the owner's however far
