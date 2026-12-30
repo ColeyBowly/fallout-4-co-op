@@ -225,7 +225,7 @@ What was changed and decided in this project, newest first. Local only: nothing 
   game, 3.3 s apart, and stays in.
 - Helped by console: `moveto`/`setpos` over a few places the test's own route-finding got stuck, vault conversation stages 70, 72 and 74 set, health
   raised to 250-400, pistols, ammunition and stimpaks given. The fix's three runs jumped to the street and killed its raiders by console.
-- Not tested: the rest of the museum, the power armour and the deathclaw; the friend leading the talk with Codsworth; a real internet connection.
+- Not tested: the friend leading the talk with Codsworth; a real internet connection. The rest of the museum: next section.
 - Fixed since: when Codsworth speaks to one player, the other's "Talk" did nothing, and nothing said why. It now says who the NPC is talking to, or,
   2.5 s later, whom it is busy with. The first seen with Moe in Diamond City; the second only by unit tests.
 - Fixed since: the friend's choices lay over the name and keys at the crosshair. They sit above them now (seen).
@@ -233,6 +233,35 @@ What was changed and decided in this project, newest first. Local only: nothing 
   8 s after it closed).
 - Open: both games crashed at once (Fallout4.exe+0x33AC17, the game's own grass loading, none of our code on the stack) after a test script
   threw both players across the map twice within 2.5 s. Put down to that, not proven; not seen in play.
+
+### "When Freedom Calls" together: the museum, the deathclaw and the walk to Sanctuary
+- Setup as above, builds from `74a76398` with the fixes here, `netsim 60 15 1` on (it delays the movement of players and NPCs only).
+- Same in both games: the museum's raiders dead; the friend leading Preston's and Sturges' talk, the host Preston's and Mama Murphy's after the
+  fight, the other one seeing every choice; "Report back to Preston" and "Join Preston Garvey in Sanctuary"; 100 caps each.
+- The roof: each player has their own frame, core and minigun, so nobody is left without. Taking the friend's leaves the host's there. No armour,
+  no minigun, as in the game alone.
+- The street: the same raiders, health and deaths; one deathclaw, coming out at the same second and place, mostly within 150 units, once about 800
+  for a moment. It put the friend down (nobody helped in time), who loaded their save and was back in the same fight by themselves. The host killed it, dead in both.
+- Fixed: the friend's "in the armour" and "minigun" stages could wait at the host for as long as the raider boss taunted from the street. Seen since:
+  set at once, though it was not checked that he was taunting just then; that rule is proven by a unit test.
+- Fixed: a friend beside Preston's group, the host over 2000 units off, was given them, and four of the five walked back to the museum. Seen since:
+  they go on, the friend beside them and the host up to about 10000 units off.
+- The whole walk to Sanctuary with the group: the same five at mostly under 100 units in both games, arriving over the bridge, their quest's stages 100 and 200
+  in both, then about the houses. The host led Preston's closing talk, the friend seeing every choice: "When Freedom Calls" completed, "The First
+  Step" begun and the first mark of "Sanctuary" (000AD463) set in both, within 12 s. That run was the friend's game running the group: the host was
+  left in the museum by the test script and brought after them. A run with the host's game running four of them went well up to the bridge.
+- Poses: none stuck. But Jun, Mama Murphy and Sturges sat down on the ground in Sanctuary in the friend's game while the host's copies of Jun and
+  Mama stood and Sturges hung half seated, 15 s or more; once Sturges got up both were alike again. The host had heard of the seats. Open.
+- Open: once the host's game has unloaded the group (seen with both players about 8000 units behind, and with the host alone about 10000 off), the
+  friend's game runs them, with its own copy of the walk's scene still at its start: four of them turn back to Concord, and the two games have the
+  group in different places meanwhile. Each game plays its own copy of a scene and nothing tells the other how far it is. A fix has to tell the scene's phase
+  when an NPC is let go, and bring the other copy on to it or wait while that copy is behind; the engine's way to do that was not looked into far enough.
+- Open, smaller: "Sanctuary"'s stages before its first objective (50, 60, 100) are not shared live; the deathclaw's grab is not shown to the friend; the
+  dead lookout at the start of the street lay 2000 units apart (killed before the save).
+- Tried and dropped: letting the dialogue menu look past a friend standing before the speaker. With a friend in power armour filling the view the
+  choices came up without it as well.
+- Helped by console: health 400, ammunition; `setpos`/`moveto` to the museum's upper floor, a raider, the basement, the roof and from there to the
+  street and the door; the gate unlocked; an `activate` where no crosshair was; a few jumps along the road where the test's route-finding stuck.
 
 ### NPCs at their work, and what they do in between
 - An NPC another game runs stood still at its counter, broom or bench, and through every idle. Now it works there with its tool in hand and
@@ -246,4 +275,4 @@ What was changed and decided in this project, newest first. Local only: nothing 
 
 ### Next
 1. A session with a friend over Steam.
-2. Finish the Museum of Freedom with two players: power armour, deathclaw, the way back to Sanctuary.
+2. Bring a friend's copy of a scene on when it takes the scene's NPCs over (Preston's group on the way to Sanctuary), and copies sitting on the ground.
