@@ -539,6 +539,7 @@ namespace NpcSync
 		{
 			seatTeller.Forget(a_id);
 			seatCopies.Forget(a_id);
+			idleTeller.Forget(a_id);
 			idleCopies.Forget(a_id);
 			seatOwnerSince.erase(a_id);
 		}
@@ -738,6 +739,19 @@ namespace NpcSync
 
 		std::uint32_t copiesKeptDown = 0;  // copies lying down for their runner's that stayed down as their runner changed
 
+		// Out of the idle we began on it, if it plays that still: its own AI never asked for it and wouldn't end it.
+		void EndIdle(std::uint32_t a_id, const Mirror& a_mirror)
+		{
+			if (idleCopies.IdleOf(a_id) != 0 && a_mirror.registered && SaveGuard::LookUp<RE::Actor>(a_mirror.registeredId) == a_mirror.registered) {
+				const auto actor = a_mirror.registered;
+				if (idleCopies.PlaysOn(a_id, actor->Get3D()) && actor->currentProcess && !actor->IsDead(false)) {
+					NpcIdles::Stop(actor);
+					++idlesStopped;
+				}
+			}
+			idleCopies.Forget(a_id);
+		}
+
 		// a_runnerChanged: we stop because our game runs it now, or nobody's does (CopyDown::AtLetGo).
 		void StopMirroring(std::uint32_t a_id, Mirror& a_mirror, std::string_view a_why = "mirroring stops", bool a_runnerChanged = false)
 		{
@@ -753,6 +767,7 @@ namespace NpcSync
 			if (a_mirror.registered && SaveGuard::LookUp<RE::Actor>(a_mirror.registeredId) == a_mirror.registered) {
 				a_mirror.work.End(a_mirror.registered);
 			}
+			EndIdle(a_id, a_mirror);
 			if (!a_mirror.registered) {
 				return;
 			}
@@ -1389,6 +1404,7 @@ namespace NpcSync
 				owned.erase(a_id);
 				sentGear.erase(a_id);
 				seatTeller.Forget(a_id);
+				idleTeller.Forget(a_id);
 				runBuilds.erase(a_id);
 				nameLooks.erase(a_id);
 				sentRolls.Forget(a_id);
@@ -1446,6 +1462,7 @@ namespace NpcSync
 					owners.erase(it->first);
 					sentGear.erase(it->first);
 					seatTeller.Forget(it->first);
+					idleTeller.Forget(it->first);
 					runBuilds.erase(it->first);
 					nameLooks.erase(it->first);
 					sentRolls.Forget(it->first);
@@ -1696,6 +1713,7 @@ namespace NpcSync
 				return;
 			case NpcSeatCopy::Look::kForget:
 				seatTeller.Forget(a_id);
+				idleTeller.Forget(a_id);
 				return;
 			case NpcSeatCopy::Look::kTell:
 				break;
@@ -4030,6 +4048,24 @@ namespace NpcSync
 		return localId;
 	}
 
+	bool AtWork(const RE::Actor* a_copy)
+	{
+		return a_copy && std::ranges::any_of(mirrors, [&](const auto& a_entry) { return a_entry.second.registered == a_copy && a_entry.second.work.On(); });
+	}
+
+	void EndWork(RE::Actor* a_copy)
+	{
+		for (auto& [id, mirror] : mirrors) {
+			if (a_copy && mirror.registered == a_copy && mirror.work.On()) {
+				mirror.work.End(a_copy);
+				if (mirror.seat.held) {
+					Puppets::Hold(a_copy, false);
+					mirror.seat.held = false;
+				}
+			}
+		}
+	}
+
 	void ApplyOwners(const std::vector<Protocol::ActorOwner>& a_owners)
 	{
 		const auto now = Clock::now();
@@ -4039,6 +4075,11 @@ namespace NpcSync
 			case NpcSeatCopy::Change::kOurs:
 				seatCopies.OursNow(entry.refId);  // seated, it stays so: its own AI gets it up as it wants
 				seatOwnerSince.erase(entry.refId);
+				if (const auto it = mirrors.find(entry.refId); it != mirrors.end()) {
+					EndIdle(entry.refId, it->second);
+				} else {
+					idleCopies.Forget(entry.refId);
+				}
 				break;
 			case NpcSeatCopy::Change::kAnothers:
 				seatTeller.Forget(entry.refId);  // the server dropped what we told with the change, without a word
@@ -4046,6 +4087,8 @@ namespace NpcSync
 					seatOwnerSince[entry.refId] = now;
 				}
 				seatCopies.AnothersNow(entry.refId);
+				idleTeller.Forget(entry.refId);
+				idleCopies.On(entry.refId, 0, now);  // the last runner's: its stop would come from nobody, and the new one tells its own
 				break;
 			case NpcSeatCopy::Change::kNone:
 				break;

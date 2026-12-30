@@ -2345,6 +2345,7 @@ void Server::Run()
 			npcHealths.Forget(a_entry.first);  // its next runner reports its own reading
 			if (spawns.erase(a_entry.first) != 0) {  // nobody else's game has it to run: the others' copies go
 				npcBuilds.Forget(a_entry.first);  // another creature may have its id next
+				npcLimbs.Forget(a_entry.first);
 				npcNames.Forget(a_entry.first);
 				npcIdentities.erase(a_entry.first);
 			}
@@ -3654,7 +3655,13 @@ void Server::Run()
 		                       questAliasDeaths.Died({ it->second.quest, it->second.alias }, hostsOwn);
 		const Protocol::QuestAliasKey aliasKey{ it->second.quest, it->second.alias };
 		spawns.erase(it);
-		std::erase_if(spawnDiedAt, [&](const auto& a_entry) { return now - a_entry.second > LIMBS_AFTER_DEATH; });
+		std::erase_if(spawnDiedAt, [&](const auto& a_entry) {
+			const bool over = now - a_entry.second > LIMBS_AFTER_DEATH;
+			if (over) {
+				npcLimbs.Forget(a_entry.first);  // a joiner isn't told of the spawn, so not of its limbs either
+			}
+			return over;
+		});
 		spawnDiedAt[a_death.refId] = now;
 		actorOwners.erase(a_death.refId);
 		npcEquipment.erase(a_death.refId);
@@ -6522,6 +6529,7 @@ void Server::Run()
 				// A plugin's NPC keeps the session's roll while nobody runs it (protocol 57): the next game to meet it builds it so.
 				if (spawns.erase(ref) != 0) {  // a spawn its owner's game let go of (unloaded) is gone: the copies go
 					npcBuilds.Forget(ref);  // another creature may have its id next
+					npcLimbs.Forget(ref);
 					npcNames.Forget(ref);
 					npcIdentities.erase(ref);
 				}

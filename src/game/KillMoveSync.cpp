@@ -181,7 +181,7 @@ namespace KillMoveSync
 				return true;
 			}
 			// Held already (in furniture, or waiting to get in): its seat has it, and our letting go would take it from there.
-			if (Puppets::IsHeld(attacker) || Puppets::IsHeld(victim)) {
+			if ((Puppets::IsHeld(attacker) && !NpcSync::AtWork(attacker)) || (Puppets::IsHeld(victim) && !NpcSync::AtWork(victim))) {
 				Refuse(std::format("a copy is held in furniture ({})", Copies(attacker, victim)), a_move);
 				return true;
 			}
@@ -205,6 +205,8 @@ namespace KillMoveSync
 			// (WorldSync::NoteKillMove; for an NPC we run, our death report names them, and the server credits their kill XP).
 			WorldSync::NoteKillMove(victimId, a_move.playerId, a_move.attacker == 0);
 			Playing entry{ .replay = { a_now }, .attacker = attacker->GetFormID(), .victim = victimId };
+			NpcSync::EndWork(attacker);
+			NpcSync::EndWork(victim);
 			// Copies follow their runners' states: held, the engine's pair places and animates them.
 			if (Puppets::IsRegistered(attacker)) {
 				Puppets::Hold(attacker, true);

@@ -4,6 +4,11 @@
 
 #include "Protocol.h"
 
+namespace RE
+{
+	class Actor;
+}
+
 // Shared NPC AI. Each NPC is run by one player's game (its owner, assigned by the server); the
 // other players' games turn its AI off and copy its movement. Main thread only.
 // Power armor frames standing in the world are shared the same way (FrameShare.h): their owner (whoever last used one,
@@ -131,6 +136,11 @@ namespace NpcSync
 	// Lets go of one mirrored NPC (before Spawns deletes our copy of a friend's spawn); its owner's next state mirrors it
 	// again if it is still there.
 	void DropMirror(std::uint32_t a_refId);
+
+	// Whether our copy plays what its owner's does at a work spot (WorkPose), which holds it as a seat does. A kill move or a grab
+	// takes it out of that: EndWork, right before it holds the copy itself. The work isn't begun again while it does.
+	[[nodiscard]] bool AtWork(const RE::Actor* a_copy);
+	void               EndWork(RE::Actor* a_copy);
 
 	// Forget everything (on disconnect).
 	void Reset();

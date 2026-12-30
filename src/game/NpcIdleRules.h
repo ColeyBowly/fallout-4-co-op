@@ -67,6 +67,8 @@ namespace NpcIdleRules
 			return out;
 		}
 
+		// Our game doesn't run it any more, or it is gone.
+		void Forget(std::uint32_t a_ref) { told.erase(a_ref); }
 		void Clear() { told.clear(); }
 		[[nodiscard]] std::uint32_t Left() const { return left; }  // not told: too many in one second
 
@@ -139,7 +141,7 @@ namespace NpcIdleRules
 				return on ? Do::kStop : Do::kNothing;
 			}
 			const auto age = a_now - one.at;
-			if ((a_copy.walks && age > SETS_OFF) || age > STALE) {
+			if ((a_copy.walks && age > SETS_OFF) || (age > STALE && one.played != a_copy.figure)) {
 				told.erase(it);  // over with it; Puppets ends whatever holds the figure as it walks
 				return Do::kNothing;
 			}
@@ -168,6 +170,13 @@ namespace NpcIdleRules
 		{
 			const auto it = told.find(a_ref);
 			return it != told.end() ? it->second.idle : 0;
+		}
+
+		// Whether what it was told is what we began on this figure, and nobody has ended since.
+		[[nodiscard]] bool PlaysOn(std::uint32_t a_ref, const void* a_figure) const
+		{
+			const auto it = told.find(a_ref);
+			return a_figure && it != told.end() && it->second.played == a_figure;
 		}
 
 		// Our game runs it now, or it is dead.

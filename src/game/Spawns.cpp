@@ -19,6 +19,7 @@
 #include "game/FrameLoans.h"
 #include "game/FrameShare.h"
 #include "game/LedCreatures.h"
+#include "game/Limbs.h"
 #include "game/LinkedTargets.h"
 #include "game/MadeCompanions.h"
 #include "game/NpcNaming.h"
@@ -3274,6 +3275,9 @@ namespace Spawns
 				ours.Answered(owner.refId, owner.playerId, LocalPlayer(), now);
 				if (!wasConfirmed) {
 					owner.playerId == LocalPlayer() ? ++granted : ++refused;
+					if (owner.playerId == LocalPlayer()) {
+						Limbs::Forget(owner.refId);  // what an earlier one under this id lost: the others hear it from the spawn, which we aren't sent
+					}
 					// Our grant's number in the server's order (Encounters.h), taken by the encounter run whose actor it is.
 					const auto seq = encounters.Next();
 					if (const auto offered = offeredEncounter.find(owner.refId); offered != offeredEncounter.end()) {

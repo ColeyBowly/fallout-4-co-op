@@ -102,7 +102,7 @@ namespace Limbs
 		RE::Actor* Here(std::uint32_t a_local)
 		{
 			const auto actor = a_local != 0 ? SaveGuard::LookUp<RE::Actor>(a_local) : nullptr;
-			return actor && !actor->IsPlayerRef() && !actor->IsDeleted() && !actor->IsDisabled() && actor->GetParentCell() && actor->Get3D() && !Puppets::IsPuppet(actor) ? actor : nullptr;
+			return actor && !actor->IsPlayerRef() && !actor->IsDeleted() && !actor->IsDisabled() && actor->GetParentCell() && actor->Get3D() && actor->currentProcess && !Puppets::IsPuppet(actor) ? actor : nullptr;
 		}
 
 		std::uint32_t HandleOf(std::uint32_t a_local)

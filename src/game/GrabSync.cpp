@@ -241,7 +241,7 @@ namespace GrabSync
 				refuse("the two are too far apart");
 				return true;
 			}
-			if (!Puppets::IsRegistered(attacker) || Puppets::IsHeld(attacker) || (!ourPlayer && Puppets::IsHeld(victim)) || theirs.size() >= MOST) {
+			if (!Puppets::IsRegistered(attacker) || (Puppets::IsHeld(attacker) && !NpcSync::AtWork(attacker)) || (!ourPlayer && Puppets::IsHeld(victim)) || theirs.size() >= MOST) {
 				refuse("a copy is busy");
 				return true;
 			}
@@ -263,6 +263,7 @@ namespace GrabSync
 				return true;
 			}
 			Theirs entry{ .message = a_grab, .playing = { .replay = { a_now } }, .attacker = attacker->GetFormID(), .victim = victim->GetFormID(), .ourPlayer = ourPlayer };
+			NpcSync::EndWork(attacker);
 			// Copies follow their runners' states: held, the engine's pair places them. Our own player is held by the pair alone.
 			Puppets::Hold(attacker, true);
 			entry.heldAttacker = true;

@@ -162,3 +162,25 @@ TEST("npc idles: one this game's own script began on the copy isn't begun again"
 	copies.On(MARCY, 0, T0 + 6s);
 	CHECK(copies.Step(MARCY, Ready(), T0 + 6s) == Do::kStop);
 }
+
+TEST("npc idles: hands held up for longer than one is remembered unplayed still come down")
+{
+	Copies copies;
+	copies.On(SETTLER, COWERS, T0);
+	CHECK(copies.Step(SETTLER, Ready(), T0) == Do::kPlay);
+	CHECK(copies.Step(SETTLER, Ready(), T0 + 12min) == Do::kNothing);
+	CHECK(copies.PlaysOn(SETTLER, &BODY));
+	CHECK(!copies.PlaysOn(SETTLER, nullptr));
+	CHECK(!copies.PlaysOn(MARCY, &BODY));
+	copies.On(SETTLER, 0, T0 + 13min);
+	CHECK(copies.Step(SETTLER, Ready(), T0 + 13min) == Do::kStop);
+	CHECK(!copies.PlaysOn(SETTLER, &BODY));
+}
+
+TEST("npc idles: one we stopped running isn't ours to say stopped, and makes room")
+{
+	Teller teller;
+	CHECK(teller.Take({ { MARCY, COWERS } }, T0).size() == 1);
+	teller.Forget(MARCY);
+	CHECK(teller.Take({ { MARCY, 0 } }, T0).empty());
+}
