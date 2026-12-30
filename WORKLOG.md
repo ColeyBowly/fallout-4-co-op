@@ -98,7 +98,8 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - Decided: a new character alone in the vault keeps it to themselves, so somebody who joins later doesn't find it emptied.
 - **Fixed on the way (it was in the original mod):** the scene where the spouse is taken plays in a cell the mod didn't know, so a host's game
   began hosting in the middle of it.
-- Found: a character gets its ID at New Game, not when it is named. Typing a new name at the vault's exit can't end a session.
+- Found: a character gets its ID at New Game, not when it is named. (That a new name at the vault's exit can't end a session was wrong: see
+  "Walking Vault 111 together".)
 - `newgame` on the dev channel starts a New Game from the main menu.
 - Tested in two real games: New Game in both, jumped by console to the vault, then the real pod, murder and waking scenes; hosting began
   as the host stepped out, the friend joined there; pickups for each; an autosave loaded by the friend and by the host kept both in the

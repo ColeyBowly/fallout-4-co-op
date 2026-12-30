@@ -5032,6 +5032,14 @@ traps, weapon racks, moved and destroyed objects, storage, kill XP and being dow
 `InOpening`: quests and the story, dialogue, the map, the clock and weather, radiants, terminals' quest choices,
 teleports, and the status friends get. The opening's stages stay every player's own (`StageRules::IsOpening`), so each player's
 game plays its own scenes and opens its own scripted doors. A friend can seem to walk through one still shut here.
+
+The big gear door is the exception (`VaultDoor`). The console opened it only in the game of the player who used it, and
+the other stood before a shut, silent door. MQ102's 7 (at the console) and 9 (the button) are shared for this alone
+(`StageRules::IsVaultDoor`; the server takes them, `QuestSync` never sees them). On a friend's 7 our panel's glass lifts, on
+their 9 our game plays the button: the klaxon's sound and our own 9, whose panel animation opens the door with its lights as
+the game does it. Our console is dead after that. The clean Pip-Boy, which the console's 7 gives, is given once our player has
+taken theirs from the skeleton, or as they reach the lift without. Kept by the server as any stage, so a player who dies and
+loads the pod's save finds the door opening again. While our own player is at the console theirs goes on, for up to 30 s.
 What a player in the opening picks up off the floor is not reported (`MatchPickups`): there is one pistol, and each needs one.
 With no friend in the vault it stays the player's own as before: somebody new who joins a session long under way
 gets it whole, not emptied by those before them.
@@ -5089,9 +5097,17 @@ the rig's character from `coc` at the main menu never gets a name, and its sessi
 
 **When the ID really comes (1.11.240, read in the game's code and seen in two real new games).** New Game itself makes it
 (+BFF660, called by the main menu's frame at +106FF27 as it takes the new game), not the naming: F4SE's new-game message
-came with the ID still 0 and it had changed 5 s later, before the intro film was over. It is written nowhere else but by a load, so the
-name typed again at the vault's exit leaves it, and a host who escapes the vault hosts on. What is said above of "named"
+came with the ID still 0 and it had changed 5 s later, before the intro film was over. What is said above of "named"
 holds for the ID; an alternate start is held for those few seconds only.
+
+**A new name can bring a new ID** (read in the game's code: `BGSSaveLoadManager`'s NameChangedEvent handler, +BFF8A0). It makes
+one when there is none (0), or when the save list has saves of this ID under another name than the one typed (the default
+"Player Name" aside). So a first naming keeps the ID, and renaming a character that has saves, as Vault 111's exit
+offers, changes it, in the middle of a session. `Tracker::Check` tells it from a load by there being none in between
+(`playing`, let go at a load's start and outside the world). A host hosts on: `Step::kRenamed`, and the running server
+keeps the session under the new ID's file from then on (`Server::KeepSessionIn`). The old ID's file is written once more
+and stays, with the same session ID, for the saves made before the name; loading one of those is still another character,
+which restarts hosting on that file, and friends come back into the same session. A joined game's binding goes along.
 
 ## Moved objects (src/game/MovedObjects.cpp, ObjectShare.h, common/ObjectMovers.h)
 

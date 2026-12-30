@@ -1467,6 +1467,16 @@ namespace StageRules
 		return (a_quest == MQ102 && a_stage < MQ102_OUT_OF_THE_VAULT) || a_quest == DIALOGUE_VAULT111;
 	}
 
+	// The two of them that friends escaping the vault together share all the same, through VaultDoor alone: one of them is
+	// at the gear door's console, and the button is down. A game never sets either for a friend's as a stage of the quest.
+	inline constexpr std::uint16_t VAULT_PANEL = 7;
+	inline constexpr std::uint16_t VAULT_DOOR = 9;
+
+	inline bool IsVaultDoor(File a_file, std::uint32_t a_quest, std::uint16_t a_stage)
+	{
+		return a_file == File::kFallout4 && a_quest == MQ102 && (a_stage == VAULT_PANEL || a_stage == VAULT_DOOR);
+	}
+
 	// A developer's quickstart (a kDebug row): a stage the game never sets in play, only the console does, which jumps the
 	// player to a later point of its quest and sets what play would have set by then (DN084 2: the relay to Mass Fusion's
 	// roof and the Brotherhood's kick-out with it). Not a player's progress and nobody's choice: never reported, left out

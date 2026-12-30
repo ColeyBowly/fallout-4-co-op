@@ -21,7 +21,7 @@
 // can know is what no game in play ever reports, from the same game-free tables the games go by, and so takes from no one:
 // - a quest of a plugin that is not one of the game's own files (QuestSync shares those only: src/game/Official.h);
 // - a developer's quickstart (StageRules kDebug: only a console sets one, and no game reports it), and the opening's
-//   stages (StageRules::IsOpening: every player's own);
+//   stages (StageRules::IsOpening: every player's own, but the two of the vault's gear door: IsVaultDoor);
 // - a quest each game fills its own way (QuestFilter::PER_GAME) or a radiant's (RadiantRules), whose stages go by its run
 //   (kReportRadiantStage), never as the quest's;
 // and what only the game that hosts the session reports:
@@ -131,7 +131,7 @@ namespace StageAuthority
 		if (StageRules::IsDebug(*file, a_quest.local, a_stage)) {
 			return Refusal::kQuickstart;
 		}
-		if (StageRules::IsOpening(*file, a_quest.local, a_stage)) {
+		if (StageRules::IsOpening(*file, a_quest.local, a_stage) && !StageRules::IsVaultDoor(*file, a_quest.local, a_stage)) {
 			return Refusal::kOpening;
 		}
 		if (QuestFilter::IsPerGame(index, a_quest.local)) {

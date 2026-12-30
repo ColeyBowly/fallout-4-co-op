@@ -30,7 +30,7 @@
 // anyone (Vault 118's also ends what its intercom was for: see its row). A stage of a quest the session shares otherwise is QuestSync's and isn't listed. Left out on purpose:
 //   - Vault 81's console (VaultDoorConsoleScript_V81) sets V81_00_Intro's 15, which starts the intercom talk; that
 //     quest is a side quest with objectives, QuestSync's.
-//   - Vault 111's gear door: the opening (MQ101, MQ102), each player's own.
+//   - Vault 111's gear door: the opening (MQ101, MQ102), each player's own; friends who escape together share it (VaultDoor).
 //   - Vault 75's and Vault 95's gear doors are statics, already open.
 //   - The console's own lever animation: cosmetic, and the friend's console still works (once the stage is done,
 //     pulling it only plays the lever).

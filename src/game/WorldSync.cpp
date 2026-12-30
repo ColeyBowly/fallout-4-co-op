@@ -79,6 +79,7 @@
 #include "game/Storage.h"
 #include "game/Story.h"
 #include "game/Traps.h"
+#include "game/VaultDoor.h"
 #include "game/WeaponFire.h"
 #include "game/UnrunBlows.h"
 #include "game/WorkshopSync.h"
@@ -4274,6 +4275,11 @@ namespace WorldSync
 			if (a_hosting && !std::exchange(scriptDoorsReported, true)) {
 				scriptDoors.ReportOpen();
 			}
+			std::vector<std::vector<std::uint8_t>> vaultDoor;
+			VaultDoor::Frame(vaultDoor);
+			for (auto& packet : vaultDoor) {
+				Queue(std::move(packet));
+			}
 			const bool canApply = CanApply() && !GameStop::Now();  // a menu pauses scripts
 			if (canApply) {
 				LookAtStoryLocks(a_now);
@@ -4835,6 +4841,9 @@ namespace WorldSync
 	bool ApplyScriptDoor(const Protocol::QuestStage& a_stage)
 	{
 		MainThread::Assert("WorldSync::ApplyScriptDoor");
+		if (VaultDoor::Take(a_stage.quest, a_stage.stage)) {
+			return true;
+		}
 		const auto door = ScriptDoors::Find(scriptDoorQuests, a_stage.quest, a_stage.stage);
 		if (!door) {
 			return false;
@@ -5783,6 +5792,7 @@ namespace WorldSync
 		lairBook.Clear();  // lairControls is kept, as loadedDoors is
 		nextLairLook = {};
 		scriptDoors.Clear();
+		VaultDoor::Clear();
 		for (auto& door : storyDoors) {
 			door.Clear();
 		}
@@ -5883,7 +5893,7 @@ namespace WorldSync
 			   dead.Revived(), dead.Corrected(), killsRetried, killsAgain, killsGivenUp, killGhostWaits, protectionsLifted, protectionsKept, dead.Settled(Clock::now()), counts.strays, counts.skips, counts.skipped, downNotDead, essentialHolds, healthShare.Shared(), healthShare.Firsts(), healthDropped, damageReported, damageApplied, damageIgnored,
 			   heldDamage.Size(), damageLate, heldDamage.Expired(), damageDropped, damageAnswered, damageRefusedHere, damageAnsweredInPause, scriptDoorsSent, scriptDoorsSet, scriptDoorsGaveUp,
 			   scriptDoors.PendingCount(), gatesSet, gateReportsHeld, gatePressesLeft, gatesApplied.Size(), npcDoorsWatched) +
-		       std::format(" polledDoors={}/{} doorsFound={}/{} reportsHeld={} reportsPaced={} unlocksKept={} pressesUnsaid={} wentBackLocks={}/{} doorPollUs={}/{} doorBudgetHits={}", doorsPolled, loadedDoors.size(), doorsFound, doorWalk.Passes(), reportsHeld, reportsPaced, unlocksKept, pressesUnsaid, wentBackLocked, wentBackLocks.Size(), doorPollUs, doorPollUsMax, doorBudgetHits) +
+		       " " + VaultDoor::Describe() + std::format(" polledDoors={}/{} doorsFound={}/{} reportsHeld={} reportsPaced={} unlocksKept={} pressesUnsaid={} wentBackLocks={}/{} doorPollUs={}/{} doorBudgetHits={}", doorsPolled, loadedDoors.size(), doorsFound, doorWalk.Passes(), reportsHeld, reportsPaced, unlocksKept, pressesUnsaid, wentBackLocked, wentBackLocks.Size(), doorPollUs, doorPollUsMax, doorBudgetHits) +
 		       std::format(" deathsNotTaken={} copiesRaised={}/{}/{} raisesHeld={}/{} ashRaised={} healthRestored={}", dead.NotTaken(), raises.Raised(), raises.GaveUp(), raisesLeft, raises.HeldUnheard(), raises.HeldInMenu(), ashRaised, healthRestored) +
 		       std::format(" friendsKills={} refusedDoors={}/{}/{}", friendsKills, refusedStates.Size(), refStatesRetaken, refusedStates.Expired()) +
 		       std::format(" ambush={}/{}/{}/{}/{}", ambushOpensSent, ambushClosesSent, ambushOpened, ambushReset, ambushRefused) +
