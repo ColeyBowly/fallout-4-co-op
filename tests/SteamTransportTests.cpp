@@ -6,6 +6,7 @@
 #include <charconv>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <stdexcept>
 
@@ -41,6 +42,9 @@ namespace
 	};
 	FakeSteam* steam = nullptr;
 
+	// A host's Steam, on the thread of whoever sends to it.
+	std::function<void(SteamApi::SteamId, int)> onSent;
+
 	struct Message : SteamApi::NetworkingMessage
 	{
 		std::vector<std::uint8_t> bytes;
@@ -51,6 +55,9 @@ namespace
 		SteamApi::Api api;
 		api.SendMessageToUser = [](void*, const SteamApi::NetworkingIdentity* a_to, const void*, std::uint32_t, int, int a_channel) {
 			steam->sent.emplace_back(SteamApi::SteamIdOf(*a_to), a_channel);
+			if (onSent) {
+				onSent(SteamApi::SteamIdOf(*a_to), a_channel);
+			}
 			return 1;
 		};
 		api.ReceiveMessagesOnChannel = [](void*, int a_channel, SteamApi::NetworkingMessage** a_out, int a_most) {
@@ -186,4 +193,44 @@ TEST("steam transport: a message whose reading fails is let go of, and those tha
 	}
 	CHECK(threw);
 	CHECK(run.now.released == 3);
+}
+
+TEST("steam transport: a host's goodbye to our earlier connection doesn't end the one that follows it")
+{
+	using Event = ClientConnection::Event::Type;
+	Running run;
+	// What the party in the main menu left behind: nobody read it, so Steam has it still.
+	run.Send(FRIEND, CHANNEL_CONTROL_TO_CLIENT, { CONTROL_KEEPALIVE });
+	run.Send(FRIEND, CHANNEL_TO_CLIENT, { 7 });
+	run.Send(FRIEND, CHANNEL_CONTROL_TO_CLIENT, { CONTROL_BYE });
+
+	// The session's host answers our hello: another goodbye of the party's, on its way until now, comes just before it.
+	struct Quiet
+	{
+		~Quiet() { onSent = nullptr; }
+	} quiet;
+	std::atomic<int> hellos{ 0 };
+	onSent = [&](SteamApi::SteamId a_to, int a_channel) {
+		if (a_to == FRIEND && a_channel == CHANNEL_CONTROL_TO_SERVER && hellos++ == 0) {
+			run.Send(FRIEND, CHANNEL_CONTROL_TO_CLIENT, { CONTROL_BYE });
+			run.Send(FRIEND, CHANNEL_CONTROL_TO_CLIENT, { CONTROL_KEEPALIVE });
+		}
+	};
+	std::vector<ClientConnection::Event> events;
+	{
+		SteamClient client;
+		client.Connect(FormatAddress(FRIEND), 0);
+		const auto until = std::chrono::steady_clock::now() + 5s;
+		while (client.GetStatus() == ClientConnection::Status::kConnecting && std::chrono::steady_clock::now() < until) {
+			std::this_thread::sleep_for(1ms);
+		}
+		std::this_thread::sleep_for(20ms);  // a goodbye taken for ours would end it at once
+		CHECK(client.GetStatus() == ClientConnection::Status::kConnected);
+		for (auto& event : client.Poll()) {
+			events.push_back(std::move(event));
+		}
+		REQUIRE(events.size() == 1u);
+		CHECK(events[0].type == Event::kConnected);
+	}
+	CHECK(run.now.released == run.now.made);
 }

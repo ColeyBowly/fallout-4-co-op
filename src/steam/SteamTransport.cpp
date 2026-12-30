@@ -267,6 +267,12 @@ void SteamClient::Run(std::string a_address, std::uint16_t)
 		});
 	};
 
+	// Steam keeps what nobody has read. A host's last words to our connection before this one (the party in the main menu says
+	// goodbye once its guests are off to the session) would be taken for this one's end.
+	for (const int channel : { CHANNEL_TO_CLIENT, CHANNEL_CONTROL_TO_CLIENT }) {
+		SteamApi::DrainMessages(api, channel, [](const SteamApi::NetworkingMessage&) {});
+	}
+
 	while (!stopRequested) {
 		const auto now = Clock::now();
 
@@ -294,7 +300,7 @@ void SteamClient::Run(std::string a_address, std::uint16_t)
 			}
 			lastHeard = now;
 			if (payload[0] == CONTROL_BYE) {
-				hostClosed = true;
+				hostClosed = connected;  // before the host has answered, it is an earlier connection's, only now here
 			} else if (payload[0] == CONTROL_KEEPALIVE && !connected) {
 				connected = true;
 				status = Status::kConnected;
