@@ -80,6 +80,7 @@
 #include "game/Story.h"
 #include "game/WeaponFire.h"
 #include "game/WeaponOut.h"
+#include "game/WorkPose.h"
 #include "game/WorkshopSync.h"
 #include "game/WorldSync.h"
 #include "net/PlayerHitRules.h"
@@ -176,6 +177,9 @@ namespace NpcSync
 			// so a copy left standing where it was showed in no log line and no counter.
 			bool lostNoted = false;
 			SeatWork seat;  // the furniture it sits in there (StepSeat)
+			WorkPose::Pose                work;              // what it does at a work spot there (StepWork)
+			bool                          lookedAt = false;  // StepSeat has seen it
+			std::optional<Protocol::Seat> atFirst;           // and it was at this one then
 		};
 
 		// An NPC we run.
@@ -703,6 +707,9 @@ namespace NpcSync
 			// they want. A save made meanwhile holds it as any NPC sitting (AIProcess's save +D02F40, ID 2231909); the seat's taken
 			// place is not saved with the seat, but taken again for the NPC at the load (+D08710, ID 2231911).
 			a_mirror.seat = {};
+			if (a_mirror.registered && SaveGuard::LookUp<RE::Actor>(a_mirror.registeredId) == a_mirror.registered) {
+				a_mirror.work.End(a_mirror.registered);
+			}
 			if (!a_mirror.registered) {
 				return;
 			}
@@ -1650,12 +1657,13 @@ namespace NpcSync
 				break;
 			}
 			const auto used = Seats::Read(a_actor, Equipment::InPowerArmor(a_actor));
-			const auto seat = NpcSeatRules::Tell({ .own = used.own, .rests = used.rests, .ambush = a_ambush, .dead = isDead });
+			const auto works = !used.rests && used.own.base != 0 && Seats::WorkAt(RE::TESForm::GetFormByID<RE::TESBoundObject>(used.own.base), a_actor).held;
+			const auto seat = NpcSeatRules::Tell({ .own = used.own, .rests = used.rests, .works = works, .ambush = a_ambush, .dead = isDead });
 			if (const auto say = seatTeller.Look(a_id, seat)) {
 				outgoing.push_back({ Protocol::Encode(*say, Protocol::MessageType::kReportNpcSeat), true });
 				if (MoveSync::Loggable(++seatsTold)) {
 					REX::INFO("NpcSync: {:08X} (ours) {} ({} told so far)", a_actor->GetFormID(),
-						seat ? std::format("sits in furniture {:08X} (base {:08X}, sit state {})", used.own.ref, seat->base, used.own.sitState) : std::string{ "got up" }, seatsTold);
+						seat ? std::format("{} furniture {:08X} (base {:08X}, sit state {})", works ? "works at" : "sits in", used.own.ref, seat->base, used.own.sitState) : std::string{ "got up" }, seatsTold);
 				}
 			}
 		}
@@ -1686,12 +1694,39 @@ namespace NpcSync
 			       it->first != talkingTo && !a_user->GetCurrentScene() && !Puppets::IsHeld(a_user) && !a_user->IsDead(false) && !Puppets::IsNpcDown(a_user);
 		}
 
+		// Our copy at the work spot its owner's game told of (NpcWork): it plays that spot's animation files where it stands. False:
+		// it is at none, or in a seat it has to leave first, which is StepSeat's.
+		bool StepWork(RE::Actor* a_actor, Mirror& a_mirror, StandInWork::Files a_files, const NpcSeatRules::Copy& a_copy, bool a_seated, bool a_already, const Protocol::ActorState& a_latest,
+			Clock::time_point a_now)
+		{
+			const bool wanted = a_files.held != nullptr;
+			if ((!wanted && !a_mirror.work.On()) || (a_seated && !a_mirror.work.On())) {
+				return false;
+			}
+			if (a_mirror.seat.held && !a_copy.busy) {  // for a seat it never got into
+				Puppets::Hold(a_actor, false);
+				a_mirror.seat.held = false;
+			}
+			if (a_already && a_mirror.work.Begun() == 0) {
+				a_files.in = nullptr;  // at it before it was loaded here
+			}
+			if (wanted && a_mirror.work.On() && a_mirror.work.What() != a_files.held) {
+				a_files = {};  // at another spot now: out of the last one first
+			}
+			const bool ready = a_copy.ready && !a_seated && !a_copy.inArmor && !a_copy.busy && !a_copy.down && !Puppets::IsHeld(a_actor) && (a_latest.flags & Protocol::kWeaponDrawn) == 0;
+			a_mirror.work.Frame(a_actor, a_files, ready, !a_copy.moves, { a_latest.x, a_latest.y, a_latest.z }, std::chrono::duration<float>(a_now.time_since_epoch()).count());
+			return wanted;
+		}
+
 		// Puts our copy in the furniture its owner's game told of, holds it there, and stands it up as theirs gets up
 		// (NpcSeatRules::Copies). a_latest: their last state of it.
 		void StepSeat(std::uint32_t a_id, std::uint32_t a_owner, RE::Actor* a_actor, Mirror& a_mirror, const Protocol::ActorState& a_latest, Clock::time_point a_now, ArmorFrames::PlayTime a_played)
 		{
 			auto& work = a_mirror.seat;
-			if (seatCopies.Size() == 0 && !work.held) {
+			if (!std::exchange(a_mirror.lookedAt, true)) {
+				a_mirror.atFirst = seatCopies.SeatOf(a_id);
+			}
+			if (seatCopies.Size() == 0 && !work.held && !a_mirror.work.On()) {
 				return;
 			}
 			const auto told = seatCopies.SeatOf(a_id);
@@ -1703,7 +1738,8 @@ namespace NpcSync
 			}
 			const auto in = Puppets::FurnitureOf(a_actor);
 			const auto sit = static_cast<std::int32_t>(a_actor->DoGetSitSleepState());
-			const auto target = told && !StandInSeat::NeverSeats(told->base) ? Seats::Find(work.search, *told, a_actor, a_now) : RE::NiPointer<RE::TESObjectREFR>{};
+			const auto works = told ? Seats::WorkAt(RE::TESForm::GetFormByID<RE::TESBoundObject>(told->base), a_actor) : StandInWork::Files{};
+			const auto target = told && !works.held && !StandInSeat::NeverSeats(told->base) ? Seats::Find(work.search, *told, a_actor, a_now) : RE::NiPointer<RE::TESObjectREFR>{};
 			const auto spot = target ? target->data.location : told ? RE::NiPoint3{ told->x, told->y, told->z } : in ? in->data.location : a_actor->data.location;
 			const auto where = NpcSeatCopy::InFurniture(static_cast<bool>(in), in && target && in.get() == target.get(), in && in->As<RE::Actor>(), sit);
 
@@ -1738,6 +1774,9 @@ namespace NpcSync
 				.busy = a_actor->GetCurrentScene() || a_id == talkingTo || (!work.held && Puppets::IsHeld(a_actor)),
 				.down = a_actor->IsDead(false) || Puppets::IsNpcDown(a_actor) || a_latest.life == Protocol::ActorLife::kDown,
 			};
+			if (StepWork(a_actor, a_mirror, works, copy, in != nullptr, told && told == a_mirror.atFirst, a_latest, a_now)) {
+				return;
+			}
 			// Each try that did not get it in, ENTRY_WAIT on: where the engine's entry stopped, as for a stand-in.
 			const StandInSeat::Facts progress{ .found = copy.found, .inTarget = copy.inTarget, .tries = work.tries, .sinceTried = a_played - work.triedAt };
 			if (StandInSeat::ProgressDue(progress, work.triesLogged)) {
@@ -4879,6 +4918,9 @@ namespace NpcSync
 			const auto ours = it != mirrors.end() ? it->second.seat.search.ref.get() : RE::NiPointer<RE::TESObjectREFR>{};
 			out += std::format(" seat={:08X}/{:08X} ourSeat={:08X} seatHeld={} seatTries={}", seat->ref, seat->base, ours ? ours->GetFormID() : 0, it != mirrors.end() && it->second.seat.held,
 				it != mirrors.end() ? it->second.seat.tries : 0);
+			if (it != mirrors.end()) {
+				out += std::format(" work={} workBegun={}", it->second.work.On() ? it->second.work.What() : "none", it->second.work.Begun());
+			}
 		}
 		if (actor) {
 			const auto in = Puppets::FurnitureOf(actor);

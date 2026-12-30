@@ -159,14 +159,13 @@ namespace StandInWork
 		bool operator==(const Do&) const = default;
 	};
 
-	// The friend and their stand-in this frame.
+	// The friend and their stand-in this frame (or an NPC and our copy of it: NpcWork.h).
 	struct Facts
 	{
-		Work          work = Work::kNone;
+		Files         files;  // what to play; nothing held: nothing
 		std::uint32_t standIn = 0;  // its form ID, 0 while they have none here
 		bool          ready = false;  // on its own feet, in nothing else
 		bool          still = true;
-		bool          female = false;
 	};
 
 	class Track
@@ -185,32 +184,30 @@ namespace StandInWork
 			}
 			// Moving keeps it from beginning, and ends the way out: they walk off. While their menu is open it ends nothing: they
 			// cannot walk then, and the furniture's own way in gives them some speed now and then.
-			const bool atIt = a_facts.work != Work::kNone && (phase == Phase::kIn || phase == Phase::kHeld);
+			const bool wanted = a_facts.files.held != nullptr;
+			const bool atIt = wanted && (phase == Phase::kIn || phase == Phase::kHeld);
 			if (!a_facts.ready || (!a_facts.still && !atIt)) {
 				unready = a_now;
 				return End();
 			}
-			const auto files = FilesOf(work, female);
 			switch (phase) {
 			case Phase::kIdle:
-				if (a_facts.work == Work::kNone || (unready && a_now - *unready < SETTLED)) {
+				if (!wanted || (unready && a_now - *unready < SETTLED)) {
 					return {};
 				}
-				work = a_facts.work;
-				female = a_facts.female;
+				files = a_facts.files;
 				since = a_now;
 				++begun;
-				if (const auto fresh = FilesOf(work, female); fresh.in) {
+				if (files.in) {
 					phase = Phase::kIn;
-					return { fresh.in };
-				} else {
-					phase = Phase::kHeld;
-					return { fresh.held, true };
+					return { files.in };
 				}
+				phase = Phase::kHeld;
+				return { files.held, true };
 			case Phase::kIn:
 			case Phase::kHeld:
 				// Only their menu's end ends it: looking up from the box they search does not begin it anew.
-				if (a_facts.work == Work::kNone) {
+				if (!wanted) {
 					if (!files.out) {
 						return End();
 					}
@@ -234,7 +231,7 @@ namespace StandInWork
 
 		// Whether something of ours plays.
 		[[nodiscard]] bool On() const { return phase != Phase::kIdle; }
-		[[nodiscard]] Work What() const { return On() ? work : Work::kNone; }
+		[[nodiscard]] std::string_view What() const { return On() ? files.held : ""; }
 		[[nodiscard]] std::uint32_t Begun() const { return begun; }
 
 	private:
@@ -254,9 +251,8 @@ namespace StandInWork
 		}
 
 		std::uint32_t standIn = 0;
-		Work          work = Work::kNone;
+		Files         files;  // of what it does
 		Phase         phase = Phase::kIdle;
-		bool          female = false;
 		float         since = 0.0f;
 		std::uint32_t begun = 0;
 		std::optional<float> unready;  // when it last was not

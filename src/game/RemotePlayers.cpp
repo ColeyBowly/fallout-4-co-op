@@ -46,6 +46,7 @@
 #include "game/StandInRange.h"
 #include "game/StandInPipboy.h"
 #include "game/StandInWork.h"
+#include "game/WorkPose.h"
 #include "game/StandInSeat.h"
 #include "game/StandInSilence.h"
 #include "game/StandInSpace.h"
@@ -64,7 +65,6 @@
 #include "game/FriendBot.h"
 #include "game/Emotes.h"
 #include "game/Equipment.h"
-#include "game/IdleFile.h"
 #include "game/NpcSync.h"
 #include "game/Papyrus.h"
 #include "game/Puppets.h"
@@ -74,7 +74,6 @@
 #include "game/Rolls.h"
 #include "game/Spawns.h"
 #include "game/Together.h"
-#include "game/TogetherPose.h"
 #include "game/WeaponFire.h"
 
 #include <atomic>
@@ -247,14 +246,11 @@ namespace RemotePlayers
 			std::uint8_t         menu = Protocol::MenuKind::kNone;  // the menu they are in (their status)
 			Clock::time_point    statusAt{};             // when their latest status came (one comes every 2 s while their game runs, a menu open or not)
 			LoadingNotice::Track loading;                // their game is loading (their notice), until a state from after it comes
-			StandInWork::Track   work;                   // what it does while they are at a workbench, a terminal, a box or a lock
+			WorkPose::Pose       work;                   // what it does while they are at a workbench, a terminal, a box or a lock
 			std::uint8_t         workMenu = Protocol::MenuKind::kNone;  // the menu the furniture beside them was looked for with
 			StandInWork::Work    workBeside = StandInWork::Work::kNone;  // that furniture's
 			float                workLookAt = 0.0f;      // when it is looked for again
 			bool                 workReady = false;
-			const RE::bhkCharacterController* workBody = nullptr;  // its controller, told to stay out of it (only compared)
-			bool                 workRests = false;
-			TogetherPose::StopAgain workStop;            // a file of it that came in late
 			StandInPipboy::Track pipboy;                 // the Pip-Boy raised on their stand-in while they are in theirs
 			DownRules::StandInDown standInDown;         // the stand-in lying down while they are down (Puppets::SetDown)
 			bool                 silent = false;         // their stand-in is kept, frozen, through a silence past STALE_AFTER (StandInSilence::Silent)
@@ -900,8 +896,6 @@ namespace RemotePlayers
 			return work;
 		}
 
-		RE::bhkCharacterController* ControllerOf(RE::Actor* a_actor);
-
 		// A friend at a workbench, a terminal, a box or a lock: their stand-in is seen at it (StandInWork).
 		void AtWork(RemotePlayer& a_remote, RE::Actor* a_actor, bool a_ready, bool a_still, int a_pitch, const RE::NiPoint3& a_spot)
 		{
@@ -917,33 +911,7 @@ namespace RemotePlayers
 			}
 			a_remote.workReady = a_ready && a_still;
 			const auto npc = a_actor->GetNPC();
-			const auto todo = a_remote.work.Step(
-				{ .work = StandInWork::Of(a_remote.menu, a_remote.workBeside, a_pitch), .standIn = a_actor->GetFormID(), .ready = a_ready, .still = a_still, .female = npc && npc->IsFemale() }, now);
-			if (todo.file) {
-				a_remote.workStop.Cancel();
-				const auto what = IdleFile::Play(a_actor, std::format(R"(Actors\Character\Animations\{})", todo.file), todo.loop);
-				REX::INFO("RemotePlayers: player {}'s stand-in plays {}: {}", a_remote.id, todo.file, what);
-			} else if (todo.stop) {
-				static_cast<void>(IdleFile::Stop(a_actor));
-				a_remote.workStop.Begin(now);
-			} else if (a_remote.workStop.Due(now) && !a_remote.work.On() && !Emotes::On(a_remote.id) && IdleFile::Lingers(a_actor)) {
-				static_cast<void>(IdleFile::Stop(a_actor));
-			}
-			// Its character controller stays out of it meanwhile, as the engine keeps that of one in furniture (+1898050, ID
-			// 2278226): a cooking fire's middle is where one sits at it, and the fire pushed the stand-in 40 units off.
-			const auto body = ControllerOf(a_actor);
-			const bool on = body && a_remote.work.On();
-			if (body != a_remote.workBody || on != a_remote.workRests) {
-				static REL::Relocation<void (*)(RE::bhkCharacterController*, bool)> rest{ REL::ID(2278226) };
-				if (body && (on || (a_remote.workRests && body == a_remote.workBody))) {
-					rest(body, on);
-				}
-				a_remote.workBody = body;
-				a_remote.workRests = on;
-			}
-			if (on && a_actor->data.location.GetSquaredDistance(a_spot) > 1.0f) {
-				a_actor->SetPosition(a_spot, true);
-			}
+			a_remote.work.Frame(a_actor, StandInWork::FilesOf(StandInWork::Of(a_remote.menu, a_remote.workBeside, a_pitch), npc && npc->IsFemale()), a_ready, a_still, a_spot, now);
 		}
 
 		std::string NameTag(const RemotePlayer& a_player)
@@ -5638,7 +5606,7 @@ namespace RemotePlayers
 			}
 			// What it does at a bench, a terminal, a box or a lock (StandInWork), and how often it has begun.
 			if (remote.menu != Protocol::MenuKind::kNone || remote.work.Begun()) {
-				armor += std::format(" work={} beside={} begun={} ready={}", static_cast<int>(remote.work.What()), static_cast<int>(remote.workBeside), remote.work.Begun(), remote.workReady);
+				armor += std::format(" work={} beside={} begun={} ready={}", remote.work.What().empty() ? "none" : remote.work.What(), static_cast<int>(remote.workBeside), remote.work.Begun(), remote.workReady);
 			}
 			// Moving, found elsewhere than its last update put it (Puppets::EngineMovesOf): the engine moved it between our updates.
 			const auto moves = actor ? Puppets::EngineMovesOf(actor) : Puppets::EngineMoves{};

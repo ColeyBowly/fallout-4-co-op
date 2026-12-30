@@ -1,0 +1,41 @@
+#pragma once
+
+#include "game/StandInWork.h"
+#include "game/TogetherPose.h"
+
+#include <string_view>
+
+namespace RE
+{
+	class Actor;
+	class bhkCharacterController;
+	class NiPoint3;
+}
+
+// Plays what StandInWork and NpcWork name on a figure: a friend's stand-in at a workbench, our copy of an NPC at its work spot.
+// Main thread, once a frame while it is loaded.
+namespace WorkPose
+{
+	class Pose
+	{
+	public:
+		// a_spot: where it stands in the game it is run by. It is kept right there meanwhile. a_now: seconds.
+		void Frame(RE::Actor* a_actor, const StandInWork::Files& a_files, bool a_ready, bool a_still, const RE::NiPoint3& a_spot, float a_now);
+
+		// The figure is let go to its own AI: at once out of what plays. Only for one that is still there.
+		void End(RE::Actor* a_actor);
+
+		[[nodiscard]] bool             On() const { return track.On(); }
+		[[nodiscard]] std::string_view What() const { return track.What(); }
+		[[nodiscard]] std::uint32_t    Begun() const { return track.Begun(); }
+
+	private:
+		// Its character controller stays out of it meanwhile (or not any more).
+		void Rest(RE::Actor* a_actor, bool a_on);
+
+		StandInWork::Track                track;
+		TogetherPose::StopAgain           stop;            // a file that came in late
+		const RE::bhkCharacterController* body = nullptr;  // its controller, told to stay out of it (only compared)
+		bool                              rests = false;
+	};
+}

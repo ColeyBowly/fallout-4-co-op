@@ -2,6 +2,7 @@
 
 #include "game/ArmorFrames.h"
 #include "game/NpcSeatCopy.h"
+#include "game/NpcWork.h"
 #include "game/StandInSeat.h"
 
 #include <chrono>
@@ -28,6 +29,10 @@ namespace Seats
 		bool             rests = false;  // a chair, a couch, a bed: NpcSeatCopy::Kinds::Rests of its base
 	};
 	[[nodiscard]] Used Read(RE::Actor* a_actor, bool a_powerArmor);
+
+	// What a person does at this work spot (NpcWork), by its base's keywords. None for a seat, and for one who takes other files:
+	// a child, a creature, a robot.
+	[[nodiscard]] StandInWork::Files WorkAt(const RE::TESBoundObject* a_base, RE::Actor* a_actor);
 
 	// A plain seat or bed: never a terminal, a workbench, a station or a power armor frame.
 	[[nodiscard]] bool IsSeatBase(const RE::TESBoundObject* a_base);

@@ -152,6 +152,32 @@ namespace Seats
 		return used;
 	}
 
+	StandInWork::Files WorkAt(const RE::TESBoundObject* a_base, RE::Actor* a_actor)
+	{
+		const auto npc = a_actor->GetNPC();
+		const auto race = a_actor->race;
+		const auto type = a_base ? a_base->GetFormType() : RE::ENUM_FORM_ID::kNONE;
+		const auto keywords = type == RE::ENUM_FORM_ID::kFURN || type == RE::ENUM_FORM_ID::kTERM ? a_base->As<RE::BGSKeywordForm>() : nullptr;
+		if (!npc || !race || !keywords || a_actor->IsChild()) {
+			return {};
+		}
+		const bool female = npc->IsFemale();
+		if (const auto project = race->behaviorGraphProjectName[female ? 1 : 0].c_str(); !project || !NpcWork::Human(project)) {
+			return {};
+		}
+		StandInWork::Files files;
+		NpcSeatCopy::Kinds kinds;
+		for (std::uint32_t i = 0; i < keywords->GetNumKeywords(); ++i) {
+			const auto             keyword = keywords->GetKeywordAt(i).value_or(nullptr);
+			const std::string_view name = keyword && keyword->formEditorID.c_str() ? keyword->formEditorID.c_str() : "";
+			kinds.Keyword(name);
+			if (const auto its = NpcWork::Of(name, female); its.held) {
+				files = its;
+			}
+		}
+		return kinds.Rests() ? StandInWork::Files{} : files;
+	}
+
 	bool IsSeatBase(const RE::TESBoundObject* a_base)
 	{
 		// A plain seat or bed only, whatever a friend's game names: never a terminal, a workbench or a station (see

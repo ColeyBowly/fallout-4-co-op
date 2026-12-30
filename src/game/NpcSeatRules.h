@@ -31,16 +31,22 @@ namespace NpcSeatRules
 	{
 		StandInSeat::Own own;             // as for our own player: its sit state, and the furniture the engine names
 		bool             rests = false;   // furniture an NPC rests in: its base has StandInSeat::RELAXATION_CLASS, or is a bed (none of the game's beds has that class)
+		bool             works = false;   // a work spot a copy can be seen at (NpcWork.h), not one it rests in
 		bool             ambush = false;  // furniture a creature lies in wait in (AmbushShare's own)
 		bool             dead = false;
 	};
 
-	// The seat to tell of it, or none. Only furniture it rests in: a chair, a couch, a stool, a bed. No copy was ever seen to get
-	// into work furniture.
+	// The seat to tell of it, or none: furniture it rests in (a chair, a couch, a stool, a bed), and a work spot whose animation
+	// files we know. No copy was ever seen to get into work furniture, so the other games play those files instead.
 	inline std::optional<Protocol::Seat> Tell(const Run& a_run)
 	{
-		if (a_run.dead || a_run.ambush || !a_run.rests || StandInSeat::NeverSeats(a_run.own.base)) {
+		if (a_run.dead || a_run.ambush || !(a_run.rests || a_run.works) || StandInSeat::NeverSeats(a_run.own.base)) {
 			return std::nullopt;
+		}
+		if (!a_run.rests) {
+			auto spot = a_run.own;
+			spot.work = spot.workplace = false;  // what bars a seat is what this is
+			return StandInSeat::Tell(spot);
 		}
 		return StandInSeat::Tell(a_run.own);
 	}

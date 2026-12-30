@@ -221,6 +221,30 @@ TEST("npc seats: told only of furniture an NPC rests in, never of what no copy i
 	CHECK(none([](auto& r) { r.own.sitState = 4; }));  // getting up
 }
 
+TEST("npc seats: a work spot whose files are known is told of, though it is no seat")
+{
+	auto run = Sitting();
+	run.rests = false;
+	run.works = true;
+	run.own.work = true;
+	CHECK(NpcSeatRules::Tell(run) == IN_CHAIR);
+	run.own.workplace = true;  // a cooking fire, a terminal
+	CHECK(NpcSeatRules::Tell(run) == IN_CHAIR);
+	run.own.sitState = 4;
+	CHECK(!NpcSeatRules::Tell(run));
+	run.own.sitState = Sitting().own.sitState;
+	run.own.station = true;  // the power armor station
+	CHECK(!NpcSeatRules::Tell(run));
+	run.own.station = false;
+	run.dead = true;
+	CHECK(!NpcSeatRules::Tell(run));
+	// What one rests in stays a seat, whatever else is known of it.
+	run = Sitting();
+	run.works = true;
+	run.own.workplace = true;
+	CHECK(!NpcSeatRules::Tell(run));
+}
+
 TEST("npc seats: a game sends changes alone, and everything anew after a welcome")
 {
 	NpcSeatRules::Teller teller;

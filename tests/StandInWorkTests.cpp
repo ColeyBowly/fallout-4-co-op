@@ -17,7 +17,7 @@ namespace
 
 	Facts At(Work a_work, bool a_ready = true, std::uint32_t a_figure = FIGURE)
 	{
-		return { .work = a_work, .standIn = a_figure, .ready = a_ready };
+		return { .files = FilesOf(a_work, false), .standIn = a_figure, .ready = a_ready };
 	}
 
 	std::string_view File(const Do& a_do) { return a_do.file ? a_do.file : ""; }
@@ -161,7 +161,7 @@ TEST("stand-in work: some speed while their menu is open ends nothing; walking o
 	CHECK(track.Step(moving, 2.0f) == Do{});
 	CHECK(File(track.Step(moving, 9.0f)).ends_with("PoseA_Idle1.hkx"));
 	CHECK(File(track.Step(At(Work::kNone), 10.0f)).ends_with("ExitToStand.hkx"));
-	moving.work = Work::kNone;
+	moving.files = {};
 	CHECK(track.Step(moving, 10.2f).stop);
 	CHECK(track.Begun() == 1);
 }
