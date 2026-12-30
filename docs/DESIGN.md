@@ -9232,15 +9232,8 @@ said) ask it; and the grab is the same handler asking `Workshop::WorkshopCanSele
 +0x148D on Accept, before it repairs the piece or picks it up (`UpdateActiveEdit`, the ItemGrabbedEvent): refused with a notice
 (and a pending piece of ours too), while `CanSelectPlacementRef` (2194964 +0x80, the Move hint) is refused silently. The general
 filter (2195585) refuses a copy (it is no workshop item of ours), so the general pick's own call of it is hooked too and admits
-the copy there (the pick watch, below).
-
-**Snapping to the host's pieces.** What a held piece snaps to is asked anew every frame (2195131, +395640) and only moves and turns
-the held piece; nothing remembers the other. It is the nearest of what the held piece's box touches that is a placed item (2194912,
-+3823D0: linked to a workbench as its item), else what the snap magnet finds ahead (2195313, +3AB820: the picks' own loop, tested by
-`IsInteractionBlocked` and then as a placed item or by a recipe). A copy is blocked and linked to nothing, so a friend's wall never
-snapped to the host's floor. Those three calls (+0x19F; +0x4FA and +0x5C8) let a copy of the open workbench's through
-(`SnapsToCopy`), and the magnet passes a friend's stand-in by as the picks do. The friend's piece then goes to the host as any
-build does, at the snapped spot, where the host's own piece stands. `wsmode`'s `snapsToCopies=` counts the frames.
+the copy there (the pick watch, below). The snap magnet (2195313) is not
+hooked: a copy is never snapped to.
 
 **The pick watch, and what stopped the pick.** The first rig runs of the real keys never highlighted a copy (`picksAdmitted`
 stayed 0 with the copy 170 to 220 units in front of the eye), so the picks' own calls are hooked too (five more sites, each

@@ -1461,7 +1461,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
 	}
 	// Before F4SE::Init opens (and empties) the log: the last launches' logs are kept.
 	const auto notKept = Log::RotateBeforeInit(a_f4se->GetSaveFolderName());
-	// 1396 of 2048 bytes used: ninety 14-byte call stubs, one per distinct hook (REL::Trampoline shares a stub between
+	// 1368 of 2048 bytes used: eighty-eight 14-byte call stubs, one per distinct hook (REL::Trampoline shares a stub between
 	// calls to the same hook) (WorkshopSync::InstallNumbers' thirteen, one for each figure the
 	// workshop bar asks for; WorkshopSync::InstallSettlers' four (the give-command and InstallTransfers' three);
 	// WorkshopSync::InstallTaken's one (the workshop card's question of an owner);
@@ -1471,9 +1471,9 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
 	// Equipment::InstallFrameUse's two, Equipment::InstallFrameGate's three share one (the container menu's item move), RollHook::Install's one, ItemRollHook::Install's forty-three calls share ten (the
 	// random float, an inventory's start, a container's leveled entries, an outfit, death items, a leveled list, the two
 	// levels and the player's level in a list's pick and its use-all branch), WorkshopSync::InstallCrafting's and InstallLights' one each,
-	// WorkshopSync::InstallPicks' twenty-three calls share seventeen (the pick test, the store test, the scrap button, the scrap key,
+	// WorkshopSync::InstallPicks' nineteen calls share fifteen (the pick test, the store test, the scrap button, the scrap key,
 	// the move button, the menu's Accept, the menu's Store key, the scrap confirmation's Yes, the store box's Yes, the general
-	// pick's run and filter, the wire pick's run and filter, both picks' casts, theirs and the snap magnet's hits, and the snap's block test and item tests), CombatReactions::Install's
+	// pick's run and filter, the wire pick's run and filter, and both picks' casts and hits), CombatReactions::Install's
 	// one, EffectTasks::Install's one, PatrolSleep::Install's one, ExitInventory::Install's one, KillBlasts::Install's two share one, Puppets::InstallMoveStep's one,
 	// SyncAnimProbe::Install's two share one, NpcIdles::Install's two jumps (each a 14-byte branch stub and a 19-byte way on), KillMoveSync::InstallXpHook's one, CreatureKills::Install's two,
 	// CellEffects::Install's five calls share four (debris's two share one; an effect's attach, an explosion's strike and its reach one each),

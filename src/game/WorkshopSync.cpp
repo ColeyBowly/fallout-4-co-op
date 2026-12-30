@@ -4664,20 +4664,11 @@ namespace WorkshopSync
 		// The two picks of Workshop::UpdateForegroundReferenceJob that ask Workshop::IsInteractionBlocked (2195179: the
 		// reference has WorkshopBlockInteractionKeyword) at +0x4FA (a 5-byte call, the reference in rcx): the general pick
 		// (+3ABF60; what E, Store, Scrap and the wire's first end act on) and the wire pick (+3AB130; the wire's second end).
-		// The third is the snap magnet's (SNAP_MAGNET): the piece ahead that the held one snaps to while it touches none.
+		// The third, the snap magnet (2195313), is left as it is: a copy is never snapped to.
 		constexpr REL::ID     PICK_GENERAL{ 2195314 };
 		constexpr REL::ID     PICK_WIRE{ 2195312 };
 		constexpr REL::ID     IS_INTERACTION_BLOCKED{ 2195179 };
 		constexpr std::size_t PICK_BLOCKED_CALL = 0x4FA;
-		// What a held piece snaps to is asked anew every frame, and only moves and turns the held piece: nothing keeps the other.
-		// SNAP_TARGET (+395640) takes the nearest of what the held piece's box touches, if IS_PLACED_ITEM (+3823D0: linked to a
-		// workbench as its item) says so, else what SNAP_MAGNET (+3AB820, a ray from the eye, the picks' own loop) finds, tested by
-		// IS_INTERACTION_BLOCKED and then IS_PLACED_ITEM or a recipe of this workbench's.
-		constexpr REL::ID     SNAP_TARGET{ 2195131 };
-		constexpr REL::ID     SNAP_MAGNET{ 2195313 };
-		constexpr REL::ID     IS_PLACED_ITEM{ 2194912 };
-		constexpr std::size_t SNAP_TOUCHED_CALL = 0x19F;
-		constexpr std::size_t MAGNET_ITEM_CALL = 0x5C8;
 		// Workshop::CanStoreRef(TESObjectREFR&) (+39F0A0), asked by Workshop::CanStorePlacementItem (+384BD0, which the menu's
 		// button hints ask every frame, and the Cancel key once) at +0x80 and by Workshop::RequestStorePlacementItem (+3853F0) at
 		// +0x8E. Both refuse a copy silently: the key's refusal is counted and said where the menu asks (MENU_STORE_CALL).
@@ -4912,8 +4903,6 @@ namespace WorkshopSync
 		using GeneralFilterFn = bool (*)(void*, RE::TESObjectREFR&);
 		using PickSortFn = void (*)(void*);                                       // the cast's collector
 		IsBlockedFn     originalIsBlocked = nullptr;
-		IsBlockedFn     originalSnapBlocked = nullptr;  // the snap magnet's call of the same
-		IsBlockedFn     originalIsPlacedItem = nullptr;
 		CanStoreFn      originalCanStore = nullptr;
 		CanScrapFn      originalCanScrap = nullptr;
 		CanSelectFn     originalCanSelect = nullptr;
@@ -4991,7 +4980,6 @@ namespace WorkshopSync
 		std::atomic<std::uint32_t> pickRuns{ 0 };      // the general pick's calls (each frame workshop mode is up and idle)
 		std::atomic<std::uint32_t> pickCopyHits{ 0 };  // ray hits on a copy (a body of one, whatever came of it)
 		std::atomic<std::uint32_t> pickCopyRefused{ 0 };  // ... that the pick test refused (not admitted: why is logged)
-		std::atomic<std::uint32_t> snapsToCopies{ 0 };    // a copy let through as what the held piece may snap to (every frame it is one)
 		std::atomic<std::uint32_t> filterAdmitted{ 0 };   // admitted copies the general filter refused, admitted at its call
 		std::atomic<std::uint32_t> filterOtherBench{ 0 };  // ... not admitted there: another workbench's copy than the open one
 		std::atomic<std::uint32_t> standInsPassed{ 0 };   // hits on a friend's stand-in, passed by as the player (either pick)
@@ -5657,32 +5645,6 @@ namespace WorkshopSync
 			}
 			picksAdmitted.fetch_add(1);
 			return false;
-		}
-
-		// Whether what our player holds may snap to the reference, which is no item of our workbench: a copy of the piece the host
-		// has there. The host's piece stands on the very spot, so ours, made there again by the host's game, fits it as well.
-		bool SnapsToCopy(const RE::TESObjectREFR& a_ref)
-		{
-			return !putAway.Has(a_ref.GetFormID()) && AdmitsCopy(a_ref) && BenchOfCopy(a_ref) == OpenBench();
-		}
-
-		bool SnapBlockedHook(RE::TESObjectREFR& a_ref)
-		{
-			return originalSnapBlocked(a_ref) && !SnapsToCopy(a_ref);
-		}
-
-		bool SnapItemHook(RE::TESObjectREFR& a_ref)
-		{
-			if (originalIsPlacedItem(a_ref)) {
-				return true;
-			}
-			if (!SnapsToCopy(a_ref)) {
-				return false;
-			}
-			if (snapsToCopies.fetch_add(1) == 0) {
-				REX::INFO("WorkshopSync: what our player holds may snap to the host's piece {:08X} (the first)", a_ref.GetFormID());
-			}
-			return true;
 		}
 
 		// Each body the pick's cast hit, as the engine names its reference (the general pick's and the wire pick's calls). A
@@ -10558,9 +10520,8 @@ namespace WorkshopSync
 		// cast), each hit's reference in both picks (a friend's stand-in named the player: passed by), the general filter, which
 		// admits the copies the test above admitted, and the wire filter (watched: its verdicts and the wire's target). Each
 		// patched only if 1.11.240's call is there: without them the picks still work, unwatched, a stand-in in front hides what
-		// is behind it, and a copy the general filter refuses stays unpicked. And the held piece's snap, which a copy takes part in
-		// as the host's piece would.
-		const std::array<Site, 12> watch{ {
+		// is behind it, and a copy the general filter refuses stays unpicked.
+		const std::array<Site, 8> watch{ {
 			{ FOREGROUND_JOB, FOREGROUND_PICK_CALL, PICK_GENERAL, reinterpret_cast<void*>(&GeneralPickHook), at(originalGeneralPick), "the general pick's run" },
 			{ PICK_GENERAL, PICK_SORT_CALL, PICK_SORT, reinterpret_cast<void*>(&PickSortHook), at(originalPickSort), "the general pick's cast" },
 			{ PICK_GENERAL, PICK_HIT_CALL, FIND_BODY_REF, reinterpret_cast<void*>(&PickHitHook), at(originalFindBodyRef), "the general pick's hits" },
@@ -10569,18 +10530,14 @@ namespace WorkshopSync
 			{ FOREGROUND_JOB, FOREGROUND_WIRE_CALL, PICK_WIRE, reinterpret_cast<void*>(&WirePickHook), at(originalWirePick), "the wire pick's run" },
 			{ PICK_WIRE, PICK_SORT_CALL, PICK_SORT, reinterpret_cast<void*>(&PickSortHook), at(originalPickSort), "the wire pick's cast" },
 			{ PICK_WIRE, PICK_FILTER_CALL, WIRE_FILTER, reinterpret_cast<void*>(&WireFilterHook), at(originalWireFilter), "the wire filter" },
-			{ SNAP_TARGET, SNAP_TOUCHED_CALL, IS_PLACED_ITEM, reinterpret_cast<void*>(&SnapItemHook), at(originalIsPlacedItem), "what a held piece touches" },
-			{ SNAP_MAGNET, MAGNET_ITEM_CALL, IS_PLACED_ITEM, reinterpret_cast<void*>(&SnapItemHook), at(originalIsPlacedItem), "the snap magnet's item" },
-			{ SNAP_MAGNET, PICK_BLOCKED_CALL, IS_INTERACTION_BLOCKED, reinterpret_cast<void*>(&SnapBlockedHook), at(originalSnapBlocked), "the snap magnet's test" },
-			{ SNAP_MAGNET, PICK_HIT_CALL, FIND_BODY_REF, reinterpret_cast<void*>(&PickHitHook), at(originalFindBodyRef), "the snap magnet's hits" },
 		} };
 		// Each the game's call or another plugin's hook of it. The sites that keep one original between them (both casts, both
 		// hits) go in only where they reach the same function (HookChain::Pick, the game's where either still calls it).
-		std::array<HookChain::Found, 12> watchFound{};
+		std::array<HookChain::Found, 8> watchFound{};
 		for (std::size_t i = 0; i < watch.size(); ++i) {
 			watchFound[i] = HookChain::AtCall(HookChain::Site(watch[i].function.id(), watch[i].offset, watch[i].target.address()), watch[i].target.address());
 		}
-		std::array<bool, 12> watchable{};
+		std::array<bool, 8> watchable{};
 		for (std::size_t i = 0; i < watch.size(); ++i) {
 			const auto&                   site = watch[i];
 			std::vector<HookChain::Found> group;
@@ -10594,9 +10551,9 @@ namespace WorkshopSync
 				REX::WARN("WorkshopSync: {} ({:X}+{:X}) doesn't call what 1.11.240 calls there (another plugin's patch?); not watched", site.what, site.function.address(), site.offset);
 			}
 		}
-		// One call stub per distinct hook: nine, and the watch's eight (the casts share one, so do the hits, and the snap's item tests).
+		// One call stub per distinct hook: nine, and the watch's six (both picks' casts share one, and both picks' hits).
 		auto& trampoline = REL::GetTrampoline();
-		if (trampoline.free_size() < 17 * CALL_STUB) {
+		if (trampoline.free_size() < 15 * CALL_STUB) {
 			REX::WARN("WorkshopSync: no room for the shared workshop's hooks ({} bytes free); the host's pieces can't be wired by friends", trampoline.free_size());
 			return;
 		}
@@ -10620,7 +10577,7 @@ namespace WorkshopSync
 			}
 		}
 		picksInstalled = true;
-		REX::INFO("WorkshopSync: workshop mode's picks hooked ({} sites, and {} of the picks' own calls): at a settlement the host owns, a friend can highlight, wire and snap to the host's pieces, never grab them, and their scrap or store of one is asked of the host",
+		REX::INFO("WorkshopSync: workshop mode's picks hooked ({} sites, and {} of the picks' own calls): at a settlement the host owns, a friend can highlight and wire the host's pieces, never grab them, and their scrap or store of one is asked of the host",
 			sites.size(), watched);
 	}
 
@@ -13733,8 +13690,8 @@ namespace WorkshopSync
 
 	std::string DescribeShared()
 	{
-		return std::format("shared workshop: rule={} edit={} dev={} hostId={} hostGone={} handsOver={} serves={} hooks={} pickRuns={} pickCopyHits={} pickCopyRefused={} filterAdmitted={} filterOtherBench={} standInsPassed={} snapsToCopies={} picksAdmitted={} wirePickRuns={} wireTargets={} wireFilterCopyYes={} wireFilterCopyNo={} grabsRefused={} storesRefused={} scrapsRefused={} scrapsAsked={} storesAsked={} scrapAllRefused={} scrapAllRun={} scrapKeys={} scrapKeyNo={} requestsSent={} requestsHeld={} buildsTakenBack={} wiresAsked={} wiresMixed={} wiresDetached={} pending={} dropped={} answersApplied={} answersRefused={} answersLate={} answersUnknown={} adopted={} adoptsDeferred={} adoptMissing={} benchesTaught={} made={} strays={} | host: served={} refused={} making={} held={} finished={} steps={} wiresMade={} wiresCounted={} wiresUncounted={} wiresOffUncounted={} wiresCountedAtRemoval={} scrapsServed={} storesServed={} eventsPosted={} eventsDropped={}",
-			HostRules::Get().sharedWorkshop, EditAllowed(), sharedDev ? (*sharedDev ? "on" : "off") : "host", hostId.load(), hostGone, HandsOver(), Serves(), picksInstalled, pickRuns.load(), pickCopyHits.load(), pickCopyRefused.load(), filterAdmitted.load(), filterOtherBench.load(), standInsPassed.load(), snapsToCopies.load(), picksAdmitted.load(), wirePickRuns.load(), wireTargets.load(), wireFilterCopyYes.load(), wireFilterCopyNo.load(), grabsRefused.load(),
+		return std::format("shared workshop: rule={} edit={} dev={} hostId={} hostGone={} handsOver={} serves={} hooks={} pickRuns={} pickCopyHits={} pickCopyRefused={} filterAdmitted={} filterOtherBench={} standInsPassed={} picksAdmitted={} wirePickRuns={} wireTargets={} wireFilterCopyYes={} wireFilterCopyNo={} grabsRefused={} storesRefused={} scrapsRefused={} scrapsAsked={} storesAsked={} scrapAllRefused={} scrapAllRun={} scrapKeys={} scrapKeyNo={} requestsSent={} requestsHeld={} buildsTakenBack={} wiresAsked={} wiresMixed={} wiresDetached={} pending={} dropped={} answersApplied={} answersRefused={} answersLate={} answersUnknown={} adopted={} adoptsDeferred={} adoptMissing={} benchesTaught={} made={} strays={} | host: served={} refused={} making={} held={} finished={} steps={} wiresMade={} wiresCounted={} wiresUncounted={} wiresOffUncounted={} wiresCountedAtRemoval={} scrapsServed={} storesServed={} eventsPosted={} eventsDropped={}",
+			HostRules::Get().sharedWorkshop, EditAllowed(), sharedDev ? (*sharedDev ? "on" : "off") : "host", hostId.load(), hostGone, HandsOver(), Serves(), picksInstalled, pickRuns.load(), pickCopyHits.load(), pickCopyRefused.load(), filterAdmitted.load(), filterOtherBench.load(), standInsPassed.load(), picksAdmitted.load(), wirePickRuns.load(), wireTargets.load(), wireFilterCopyYes.load(), wireFilterCopyNo.load(), grabsRefused.load(),
 			storesRefused.load(), scrapsRefused.load(), scrapsAsked.load(), storesAsked.load(), scrapAllRefused.load(), scrapAllRun.load(), scrapKeys.load(), scrapKeyNo.load(), requestsSent, requestsHeld, buildsTakenBack, wiresAsked, wiresMixed, wiresDetached, requests.Waiting(), requests.Dropped(), answersApplied, answersRefused, answersLate, answersUnknown, adoptedHere,
 			adoptsDeferred, adoptMissing, taught.Size(), madeHere.Size(), straysFound, requestsServed, requestsRefused, making.size(), answersHeld, finishedHere, finishSteps, wiresMadeHere, wiresCounted, wiresUncounted, wiresOffUncounted, wiresCountedAtRemoval,
 			scrapsServed, storesServed, eventsPosted.load(), eventsDropped.load()) +
