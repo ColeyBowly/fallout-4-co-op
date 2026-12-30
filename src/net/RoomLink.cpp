@@ -30,7 +30,7 @@ namespace RoomLink
 		using PartyRoom::Stage;
 
 		constexpr auto LOOK_EVERY = 250ms;       // how often our own progress is looked at
-		constexpr auto LAST_WORDS = 400ms;       // what the closing link gets to deliver its last messages
+		constexpr auto LAST_WORDS = 150ms;       // what the closing link gets to deliver its last messages (lost, its end says the same: Guest::Lost)
 		constexpr auto ANSWER_WITHIN = 25s;      // a host who hasn't answered by then isn't there
 		constexpr auto HOST_OPENS_IN = 1500ms;   // from the party's end to the host's session being there to join
 		constexpr auto LEAVE_MENU_WITHIN = 20s;  // from the start to the main menu's going: else the load didn't take

@@ -2433,7 +2433,8 @@ namespace Session
 			questsQuestion.Ask(Clock::now());
 			return {};
 		}
-		// The party in the main menu let go of the port before this was asked for (Frame); by any other way here it does now.
+		// The party in the main menu lets go of the port only now that nothing is left to ask the host: its guests come as it
+		// closes. A fraction of a second, once.
 		while (!RoomLink::MakeWay()) {
 			std::this_thread::sleep_for(std::chrono::milliseconds{ 10 });
 		}
@@ -2895,7 +2896,7 @@ namespace Session
 				}
 				break;
 			case CharacterBinding::Step::kStartHosting:
-				if (now >= nextHostAttempt && RoomLink::MakeWay()) {
+				if (now >= nextHostAttempt) {
 					nextHostAttempt = now + RECONNECT_DELAY;
 					auto error = StartHosting();
 					if (!error.empty() && error != lastHostError) {

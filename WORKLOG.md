@@ -138,6 +138,20 @@ What was changed and decided in this project, newest first. Local only: nothing 
   character needs New pressed by hand; the party goes on.
 - The 53 new texts are translated into 12 languages by Claude; a native speaker should check them before release.
 
+### Travelling together, and gun bashes
+- **When a friend beside you fast travels, you're offered to go along** (hold F7). You arrive once they have. Holding F7 while a friend is behind any
+  loading screen now waits for them; before, it took you to the place they had just left.
+- **Friends see you bash with a gun.** Only players' bashes, not those of NPCs a friend's game runs.
+- Tested in two real games: bashes seen on the friend's figure; Vault 111 to Red Rocket followed, with the offer up as the loading screen came.
+- Not seen: the offer's line on screen (the log has it; the second player's idle camera hid their HUD each time).
+
+### Found while testing
+- **Fixed:** when the host loads a save older than the shared world, the mod asks which to carry on with. The party's link closed before the host had
+  answered, so friends tried to join too early and were told the address was wrong. It closes after the answer now.
+- One game stood still for 16 s in Direct3D while loading, with none of the mod's code involved. The processor was full with unit tests and a
+  build at the time. Not seen before or since; to watch for on an idle PC.
+- An invite accepted with the game closed can't be passed on: F4SE's loader refuses the lobby Steam adds to its command line.
+
 ### Voices from where friends stand
 - A friend's voice comes from their side of the camera, a little duller behind you and dull through a wall. Out of range (from about 52 m of 60)
   or in another place they come over the Pip-Boy's radio, with a short breath of noise at its start and end (`bVoiceRadio`, on).
