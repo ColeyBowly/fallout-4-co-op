@@ -13,6 +13,7 @@ The first version of Sole Survivors, built on F4Multiplayer 0.44.0. Everyone in 
 - **See friends at work.** At a workbench, a cooking fire, a terminal, a lock or a box.
 - **Limbs come off in every game,** not only in the game of whoever fired.
 - **Gun bashes show.**
+- **You see the mines your friends lay,** right where they are. Their blast already went off for everyone.
 - **Bug reports.** F1 > Write a bug report gathers what is needed into one file you can read first. After a crash, the next start tells you about it.
 
 ## Fixes

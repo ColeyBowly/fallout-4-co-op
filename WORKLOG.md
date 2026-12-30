@@ -273,6 +273,18 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - Friends at a workbench hold the bench's tool too: seen with the cooking fire's spoon; armor bench, weapons bench and chemistry station looked at again.
 - Not seen: held poses (hands up, cowering) in a real encounter, a wall lean or newspaper a copy walks up to, women at work, robots.
 
+### A friend's mines, and a review of the last days' features
+- Friends see the mines a player has laid. Two real games in Sanctuary: a frag mine lay in the same spot in both (pictures); disarmed or blown up
+  it was gone from the friend's game within about a second; the blast killed a radroach in both. Not tried: other mines, more than 16 at once,
+  a friend joining later.
+- Fixed after a review by a second Claude: an NPC's pose outlived a change of the game that runs it, or the session; hands up for over ten
+  minutes never came down; a respawned NPC could miss the limbs of the one before; NPCs at a work spot couldn't be grabbed or finished off; two
+  books that never emptied; a crash path when a limb comes off an NPC the engine isn't running.
+- Seen: a guard cowering the same in both games, and up and back on his rounds when the friend left the session. The rest by unit tests or by
+  reading only: the grab and the kill move at a work spot, and the limbs after a respawn, were not seen in the game.
+- Snapping: a friend's floor and wall snap to the host's floor; the floor was built and stood there in both games. SYNCED.md said they didn't. New hooks written for it
+  never fired, and it works the same without them, so they were taken out again. Not tried: conduits, fences, roofs.
+
 ### Next
 1. A session with a friend over Steam.
 2. Bring a friend's copy of a scene on when it takes the scene's NPCs over (Preston's group on the way to Sanctuary), and copies sitting on the ground.

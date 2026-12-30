@@ -124,7 +124,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Cars, barrels, fuel tanks, gas pumps | Synced | Blow up once and stay wrecked in every game. Wrecks from before the session stay as each save has them. Gas canisters aren't shared yet. |
 | Traps | Synced | Mines, tripwires, gun, grenade, flame, arc and radiation traps, IEDs, Far Harbor's bear traps: set off, disarmed or taken for everyone. The XP for disarming is the disarmer's. |
 | Mines | Synced | A mine already in the world that a friend sets off beeps the whole countdown in every game. A mine picked up is gone for everyone. |
-| Pressure plates, thrown mines, traps built in a settlement | Partly | Pressure plates and traps built in a settlement are each game's own. You don't see a mine a friend has laid, but its blast goes off in every game. |
+| Pressure plates, thrown mines, traps built in a settlement | Partly | Pressure plates and traps built in a settlement are each game's own. A mine a friend has laid is seen where it lies, and its blast goes off in every game; only they can disarm it. |
 | Areas that reset | Partly | When the host's game resets a cleared place, its enemies are back for everyone. |
 
 ## Settlements and building
@@ -138,7 +138,7 @@ At a settlement the host owns, with the host's `bSharedWorkshop` (on by default)
 | Turrets and robots a friend builds | Partly | A turret becomes the host's piece, like any other. A robot stays the friend's own. |
 | Scrapping, storing, repairing | Synced | Done by the host's game (`bSharedWorkshopEdit`, on by default). Scrap goes to the host's workbench, which also pays for repairs. Only fully destroyed pieces can be repaired. |
 | Moving pieces | Partly | A friend can move the host's pieces, with what stands on them and their wires. While the host is somewhere else, the move waits until they are back there. A piece snapped on to pass power can't be moved by a friend, nor can one be moved to a spot the host's game hasn't loaded. |
-| Snapping to another player's pieces | Not yet | |
+| Snapping to another player's pieces | Synced | Your floor or wall snaps to the host's. |
 | Wiring and power | Partly | A friend can wire the host's pieces, and scrap a wire of the host's. A wire from a friend's own piece to a host's piece is refused. |
 | Settlers' jobs | Synced | Friends can give the host's settlers a bed, a crop or a guard post. |
 | Pieces with a settler | New, not seen in a game yet | The host's stores, crops, beds and guard posts no longer look unoccupied to a friend when a settler has them. The host's game must have had the settlement loaded. |
