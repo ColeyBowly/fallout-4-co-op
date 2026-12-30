@@ -225,6 +225,8 @@ party.teleported = {player}へテレポートしました
 party.cant_teleport_into = {player}のいる場所へはテレポートできません
 party.cant_teleport_to = {player}へテレポートできません
 party.teleporting = {player}へテレポート中
+party.travel_offer = {player}がファストトラベル中：{key}を長押しで同行
+party.travel_wait = {player}が到着したら合流します
 
 # --- Being down and helping up ---
 down.went_down = ダウンしました！フレンドが助け起こせます。{key}長押しでギブアップ

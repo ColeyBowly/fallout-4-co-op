@@ -70,6 +70,9 @@ namespace Party
 	// A friend's quest stage would move our player along with them (QuestSync's follow offer): the teleport key now goes
 	// to that friend. Returns the line saying what keeps the teleport from going right now ("" = nothing does).
 	[[nodiscard]] std::string OfferFollow(std::uint32_t a_id);
+	// A friend's game starts a load (RemotePlayers::SetLoading, their place still the one they leave): a fast travel from
+	// beside our player is offered to them, on the teleport key (TravelTogether.h).
+	void OnFriendLoading(std::uint32_t a_id, std::uint8_t a_kind);
 	// The teleport key, as the HUD names it.
 	[[nodiscard]] std::string TeleportKeyName();
 	// When the teleport key last landed our player beside this friend, if it did (none after a load).

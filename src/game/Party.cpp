@@ -29,6 +29,7 @@
 #include "game/UiPages.h"
 #include "game/MenuKinds.h"
 #include "game/TeleportRules.h"
+#include "game/TravelTogether.h"
 #include "game/NpcSync.h"
 #include "game/OpenMenus.h"
 #include "game/PingRules.h"
@@ -143,8 +144,10 @@ namespace Party
 		float                catchUpNotice = 0.0f;
 		Clock::time_point    catchUpNoticeAt{};
 
+		TravelTogether::Follow         travelFollow;  // the friend our player goes to once they have arrived
 		TeleportRules::StoryFollow     storyFollow;  // the friend a quest's stage took somewhere: followed in Survival too
 		std::uint32_t                  teleportTarget = 0;
+		std::uint32_t                  travelOffered = 0;  // the friend whose fast travel our player was offered to follow
 		std::optional<PendingTeleport> pendingTeleport;
 		std::optional<Arrival>         arrival;
 		// The landing after a teleport's last move: its autosave waits for the player on the ground (TeleportRules.h).
@@ -1171,6 +1174,32 @@ namespace Party
 			return {};
 		}
 
+		std::optional<RemotePlayers::Info> FindPlayer(std::uint32_t a_id);
+
+		// The friend our player wanted to go to has arrived.
+		void FollowTravel(Clock::time_point a_now)
+		{
+			const auto id = travelFollow.For();
+			if (id == 0) {
+				return;
+			}
+			const auto target = FindPlayer(id);
+			switch (travelFollow.Frame(target.has_value(), target && target->loading, a_now)) {
+			case TravelTogether::Follow::Step::kGo:
+				REX::INFO("Party: player {} has arrived; going along", id);
+				if (storyFollow.Allows(id, a_now) || travelOffered == id) {
+					storyFollow.Offer(id, a_now);  // the time they loaded doesn't count
+				}
+				TeleportTo(id);
+				break;
+			case TravelTogether::Follow::Step::kGiveUp:
+				REX::INFO("Party: player {} did not arrive; not going along", id);
+				break;
+			case TravelTogether::Follow::Step::kNone:
+				break;
+			}
+		}
+
 		void HandleHotkeys()
 		{
 			for (const auto action : Hotkeys::Poll()) {
@@ -1286,6 +1315,7 @@ namespace Party
 	{
 		const auto now = Clock::now();
 		HandleHotkeys();
+		FollowTravel(now);
 		FinishTeleport(now);
 		AutoSave::Frame();
 		pings.Expire(now);
@@ -1591,6 +1621,13 @@ namespace Party
 			Hud::Notify(Text::Get(reason));
 			return;
 		}
+		// Behind their loading screen: where they last were is where they have just left.
+		if (target->loading) {
+			REX::INFO("Party: player {} is loading; our player goes to them once they have arrived", target->id);
+			travelFollow.Want(target->id, Clock::now());
+			Hud::Notify(Text::Format("party.travel_wait", { { "player", target->name } }));
+			return;
+		}
 		// In a DLC or mod our game does not have: their last state is where they were, not where they are.
 		if (target->unreachable) {
 			REX::INFO("Party: can't teleport to player {}: they are in a place our game does not have", target->id);
@@ -1696,6 +1733,20 @@ namespace Party
 			REX::INFO("Party: teleporting to player {}", a_id);
 			Hud::Notify(Text::Format("party.teleporting", { { "player", a_name } }));
 			return true;
+		}
+	}
+
+	void OnFriendLoading(std::uint32_t a_id, std::uint8_t a_kind)
+	{
+		const auto player = Player();
+		const auto friendAt = RemotePlayers::PositionOf(a_id);
+		if (!player || !TravelTogether::Offers(a_kind, friendAt ? std::optional{ player->data.location.GetDistance(*friendAt) } : std::nullopt)) {
+			return;
+		}
+		if (OfferFollow(a_id).empty()) {
+			travelOffered = a_id;
+			REX::INFO("Party: player {} fast travels from beside us; our player is offered to go along", a_id);
+			Hud::Notify(Text::Format("party.travel_offer", { { "player", RemotePlayers::NameOf(a_id) }, { "key", TeleportKeyName() } }));
 		}
 	}
 
@@ -1850,6 +1901,7 @@ namespace Party
 		ownWear.Forget();
 		landing.Cancel();  // the teleport was in the game left behind: no autosave of the one just loaded
 		pendingTeleport.reset();  // and no move into the one just loaded
+		travelFollow.Reset();
 		arrival.reset();
 		storyFollow.Reset();
 	}
@@ -1871,6 +1923,8 @@ namespace Party
 		OnGameLoaded();
 		xpCredit = 0.0f;
 		teleportTarget = 0;
+		travelFollow.Reset();
+		travelOffered = 0;
 		pendingTeleport.reset();
 		landing.Cancel();
 		Downed::Reset();

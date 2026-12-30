@@ -522,6 +522,8 @@ TEST("text: every English key is unique and gives the literal the mod showed bef
 		{ "party.cant_teleport_into", { { "player", "Sam" } }, "Can't teleport into Sam's location" },
 		{ "party.cant_teleport_to", { { "player", "Sam" } }, "Can't teleport to Sam" },
 		{ "party.teleporting", { { "player", "Sam" } }, "Teleporting to Sam" },
+		{ "party.travel_offer", { { "player", "Sam" }, { "key", "F7" } }, "Sam is fast travelling: hold F7 to go along" },
+		{ "party.travel_wait", { { "player", "Sam" } }, "You go to Sam as soon as they arrive" },
 		{ "down.went_down", { { "key", "F7" } }, "You're down! A friend can help you up. Hold F7 to give up" },
 		{ "down.went_down_crawl", { { "key", "F7" } }, "You're down! A friend can help you up, and you can crawl. Hold F7 to give up" },
 		{ "down.seconds_left", { { "n", 30 } }, "30 seconds left to be helped up" },

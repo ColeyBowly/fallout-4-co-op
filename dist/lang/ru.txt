@@ -229,6 +229,8 @@ party.teleported = Вы перенеслись к игроку {player}
 party.cant_teleport_into = Нельзя телепортироваться туда, где находится {player}
 party.cant_teleport_to = Нельзя телепортироваться к игроку {player}
 party.teleporting = Телепорт к игроку {player}...
+party.travel_offer = {player} перемещается: удерживайте {key}, чтобы отправиться вместе
+party.travel_wait = Вы переместитесь к игроку {player}, как только он прибудет
 
 # --- Being down and helping up ---
 down.went_down = Вы повержены! Друг может вас поднять. Удерживайте {key}, чтобы сдаться

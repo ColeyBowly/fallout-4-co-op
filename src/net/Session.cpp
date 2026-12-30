@@ -1138,6 +1138,7 @@ namespace Session
 				break;
 			case MessageType::kPlayerLoading:
 				if (const auto msg = Protocol::DecodeLoading(a_data); msg && msg->playerId != localId) {
+					Party::OnFriendLoading(msg->playerId, msg->kind);
 					RemotePlayers::SetLoading(*msg);  // their stand-in goes, and the NPCs their game runs are held still (LoadingNotice.h)
 				}
 				break;

@@ -227,6 +227,8 @@ party.teleported = Teleported to {player}
 party.cant_teleport_into = Can't teleport into {player}'s location
 party.cant_teleport_to = Can't teleport to {player}
 party.teleporting = Teleporting to {player}
+party.travel_offer = {player} is fast travelling: hold {key} to go along
+party.travel_wait = You go to {player} as soon as they arrive
 
 # --- Being down and helping up ---
 down.went_down = You're down! A friend can help you up. Hold {key} to give up

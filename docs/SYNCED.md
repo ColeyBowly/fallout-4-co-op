@@ -46,7 +46,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | XP | Partly | You get half the XP of a friend's kills. A player behind the group's average level earns a little more (catch-up XP, the host's `iCatchUpXp`). Quest XP comes with the quest in each game. |
 | Survival needs, radiation, chems, difficulty | Your own | Jet slows only your own game. Your difficulty sets the damage you deal and take. The host picks the level enemies are built at and the chance of a legendary for everyone. |
 | Teleport to a friend (F7) | Synced | Not in a conversation, a scene, furniture, a memory or Survival. In Survival it still follows a friend whom a quest just took somewhere, such as into the Institute. |
-| Fast travel together | Not yet | Each of you fast travels on your own. Places one of you discovers are on everyone's map. |
+| Fast travel together | Partly | When a friend beside you fast travels, you're offered to go along: hold F7, and you arrive a moment after them. Each of you can still go alone. Places one of you discovers are on everyone's map. |
 
 ## Combat and enemies
 
