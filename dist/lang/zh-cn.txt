@@ -117,6 +117,7 @@ party.ping_hint = {key} 标记你看着的东西：按一下是“看这里”�
 party.ping_you = 你
 party.ping_something = 某样东西
 talk.busy = {npc} 正在与 {player} 交谈
+talk.kept = {npc} 现在正与 {player} 在一起
 talk.choosing = {player} 正在选择回答
 talk.suggest_hint = 方向键或手柄十字键：建议一个回答
 talk.friends_suggest = 好友的建议

@@ -15,7 +15,7 @@ package
 	{
 		private static const WIDTH:Number = 330;
 		private static const RIGHT:Number = 1232;  // on the game's 1280x720 stage
-		private static const MIDDLE:Number = 330;
+		private static const BOTTOM:Number = 335;  // above the crosshair's name and keys, which a friend in the way fills
 		private static const INSET:Number = 14;
 		private static const ARROW_ROOM:Number = 26;
 		private static const TITLE_SIZE:Number = 18;
@@ -71,7 +71,7 @@ package
 			panel.addChild(content);
 			panel.addChild(Brackets.Panel(WIDTH, height, TICK, color, 1));
 			panel.x = RIGHT - WIDTH;
-			panel.y = Math.round(MIDDLE - height / 2);
+			panel.y = Math.max(20, BOTTOM - height);
 		}
 
 		// One choice: ours filled as the game fills the row chosen in a list. Returns where it ends.

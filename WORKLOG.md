@@ -226,7 +226,9 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - Helped by console: `moveto`/`setpos` over a few places the test's own route-finding got stuck, vault conversation stages 70, 72 and 74 set, health
   raised to 250-400, pistols, ammunition and stimpaks given. The fix's three runs jumped to the street and killed its raiders by console.
 - Not tested: the rest of the museum, the power armour and the deathclaw; the friend leading the talk with Codsworth; a real internet connection.
-- Open: when Codsworth speaks to one player, the other's "Talk" does nothing, and nothing says why.
+- Fixed since: when Codsworth speaks to one player, the other's "Talk" did nothing, and nothing said why. It now says who the NPC is talking to, or,
+  2.5 s later, whom it is busy with. The first seen with Moe in Diamond City; the second only by unit tests.
+- Fixed since: the friend's choices lay over the name and keys at the crosshair. They sit above them now (seen).
 - Open: Preston's copy waits outside while the player whose game should run him next has a menu open (seen: 45 s in the "give" menu; he went in
   8 s after it closed).
 - Open: both games crashed at once (Fallout4.exe+0x33AC17, the game's own grass loading, none of our code on the stack) after a test script

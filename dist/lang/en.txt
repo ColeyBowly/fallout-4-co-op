@@ -130,6 +130,7 @@ party.ping_hint = {key} pings what you look at: tap for "look here", tap twice f
 party.ping_you = you
 party.ping_something = something
 talk.busy = {npc} is talking to {player}
+talk.kept = {npc} is busy with {player} right now
 talk.choosing = {player} is choosing
 talk.suggest_hint = Arrow keys or D-pad: suggest one
 talk.friends_suggest = Your friends suggest

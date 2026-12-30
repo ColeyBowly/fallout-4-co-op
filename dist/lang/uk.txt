@@ -131,6 +131,7 @@ party.ping_hint = {key} позначає те, на що ви дивитеся: 
 party.ping_you = ви
 party.ping_something = щось
 talk.busy = {npc} розмовляє з {player}
+talk.kept = {npc} зараз з {player}
 talk.choosing = {player} обирає відповідь
 talk.suggest_hint = Стрілки або хрестовина: запропонувати відповідь
 talk.friends_suggest = Друзі пропонують

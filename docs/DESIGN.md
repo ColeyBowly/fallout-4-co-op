@@ -6274,6 +6274,8 @@ once and friends see the lines alone, as before.
   (vtable slot 0) is hooked, and a press that goes down while a friend beside us has answers up is ours until it is let go
   (`PadPress`): its events are marked `kStop`, which the game's handlers skip. Not in `MenuOpenHandler::OnButtonEvent` nor the
   favorites manager's: neither is given these presses.
+- A Talk that does nothing is explained (`TalkReplay::Tell`, `SayTaken`): "talking to" the friend whose conversation it is, at once, or "busy
+  with" the one whose game keeps it, once no takeover came for 2.5 s. Once in 4 s for the same NPC.
 - Any menu of the watcher's own keeps the arrow keys and the pad (`OpenMenus::Book::TakesDirections`), the favorites included.
 - Not done in the opening, Vault 111 included.
 - Tried with `tools/fastlane.ps1 talk-together` (watching) and `talk-codsworth` (talking), one game and bots.

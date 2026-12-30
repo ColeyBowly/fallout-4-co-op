@@ -119,6 +119,7 @@ party.ping_hint = {key} oznacza to, na co patrzysz: naciśnij, by powiedzieć �
 party.ping_you = ciebie
 party.ping_something = coś
 talk.busy = {npc} rozmawia z: {player}
+talk.kept = {npc} jest teraz przy graczu {player}
 talk.choosing = {player} wybiera odpowiedź
 talk.suggest_hint = Strzałki lub krzyżak: zaproponuj odpowiedź
 talk.friends_suggest = Propozycje znajomych

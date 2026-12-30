@@ -128,6 +128,7 @@ party.ping_hint = {key}で見ているものをマーク：1回押すと「こ�
 party.ping_you = あなた
 party.ping_something = 何か
 talk.busy = {npc} は {player} と会話中です
+talk.kept = {npc} は今 {player} の相手をしています
 talk.choosing = {player} が返答を選んでいます
 talk.suggest_hint = 矢印キーまたは方向パッド：返答を提案
 talk.friends_suggest = フレンドの提案

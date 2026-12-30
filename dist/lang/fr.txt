@@ -121,6 +121,7 @@ party.ping_hint = {key} signale ce que vous regardez : un appui pour « Regardez
 party.ping_you = vous
 party.ping_something = quelque chose
 talk.busy = {npc} parle avec {player}
+talk.kept = {npc} est avec {player} pour l'instant
 talk.choosing = {player} choisit une réponse
 talk.suggest_hint = Flèches ou croix directionnelle : suggérer une réponse
 talk.friends_suggest = Tes amis suggèrent

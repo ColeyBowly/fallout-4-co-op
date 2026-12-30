@@ -117,6 +117,7 @@ party.ping_hint = {key} markiert, was du ansiehst: antippen für „Schau hier�
 party.ping_you = dich
 party.ping_something = etwas
 talk.busy = {npc} spricht gerade mit {player}
+talk.kept = {npc} ist gerade mit {player} beschäftigt
 talk.choosing = {player} wählt eine Antwort
 talk.suggest_hint = Pfeiltasten oder Steuerkreuz: eine Antwort vorschlagen
 talk.friends_suggest = Vorschläge deiner Freunde

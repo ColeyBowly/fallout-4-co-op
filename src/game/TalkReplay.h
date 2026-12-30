@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 
 // Our player's first E on an NPC another game runs started no conversation; the second did (Arturo, rig 2026-12-08; Codsworth
@@ -78,5 +79,26 @@ namespace TalkReplay
 			return Verdict::kDrop;
 		}
 		return Verdict::kReplay;
+	}
+
+	// ---- what our player is told when nothing comes of it ------------------------------------------------------
+
+	constexpr auto TELLS_AFTER = std::chrono::milliseconds(2500);  // longer than a takeover takes that is granted at all
+
+	enum class Tells : std::uint8_t
+	{
+		kNothing,
+		kTalking,  // whom it is talking to: a friend's conversation, told at the press
+		kBusy,     // whose game keeps it: a scene of theirs, a spawn, a takeover refused
+	};
+
+	// A press that did nothing and said nothing looked like a fault: Codsworth spoke to one player, and the other's Talk was dead.
+	// a_theirTalk: a friend's conversation with it is going on.
+	constexpr Tells Tell(const Facts& a_facts, bool a_theirTalk)
+	{
+		if (a_facts.sinceGrant || a_facts.menuOpen || a_facts.talking || a_facts.npcDead || a_facts.npcInCombat || a_facts.playerInScene) {
+			return Tells::kNothing;
+		}
+		return a_theirTalk ? Tells::kTalking : a_facts.sincePress >= TELLS_AFTER ? Tells::kBusy : Tells::kNothing;
 	}
 }

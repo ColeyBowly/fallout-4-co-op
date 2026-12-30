@@ -223,6 +223,8 @@ namespace NpcSync
 		Clock::time_point                                    refusedAt{};
 		Clock::time_point                                    nextTalkEnd{};
 		std::uint32_t                                        talksRefused = 0;
+		std::uint32_t                                        saidTaken = 0;  // the NPC SayTaken last spoke of
+		Clock::time_point                                    saidTakenAt{};
 		std::uint32_t                                        talksForced = 0;  // refused ones that needed the forced ending, not the menu's own cancel
 		std::vector<std::uint32_t>                           holding;        // loaded NPCs holding our player (Dialogue::Holds), as of the last scan
 		std::unordered_set<std::uint32_t>                    yieldedHolds;   // ...left unclaimed while a friend talks to them (TalkOwner::KeepsHold), logged once each
@@ -459,6 +461,25 @@ namespace NpcSync
 		// our conversation (talkingTo stays 0), so it keeps being mirrored here and our player hears what its owner's
 		// conversation says.
 		void EndRefused(Clock::time_point a_now);
+
+		// Our player reads whom a_npc is with (a_key: talk.busy, talk.kept). A key pressed over and over says it once in a while.
+		void SayTaken(const char* a_key, std::uint32_t a_npc, std::uint32_t a_player, Clock::time_point a_now)
+		{
+			constexpr auto AGAIN = 4s;
+			if (saidTaken == a_npc && a_now - saidTakenAt < AGAIN) {
+				return;
+			}
+			saidTaken = a_npc;
+			saidTakenAt = a_now;
+			const auto actor = LoadedActor(a_npc);
+			const auto npcName = actor ? actor->GetDisplayFullName() : nullptr;
+			auto       friendName = RemotePlayers::NameOf(a_player);
+			if (friendName.empty()) {
+				friendName = Text::Get("party.a_friend");
+			}
+			Hud::Notify(Text::Format(a_key, { { "npc", npcName && *npcName ? npcName : Text::Get("party.ping_something") }, { "player", friendName } }));
+		}
+
 		void Refuse(std::uint32_t a_npc, std::uint32_t a_owner, Clock::time_point a_now)
 		{
 			refusedTalk = a_npc;
@@ -466,14 +487,8 @@ namespace NpcSync
 			refusedAt = a_now;
 			nextTalkEnd = {};
 			++talksRefused;
-			const auto actor = LoadedActor(a_npc);
-			const auto npcName = actor ? actor->GetDisplayFullName() : nullptr;
-			auto       friendName = RemotePlayers::NameOf(a_owner);
-			if (friendName.empty()) {
-				friendName = Text::Get("party.a_friend");
-			}
 			REX::INFO("NpcSync: not talking to {:08X}: player {} is in a conversation with it (the first to start owns it); ours is ended, with a notice, and it stays mirrored here ({} refused so far)", a_npc, a_owner, talksRefused);
-			Hud::Notify(Text::Format("talk.busy", { { "npc", npcName && *npcName ? npcName : Text::Get("party.ping_something") }, { "player", friendName } }));
+			SayTaken("talk.busy", a_npc, a_owner, a_now);
 			EndRefused(a_now);
 		}
 
@@ -3916,6 +3931,7 @@ namespace NpcSync
 			std::uint32_t                    npc = 0;
 			Clock::time_point                pressedAt{};
 			std::optional<Clock::time_point> grantedAt;
+			bool                             told = false;  // our player knows why nothing comes of it (TalkReplay::Tell)
 		};
 		std::optional<PendingTalk> pendingTalk;
 		std::uint32_t              talkReplays = 0, talkReplaysDropped = 0;  // Es played again / pending ones let go (too late, or the moment gone)
@@ -3963,6 +3979,16 @@ namespace NpcSync
 				const auto& to = actor->data.location;
 				facts.distance = at.GetDistance(to);
 				facts.facing = TalkReplay::Facing(at.x, at.y, player->data.angle.z, to.x, to.y);
+			}
+			if (!pending.told) {
+				const auto talks = peerTalks.Holder(pending.npc, localId, a_now);
+				const auto tells = TalkReplay::Tell(facts, talks.has_value());
+				const auto keeper = talks ? *talks : OwnerOf(pending.npc);
+				if (tells != TalkReplay::Tells::kNothing && keeper != 0 && keeper != localId) {
+					pendingTalk->told = true;
+					REX::INFO("NpcSync: our E on {:08X} does nothing: player {} {}", pending.npc, keeper, talks ? "talks to it" : "keeps it");
+					SayTaken(talks ? "talk.busy" : "talk.kept", pending.npc, keeper, a_now);
+				}
 			}
 			switch (TalkReplay::Judge(facts)) {
 			case TalkReplay::Verdict::kWait:

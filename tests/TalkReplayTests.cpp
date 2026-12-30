@@ -82,3 +82,25 @@ TEST("talk replay: only a talk arms it: no pickpocket, companion command, loot o
 	CHECK(!TalkReplay::Arms(false, false, true, false));  // dead: its loot
 	CHECK(!TalkReplay::Arms(false, false, false, true));  // hostile: no talk
 }
+
+TEST("talk replay: a press that does nothing says whom the NPC is with")
+{
+	using enum TalkReplay::Tells;
+	TalkReplay::Facts facts{ .sincePress = 50ms, .distance = 120.0f };
+	CHECK(TalkReplay::Tell(facts, true) == kTalking);   // Codsworth speaks to the friend: at once
+	CHECK(TalkReplay::Tell(facts, false) == kNothing);  // perhaps ours in a moment
+	facts.sincePress = TalkReplay::TELLS_AFTER;
+	CHECK(TalkReplay::Tell(facts, false) == kBusy);  // no takeover came: a scene of theirs, a spawn
+	facts.sinceGrant = 10ms;
+	CHECK(TalkReplay::Tell(facts, false) == kNothing);  // ours: the talk begins now
+	facts.sinceGrant = std::nullopt;
+	facts.menuOpen = true;
+	CHECK(TalkReplay::Tell(facts, true) == kNothing);  // the press did something
+	facts.menuOpen = false;
+	facts.playerInScene = true;
+	CHECK(TalkReplay::Tell(facts, true) == kNothing);  // our player is in the same talk
+	facts.playerInScene = false;
+	facts.npcInCombat = true;
+	CHECK(TalkReplay::Tell(facts, false) == kNothing);  // anyone sees why
+	CHECK(TalkReplay::TELLS_AFTER < TalkReplay::WITHIN);
+}

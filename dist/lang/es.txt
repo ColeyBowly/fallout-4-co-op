@@ -117,6 +117,7 @@ party.ping_hint = {key} marca lo que miras: un toque para «Mira aquí», dos pa
 party.ping_you = a ti
 party.ping_something = algo
 talk.busy = {npc} está hablando con {player}
+talk.kept = {npc} está con {player} en este momento
 talk.choosing = {player} está eligiendo
 talk.suggest_hint = Flechas o cruceta: sugerir una respuesta
 talk.friends_suggest = Tus amigos sugieren

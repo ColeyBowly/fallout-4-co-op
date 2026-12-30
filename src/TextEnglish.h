@@ -144,6 +144,7 @@ namespace Text
 		{ "party.ping_you", "you" },
 		{ "party.ping_something", "something" },
 		{ "talk.busy", "{npc} is talking to {player}" },
+		{ "talk.kept", "{npc} is busy with {player} right now" },
 		// Conversations together (game/TalkTogether.h): a friend's answers on our screen, and in our own conversation what friends suggest.
 		{ "talk.choosing", "{player} is choosing" },
 		{ "talk.suggest_hint", "Arrow keys or D-pad: suggest one" },
