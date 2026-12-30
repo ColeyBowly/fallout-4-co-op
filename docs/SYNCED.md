@@ -28,7 +28,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Gun bash (hitting with a gun's butt) | Synced | |
 | Missiles, mini nukes, explosive rounds | Synced | Seen in flight; the blast happens once in every game. |
 | Name and health over their head | Synced | The name when you look at them, the health when they're hurt. F6 lists everyone's health and level. |
-| Getting hit by enemies | Partly | An enemy that a friend's game runs hurts you through their game. You lose the health (scaled by your own difficulty), but your perks and legendary armor effects don't count against that hit, and it does no limb damage, radiation or stagger. |
+| Getting hit by enemies | Partly | An enemy that a friend's game runs hits you for real: your own armor, perks, legendary armor effects and difficulty count, and it can cripple a limb, stagger you or knock you down. Damage you reflect doesn't hurt that enemy, and a hit from an enemy that isn't in your game at that moment only takes health. |
 | Going down and being helped up | Synced | A lethal hit knocks you down; a friend has 45 seconds to help you up. The host sets the rules. |
 | Crawling while down | Synced | The host's `bDownedCrawl`, off by default and experimental. |
 | Everybody down | Synced | The group gets up again together at the last safe spot (the host's `bGroupRestart`, on by default). With it off, each loads their own last save. |
@@ -53,15 +53,15 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | What | Status | Details |
 |---|---|---|
 | The same enemies in every game | Synced | Each NPC is run by one player's game and copied in the others: the same raider in the same place, with the same health. |
-| An NPC's gear | Partly | A copy wears what the NPC wears in the game that runs it when your game's copy carries the same items; otherwise it wears its own. Its body holds your game's own loot. |
+| An NPC's gear | Partly | A copy wears and carries what the NPC has in the game that runs it, with the same mods on it. A weapon the NPC picked up while playing often doesn't show; the copy then keeps its own. |
 | Who enemies go after | Synced | Any player. |
 | Kills | Synced | Dead for everyone. The kill message names who did it. |
 | Leveled enemies and legendaries | Synced | Built the same in every game, at the level the host picks (`sNpcLevel`, the group's average by default). |
 | Random encounters and ambushes | Partly | Shared, fights and calm meetings alike (traders, travellers). Only the player whose game runs it can talk in it; the others see and hear it. Up to 32 such NPCs per player, 128 per session, are shared at once. |
 | Enemy idle and work animations | Partly | An NPC run by a friend's game walks, fights, sits on chairs and lies in beds, but doesn't play its idle or work animations (hands up, cowering, hammering) in your game, or greet you. Talking to it works. |
-| An enemy whose player opens a menu | Partly | Its copies stand still for a few seconds, then a friend's game nearby takes it over. |
+| An enemy whose player opens a menu | Partly | Its copies stand still for a few seconds, then a friend's game nearby takes it over. One in a fight fights on in your game meanwhile, and your game takes it over when you hit it, or once the player in the menu hasn't hit it for about 10 seconds. Enemies of a random encounter aren't taken over. |
 | Creatures' kill moves on players | Synced | When a creature's blow would put a player down anyway, its kill move can play on them, and everyone sees it. They go down as it ends, and friends can help them up. The host can turn it off (`bCreatureKillMoves`). |
-| Two hits at the same moment | Not yet | If you and a friend hit the same enemy in the same instant, one of the hits can be lost. |
+| Two hits at the same moment | Synced | Both count. If a hit can't be counted (the enemy is already dead in the other game, say), its health goes back up at once, not seconds later. |
 | Explosions | Synced | Each goes off once in every game: grenades, mines, traps, cars, barrels, robots' and turrets' death blasts. |
 | Limbs blown off | Synced | A head or an arm shot off, or a body blown to pieces, is so in every game, corpses you shoot later too. A robot that lives on without an arm shows it only to the player who shot it off. |
 | Friendly fire | Synced | Off by default. The host can switch it in the F1 menu while you play, and everyone gets a message. A friend's grenade or Fat Man shell that lands at your feet hurts you even with it off. |
@@ -72,7 +72,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | What | Status | Details |
 |---|---|---|
 | NPCs and what they do | Synced | Where they are and who they fight. A friendly NPC passes to your game when you stand next to it and the friend whose game ran it is far away. |
-| NPCs in power armor | Not yet | An NPC in a power armor frame in its own game isn't put in the frame in a friend's game. |
+| NPCs in power armor | Synced | An NPC in power armor in a friend's game is in it in yours too, with the same pieces. It is out of it for a moment when you save or load, and while you talk to it. A frame from a mod you don't have isn't shown. |
 | Conversations | Partly | A conversation plays in one game. Friends nearby see its subtitles and hear its lines (their own `bSpokenLines`), see the answers to choose from, and can suggest one with the arrow keys or the D-pad; whoever talks picks. What is picked reaches the others when it moves a quest on. |
 | Companions | Partly | One owner each: the first to recruit a companion keeps them, and a second player's recruit of the same one is dismissed with a notice. A companion walks with their owner in every game. Dogmeat too. |
 | Companion affinity, romance, inventory | Your own | Each game keeps its own. |
@@ -90,8 +90,8 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Misc quests, and Far Harbor's and Nuka-World's own stories | Partly | Shared with the host's *More quests* switch, on unless the host turns it off (about 80% of the game's quests then). Without it, each player's own. *More quests* only works with the shared story (not with `sStory = own`). |
 | Quests from other mods | Partly | In beta. Shared with the shared story while the host's *Quest mods' stories* is on (the default). Everyone needs the same version of the mod, and a quest whose files differ stays that player's own, which the mod says on screen. Tried in the game with some of America Rising 2's missions. Vault-Tec Workshop's quests are shared the same way but not tried yet. |
 | Quests left out even with *More quests* | Your own | Quests whose targets each game picks, repeatable quests, quests that teleport you or deal with your own gear or rank, survival mode's and your dog's. |
-| Radiant jobs | Partly | Shared with the shared story (and everyone's own `bSharedRadiants` on): the Minutemen's settlement requests and Preston's defense jobs (the host's), the Brotherhood's, the Institute's and the Railroad's repeatable jobs (those with someone to escort, rescue or kill included), Diamond City's wanted posters, Far Harbor's settlement requests. Everyone gets the same job for the same place. |
-| Radiant jobs not shared yet | Not yet | The Castle's defense, the Minutemen's refugees, the Railroad's High Ground, and Nuka-World's cache jobs and settlement raids. |
+| Radiant jobs | Partly | Shared with the shared story (and everyone's own `bSharedRadiants` on): the Minutemen's settlement requests (the refugees too, not seen in a game yet) and Preston's defense jobs (the host's), the Brotherhood's, the Institute's and the Railroad's repeatable jobs (those with someone to escort, rescue or kill included), Diamond City's wanted posters, Automatron's rogue robots, Far Harbor's settlement requests. Everyone gets the same job for the same place. The Castle's defense is the host's, as other attacks (`bSharedAttacks`). |
+| Radiant jobs not shared yet | Not yet | The Railroad's High Ground, and Nuka-World's cache jobs and settlement raids. |
 | Quest rewards | Synced | When one of you turns a shared quest in, everyone gets the reward once. Not yet: rewards that a scene or a terminal hands out. |
 | Companion quests | Partly | Curie's Emergent Behavior, MacCready's Long Road Ahead, Cait's, Nick's Long Time Coming and Danse's Blind Betrayal are shared. Each companion's recruiting and affinity are their owner's, and Dogmeat's and X6-88's quests are each player's own. |
 | Memories (Kellogg's, DiMA's) | Your own | The player in the memory lounger plays it; friends are never pulled in. |
@@ -124,7 +124,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Cars, barrels, fuel tanks, gas pumps | Synced | Blow up once and stay wrecked in every game. Wrecks from before the session stay as each save has them. Gas canisters aren't shared yet. |
 | Traps | Synced | Mines, tripwires, gun, grenade, flame, arc and radiation traps, IEDs, Far Harbor's bear traps: set off, disarmed or taken for everyone. The XP for disarming is the disarmer's. |
 | Mines | Synced | A mine already in the world that a friend sets off beeps the whole countdown in every game. A mine picked up is gone for everyone. |
-| Pressure plates, thrown mines, traps built in a settlement | Not yet | Each game's own. A mine a friend throws is theirs alone. |
+| Pressure plates, thrown mines, traps built in a settlement | Partly | Pressure plates and traps built in a settlement are each game's own. You don't see a mine a friend has laid, but its blast goes off in every game. |
 | Areas that reset | Partly | When the host's game resets a cleared place, its enemies are back for everyone. |
 
 ## Settlements and building
@@ -133,11 +133,11 @@ At a settlement the host owns, with the host's `bSharedWorkshop` (on by default)
 
 | What | Status | Details |
 |---|---|---|
-| Building | Synced | What a friend builds becomes the host's piece: on the host's power grid, counted in the host's settlement and kept in the host's save. The host must be nearby. |
+| Building | Synced | What a friend builds becomes the host's piece: on the host's power grid, counted in the host's settlement and kept in the host's save. While the host is somewhere else it waits as the friend's own piece, and becomes the host's once they are back there. |
 | Who may build | Synced | The host's `sWhoBuilds`: everyone (the default), only friends the host chooses in the menu, or nobody else. A friend who may not build can't open the workbench there. The friends chosen are kept with the session. |
-| Turrets and robots a friend builds | Not yet | They stay the friend's own pieces. |
+| Turrets and robots a friend builds | Partly | A turret becomes the host's piece, like any other. A robot stays the friend's own. |
 | Scrapping, storing, repairing | Synced | Done by the host's game (`bSharedWorkshopEdit`, on by default). Scrap goes to the host's workbench, which also pays for repairs. Only fully destroyed pieces can be repaired. |
-| Moving pieces | Partly | A friend can move the host's pieces, with what stands on them and their wires, while the host is at the settlement too. A piece snapped on to pass power can't be moved by a friend, nor can one be moved across the edge of a map square. |
+| Moving pieces | Partly | A friend can move the host's pieces, with what stands on them and their wires. While the host is somewhere else, the move waits until they are back there. A piece snapped on to pass power can't be moved by a friend, nor can one be moved to a spot the host's game hasn't loaded. |
 | Snapping to another player's pieces | Not yet | |
 | Wiring and power | Partly | A friend can wire the host's pieces, and scrap a wire of the host's. A wire from a friend's own piece to a host's piece is refused. |
 | Settlers' jobs | Synced | Friends can give the host's settlers a bed, a crop or a guard post. |
