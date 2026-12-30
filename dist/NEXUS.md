@@ -21,19 +21,17 @@ War never changes. Who you fight it with does.
 
 Your friend kicks in the door of a raider camp. You cover them from the ridge. When they go down, you have 45 seconds to get to them and drag them back into the fight.
 
-I wanted to play Fallout 4 with my friends, so I made this. One person hosts and the others join through Steam. Your friends show up in your world as themselves, with their own face, armor and weapons, and you fight the very same raiders, in the same place, with the same health.
+One person hosts and the others join through Steam. Your friends show up in your world as themselves, with their own face, armor and weapons, and you fight the very same raiders, in the same place, with the same health.
 
 [size=4][b]What you do together[/b][/size]
 [list]
+[*][b]The start.[/b] Gather in the main menu, pick your characters and load in at the same moment. New characters wake up in Vault 111 together and escape it together.
 [*][b]Quests.[/b] Most of the game's quests are shared, DLC stories too, with the host's [b]More quests[/b] switch in the F1 menu. When one of you moves a quest on, everyone moves with it, and everyone gets the reward.
 [*][b]Settlements.[/b] Build at the host's settlements as a team. What your friend places or wires shows up in your game as it goes up.
 [*][b]Fights.[/b] Enemies go after any of you and kills count for everyone. Take a lethal hit and you go down instead of dying.
 [*][b]A world that remembers.[/b] The host's PC keeps the shared world. The dead stay dead and the walls you built still stand.
 [/list]
 Your own game stays yours. Perks, SPECIAL, caps, inventory, gear and companions are each player's own. It's four players by default, and the host can allow more.
-
-Clentonium made a trailer for the mod. Thanks, Clentonium!
-[youtube]M-0j-Ab9g2Q[/youtube]
 
 [size=4][b]What you need[/b][/size]
 [list]
@@ -47,7 +45,9 @@ Install with Vortex or Mod Organizer 2, or unzip it into your Fallout 4 Data fol
 [b]DLC and Creation Club.[/b] Content you both own stays in sync. Your load orders don't need to match, but anything only one of you has won't show up for the other. The F1 menu's Compare mods page shows what differs.
 
 [size=4][b]Getting started[/b][/size]
-Everyone starts the game through F4SE and loads a save. The host presses F1 and picks [b]Host a session[/b], then invites friends from the Steam overlay. A friend can also right-click the host in their Steam friends list and pick Join Game.
+Everyone starts the game through F4SE and stays at the main menu. One of you opens [b]Multiplayer > Play together[/b] and invites the others from the Steam overlay. A friend can also right-click the host in their Steam friends list and pick Join Game. Everyone picks a character or a new one, the host presses [b]Start for everyone[/b], and you all load in.
+
+Already in the game? The host presses F1 and picks [b]Host a session[/b], and friends join the same way.
 
 If Steam opens the game for you from an invite, it opens without F4SE and the mod won't load. Close it, start it with F4SE, then join.
 

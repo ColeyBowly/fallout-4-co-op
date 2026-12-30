@@ -18,8 +18,8 @@ Multiplayer mod for Fallout 4, built as an F4SE plugin using [CommonLibF4](https
   face and the gear from their own save. You can't loot, trade with or talk to a stand-in.
 - [How your stories can differ](dist/INSTALL.md#how-your-stories-can-differ): what every game shares, what stays
   each player's, and the host's choice between one shared story and each player's own.
-- [New characters and alternate starts](dist/INSTALL.md#new-characters-and-alternate-starts): the Vault 111 opening
-  is played alone; alternate-start mods are untried.
+- [New characters and alternate starts](dist/INSTALL.md#new-characters-and-alternate-starts): start together from the
+  main menu, play the opening at the same time in your own games, and escape Vault 111 together; alternate-start mods are untried.
 - Friends may have other mods, or the same ones in another order: what comes from a mod only one player has is left out in the other games. The F1 menu's *Compare mods* page names the mods that differ.
 
 ## Requirements
