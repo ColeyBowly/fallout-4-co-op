@@ -2,7 +2,7 @@
 
 Each of you plays in your own game, with your own save. The mod keeps your games matching where it counts: the
 same enemies, much of the same loot, the same quests and the host's settlements. This page lists, system by system, what is
-shared between players and what isn't. It is written for version 0.44.0 and what came after it.
+shared between players and what isn't. It is written for version 0.45.0.
 
 What each word means:
 

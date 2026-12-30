@@ -29,6 +29,7 @@ One person hosts and the others join through Steam. Your friends show up in your
 [*][b]Quests.[/b] Most of the game's quests are shared, DLC stories too, with the host's [b]More quests[/b] switch in the F1 menu. When one of you moves a quest on, everyone moves with it, and everyone gets the reward.
 [*][b]Settlements.[/b] Build at the host's settlements as a team. What your friend places or wires shows up in your game as it goes up.
 [*][b]Fights.[/b] Enemies go after any of you and kills count for everyone. Take a lethal hit and you go down instead of dying.
+[*][b]Talk.[/b] Voices come from where your friends stand, muffled through walls and over the radio when they are far away. Stand beside a friend in a conversation, see their answers and suggest one.
 [*][b]A world that remembers.[/b] The host's PC keeps the shared world. The dead stay dead and the walls you built still stand.
 [/list]
 Your own game stays yours. Perks, SPECIAL, caps, inventory, gear and companions are each player's own. It's four players by default, and the host can allow more.
