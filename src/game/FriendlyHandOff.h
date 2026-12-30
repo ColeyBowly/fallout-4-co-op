@@ -18,7 +18,7 @@
 //
 // So a friendly NPC near a friend, with us well off, is handed to their game earlier: not hostile to either of us, not
 // in combat, not ours (our companion, our conversation or scene, a settler we command, one we fought lately), not
-// handed off lately, us more than RUNNER_FROM from it and a friend whose game runs within FRIEND_WITHIN and at most a
+// handed off lately, not in a quest's scene here, us more than RUNNER_FROM from it and a friend whose game runs within FRIEND_WITHIN and at most a
 // third as far as us. The gap between those ranges is the hysteresis: an NPC handed over goes back only once that
 // friend is beyond RUNNER_FROM and we are within FRIEND_WITHIN of it. Each change of hands restarts its AI
 // (NpcHands), so two more holds keep it from trading back and forth: the facts must hold for DWELL (a friend walking
@@ -54,6 +54,12 @@ namespace FriendlyHandOff
 		bool            hostileToUs = false;   // hostile to our player
 		bool            inCombat = false;
 		bool            ours = false;            // our companion, in our conversation or scene, or a settler we command
+		// In a scene of a shared quest that our game plays. Every game has its own copy of the scene, and only the game that
+		// runs its people gets on with it: a friend's copy still stands where it was, waiting for walks its copies of them
+		// never end, and with the people it sends them back there. On the way from Concord to Sanctuary (Min01ConcordTravel01
+		// and 02) Sturges, Mama Murphy and the Longs, handed to a friend who was ahead of the host with them, turned round
+		// and walked the whole way back to the museum.
+		bool            questScene = false;
 		bool            fought = false;          // our player hit or talked to it lately (NpcHold::FoughtLately)
 		bool            handedOffLately = false; // let go within HandOffClaim::RETRY
 		Clock::duration ranFor{};                // how long our game has run it
@@ -62,6 +68,7 @@ namespace FriendlyHandOff
 	enum class Why
 	{
 		kOurs,      // it stays with us (see Npc::ours), or we fought it lately
+		kScene,     // in a quest's scene our game plays (Npc::questScene)
 		kHostile,   // hostile to us, or in combat
 		kLately,    // handed off lately, or we took it on lately (SETTLED)
 		kNear,      // we are within RUNNER_FROM of it
@@ -93,6 +100,9 @@ namespace FriendlyHandOff
 	{
 		if (a_npc.ours || a_npc.fought) {
 			return Why::kOurs;
+		}
+		if (a_npc.questScene) {
+			return Why::kScene;
 		}
 		if (a_npc.hostileToUs || a_npc.inCombat) {
 			return Why::kHostile;

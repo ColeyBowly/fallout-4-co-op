@@ -47,6 +47,10 @@ namespace QuestSync
 	// (QuestNpcHold: our game does not offer to run one meanwhile). Empty with nothing waiting, as nearly always.
 	[[nodiscard]] std::unordered_map<std::uint32_t, QuestNpcHold::Cause> WaitedNpcs();
 
+	// Whether this NPC is in a scene of a shared quest here, not of a dialogue quest (a town's people talking among
+	// themselves): run by our game, it goes to no friend meanwhile (FriendlyHandOff::Npc::questScene).
+	[[nodiscard]] bool InQuestScene(const RE::Actor* a_actor);
+
 	// A mark of a count the session shares (QuestTally.h), told as our own stages are, though it is none: never set in a game
 	// and never the quest's current stage.
 	void ReportMark(const RE::TESQuest* a_quest, std::uint16_t a_mark);

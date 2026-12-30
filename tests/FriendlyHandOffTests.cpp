@@ -105,6 +105,9 @@ TEST("friendly hand-off: hostile, fighting, ours, fought lately, let go lately o
 	npc.fought = true;
 	CHECK(FriendlyHandOff::Judge(npc, US, BOB_NEAR) == Why::kOurs);
 	npc = Vendor();
+	npc.questScene = true;  // Sturges on the way to Sanctuary: a friend's copy of the scene would walk him back to Concord
+	CHECK(FriendlyHandOff::Judge(npc, US, BOB_NEAR) == Why::kScene);
+	npc = Vendor();
 	npc.handedOffLately = true;
 	CHECK(FriendlyHandOff::Judge(npc, US, BOB_NEAR) == Why::kLately);
 	npc = Vendor();

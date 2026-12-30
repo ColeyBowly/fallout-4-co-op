@@ -65,6 +65,7 @@ namespace PauseHandOff
 		bool          companion = false;    // our own companion: it follows us
 		bool          talkingToUs = false;  // the NPC in our player's conversation
 		bool          holdsUs = false;      // holding our player in a conversation or scene (Dialogue::Holds)
+		bool          questScene = false;   // in a quest's scene our game plays (FriendlyHandOff::Npc::questScene): better stood still a while than sent back
 		bool          commanded = false;    // a settler of the workbench our player commands at (SettlerCommand)
 		bool          fought = false;       // our player hit or talked to it lately (NpcHold::FoughtLately)
 		bool          handedOffLately = false;  // let go within HandOffClaim::RETRY
@@ -73,7 +74,7 @@ namespace PauseHandOff
 	enum class Why
 	{
 		kRunning,     // our game is not stopped, or not for AFTER
-		kOurs,        // our companion, in our conversation or scene, or a settler we command: it stays with us
+		kOurs,        // our companion, in our conversation or scene, in a quest's scene here, or a settler we command: it stays with us
 		kFought,      // our player fought it lately: our killing blow must land where it runs (NpcHold)
 		kSpawn,       // our game made it: no other game has it to run
 		kLately,      // let go lately: not again so soon
@@ -88,7 +89,7 @@ namespace PauseHandOff
 		if (Offers(a_stoppedFor)) {
 			return Why::kRunning;
 		}
-		if (a_npc.companion || a_npc.talkingToUs || a_npc.holdsUs || a_npc.commanded) {
+		if (a_npc.companion || a_npc.talkingToUs || a_npc.holdsUs || a_npc.questScene || a_npc.commanded) {
 			return Why::kOurs;
 		}
 		if (a_npc.fought) {

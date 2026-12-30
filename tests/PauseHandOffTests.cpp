@@ -84,6 +84,9 @@ TEST("pause hand-off: our companion, our conversation's partner, a settler we co
 	npc.holdsUs = true;
 	CHECK(PauseHandOff::Decide(60s, npc, BOB_NEAR) == Why::kOurs);
 	npc = Raider();
+	npc.questScene = true;  // our game plays its scene; a friend's copy of it stands further back
+	CHECK(PauseHandOff::Decide(60s, npc, BOB_NEAR) == Why::kOurs);
+	npc = Raider();
 	npc.commanded = true;
 	CHECK(PauseHandOff::Decide(60s, npc, BOB_NEAR) == Why::kOurs);
 	npc = Raider();

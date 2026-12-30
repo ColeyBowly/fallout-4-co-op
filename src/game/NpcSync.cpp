@@ -870,7 +870,24 @@ namespace NpcSync
 			}
 		}
 
-		// See HANDOFF_FROM: the player it is let go for, or 0. Not our companion, the NPC we're talking to or one holding
+		std::unordered_set<std::uint32_t> keptForScene;  // NPCs a scene kept with us, said once each
+
+		// Whether an NPC of ours that a friend stands nearer to stays with us because it is in a quest's scene our game
+		// plays (FriendlyHandOff::Npc::questScene).
+		bool KeptForScene(const RE::Actor* a_actor, std::uint32_t a_id)
+		{
+			if (!QuestSync::InQuestScene(a_actor)) {
+				return false;
+			}
+			if (keptForScene.size() < 512 && keptForScene.insert(a_id).second) {
+				const auto scene = a_actor->GetCurrentScene();
+				REX::INFO("NpcSync: {:08X} is not handed to a friend near it: it is in scene {:08X} of a quest, which our game plays ({} NPCs so far)", a_id,
+					scene ? scene->GetFormID() : 0, keptForScene.size());
+			}
+			return true;
+		}
+
+		// See HANDOFF_FROM: the player it is let go for, or 0. Not one in a quest's scene here (KeptForScene), our companion, the NPC we're talking to or one holding
 		// us (NpcPlace::StaysWithUs), one fighting us, nor one our player hit lately (NpcHold): a long shot's target stays
 		// ours, so our killing blow lands where it runs. Not for a friend whose game a menu stops (it claims nothing), nor
 		// one it came back from unclaimed twice in a row (HandOffClaim): another friend near it may still take it.
@@ -902,7 +919,7 @@ namespace NpcSync
 				}
 				const float theirs = at.GetDistance(RE::NiPoint3{ info.state->x, info.state->y, info.state->z });
 				if (theirs < HANDOFF_TO && theirs * 2.0f < ours) {
-					return info.id;
+					return KeptForScene(a_actor, a_id) ? 0 : info.id;
 				}
 			}
 			return 0;
@@ -919,6 +936,7 @@ namespace NpcSync
 				.companion = IsOurCompanion(a_actor),
 				.talkingToUs = a_id == talkingTo,
 				.holdsUs = Dialogue::Holds(a_actor) || PlacedScenes::Holds(a_id),
+				.questScene = KeptForScene(a_actor, a_id),
 				.commanded = std::ranges::any_of(commanding, [&](const SettlerCommand::Judged& a_settler) { return a_settler.id == a_id; }),
 				.fought = hold.FoughtLately(a_id, a_now),
 				.handedOffLately = handOffBook.Lately(a_id, a_now),
@@ -966,6 +984,7 @@ namespace NpcSync
 				.inCombat = a_actor->IsInCombat() || a_actor->currentCombatTarget.get().get() != nullptr,
 				.ours = IsOurCompanion(a_actor) || a_id == talkingTo || Dialogue::Holds(a_actor) || PlacedScenes::Holds(a_id) ||
 				        std::ranges::any_of(commanding, [&](const SettlerCommand::Judged& a_settler) { return a_settler.id == a_id; }),
+				.questScene = KeptForScene(a_actor, a_id),
 				.fought = hold.FoughtLately(a_id, a_now),
 				.handedOffLately = handOffBook.Lately(a_id, a_now),
 				.ranFor = it != owned.end() && it->second.ranSince != Clock::time_point{} ? a_now - it->second.ranSince : Clock::duration{},

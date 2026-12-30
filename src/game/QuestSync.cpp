@@ -4434,6 +4434,13 @@ namespace QuestSync
 			marked ? "marked done" : "done already", close.complete ? ", the quest completed" : "", close.stop ? ", the quest stopped" : "");
 	}
 
+	bool InQuestScene(const RE::Actor* a_actor)
+	{
+		const auto scene = a_actor ? a_actor->GetCurrentScene() : nullptr;
+		const auto quest = scene ? scene->parentQuest : nullptr;
+		return quest && Shared(quest) && !IsDialogue(quest);
+	}
+
 	const char* Kind(const RE::TESQuest* a_quest)
 	{
 		if (a_quest && RadiantSync::ShareOf(a_quest) != RadiantRules::Share::kNotRadiant) {

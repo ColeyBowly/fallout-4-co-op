@@ -1504,7 +1504,10 @@ so first, and its next state says it is back:
 - A friendly NPC goes to a friend much sooner (`FriendlyHandOff.h`, game-free and tested): a copy runs no AI, so a
   friend beside an NPC the other game runs saw it walk but never greet them or turn to them. Not
   hostile to the owner or (by the friend's stand-in) the friend, not in combat, not the owner's companion,
-  conversation partner, one holding them, a settler they command or one they fought lately; the owner more than
+  conversation partner, one holding them, a settler they command or one they fought lately, nor in a shared quest's scene
+  (`questScene`, for the two other hand-offs, by distance and in a menu, too: each game has its own copy of a scene, only the
+  runner's goes on, and a friend's sent Preston's people back to the museum on their way to Sanctuary; not a dialogue quest's,
+  a town's people talking); the owner more than
   2000 units off (or in another space), a friend whose game runs within 800 units and at most a third as far. The
   facts must hold for 3 s, and the owner must have run it for 20 s, so a friend walking past or a just-taken NPC
   moves nothing; it comes back only when the owner is within 800 and the friend beyond 2000. Through the same
