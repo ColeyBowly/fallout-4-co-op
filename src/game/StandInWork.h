@@ -121,6 +121,7 @@ namespace StandInWork
 	[[nodiscard]] constexpr Work Better(Work a_one, Work a_other) { return (std::max)(a_one, a_other); }
 
 	inline constexpr float BENCH_WITHIN = 130.0f;  // units, from where they stand: they are at its marker
+	inline constexpr float LOOK_AGAIN = 1.0f;      // seconds, while none is found
 	inline constexpr int   LOOKS_DOWN = -25;       // degrees: at a body, or a box on the floor
 
 	// Whether what they do is at a piece of furniture, to be looked for beside them.
@@ -145,6 +146,10 @@ namespace StandInWork
 
 	inline constexpr float AHEAD = 0.25f;  // seconds; the next file is asked for so long before the last one ends: it is loaded first
 
+	// Seconds they stand still before anything begins: the furniture moves them onto its marker as its menu opens, in small
+	// steps, and each would end what the last had begun (seen in the game: six ways in within 3 seconds).
+	inline constexpr float SETTLED = 0.5f;
+
 	struct Do
 	{
 		const char* file = nullptr;  // to play
@@ -159,7 +164,8 @@ namespace StandInWork
 	{
 		Work          work = Work::kNone;
 		std::uint32_t standIn = 0;  // its form ID, 0 while they have none here
-		bool          ready = false;  // on its own feet and still, in nothing else
+		bool          ready = false;  // on its own feet, in nothing else
+		bool          still = true;
 		bool          female = false;
 	};
 
@@ -172,17 +178,22 @@ namespace StandInWork
 			if (a_facts.standIn != standIn) {  // another figure: nothing plays on it
 				standIn = a_facts.standIn;
 				phase = Phase::kIdle;
+				unready.reset();
 			}
 			if (standIn == 0) {
 				return {};
 			}
-			if (!a_facts.ready) {
+			// Moving keeps it from beginning, and ends the way out: they walk off. While their menu is open it ends nothing: they
+			// cannot walk then, and the furniture's own way in gives them some speed now and then.
+			const bool atIt = a_facts.work != Work::kNone && (phase == Phase::kIn || phase == Phase::kHeld);
+			if (!a_facts.ready || (!a_facts.still && !atIt)) {
+				unready = a_now;
 				return End();
 			}
 			const auto files = FilesOf(work, female);
 			switch (phase) {
 			case Phase::kIdle:
-				if (a_facts.work == Work::kNone) {
+				if (a_facts.work == Work::kNone || (unready && a_now - *unready < SETTLED)) {
 					return {};
 				}
 				work = a_facts.work;
@@ -248,5 +259,6 @@ namespace StandInWork
 		bool          female = false;
 		float         since = 0.0f;
 		std::uint32_t begun = 0;
+		std::optional<float> unready;  // when it last was not
 	};
 }

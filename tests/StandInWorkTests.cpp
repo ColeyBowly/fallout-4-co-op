@@ -140,6 +140,32 @@ TEST("stand-in work: one that walks off, falls or sits down is stopped at once, 
 	CHECK(track.Step(At(Work::kNone, false), 3.2f).stop);
 }
 
+TEST("stand-in work: moved onto the bench's marker in small steps, it begins once, as they stand")
+{
+	Track track;
+	for (int i = 0; i < 20; ++i) {
+		CHECK(track.Step(At(Work::kWeapons, i % 2 != 0), 0.1f * static_cast<float>(i)) == Do{});
+	}
+	CHECK(track.Step(At(Work::kWeapons), 2.2f) == Do{});
+	CHECK(File(track.Step(At(Work::kWeapons), 2.31f)).contains("WorkbenchWeapons"));
+	CHECK(track.Begun() == 1);
+}
+
+TEST("stand-in work: some speed while their menu is open ends nothing; walking off in the way out does")
+{
+	Track track;
+	auto  moving = At(Work::kChemistry);
+	moving.still = false;
+	CHECK(track.Step(moving, 0.0f) == Do{});
+	CHECK(File(track.Step(At(Work::kChemistry), 1.0f)).ends_with("EnterFromStand.hkx"));
+	CHECK(track.Step(moving, 2.0f) == Do{});
+	CHECK(File(track.Step(moving, 9.0f)).ends_with("PoseA_Idle1.hkx"));
+	CHECK(File(track.Step(At(Work::kNone), 10.0f)).ends_with("ExitToStand.hkx"));
+	moving.work = Work::kNone;
+	CHECK(track.Step(moving, 10.2f).stop);
+	CHECK(track.Begun() == 1);
+}
+
 TEST("stand-in work: a stand-in made anew begins it again, and none is told nothing")
 {
 	Track track;

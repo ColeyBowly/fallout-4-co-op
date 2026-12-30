@@ -7285,7 +7285,10 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   way in, the held pose round and round, the way out as their menu closes. The furniture is looked for once, as the menu
   begins, by its `AnimFurn*` keyword within 130 units; none known, nothing plays. A box or a body is searched standing, or
   bent down when the friend looks 25° or more below level; a lock is picked at one of the two heights by the same rule.
-  Moving, going down, sitting, climbing or an emote ends it at once.
+  Going down, sitting, climbing or an emote ends it at once, and so does walking once their menu is closed. It begins when
+  they have stood still for half a second: the furniture first moves them onto its marker. Meanwhile the stand-in's
+  character controller is told to stay out of it (+1898050, as a vertibird's passenger's is): the middle of a cooking fire
+  is where one sits at it, and the fire pushed the stand-in off.
   An icon over the stand-in's head (a Pip-Boy, two pause bars, or a bubble with three dots), drawn on the HUD from its
   own advance like the compass markers, is written but off (`bMenuIcons`, not in the shipped ini): on the rig the HUD
   showed it only in part, or where it was first drawn, while the values read back from the movie were right. The HUD

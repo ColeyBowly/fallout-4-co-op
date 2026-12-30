@@ -162,4 +162,42 @@ namespace LimbRules
 	private:
 		std::unordered_map<std::uint32_t, Entry> known;
 	};
+
+	// Our own spawns that were hit or died, under the ids friends know them by: a spawn's name ends as it dies, and its body can
+	// still lose a limb, here or in a friend's game. The engine gives a form ID out again once a body is gone, a handle not.
+	class Fallen
+	{
+	public:
+		struct One
+		{
+			std::uint32_t id = 0;
+			std::uint32_t local = 0;
+			std::uint32_t handle = 0;
+		};
+		static constexpr std::size_t MAX_KEPT = 64;
+
+		void Add(const One& a_one)
+		{
+			std::erase_if(kept, [&](const One& a_kept) { return a_kept.id == a_one.id || a_kept.local == a_one.local; });
+			if (kept.size() >= MAX_KEPT) {
+				kept.erase(kept.begin());
+			}
+			kept.push_back(a_one);
+		}
+		[[nodiscard]] std::uint32_t IdOf(std::uint32_t a_local, std::uint32_t a_handle) const
+		{
+			const auto it = std::ranges::find_if(kept, [&](const One& a_kept) { return a_kept.local == a_local && a_kept.handle == a_handle; });
+			return it != kept.end() ? it->id : 0;
+		}
+		[[nodiscard]] One Of(std::uint32_t a_id) const
+		{
+			const auto it = std::ranges::find(kept, a_id, &One::id);
+			return it != kept.end() ? *it : One{};
+		}
+		[[nodiscard]] std::size_t Size() const { return kept.size(); }
+		void                      Clear() { kept.clear(); }
+
+	private:
+		std::vector<One> kept;
+	};
 }

@@ -158,3 +158,21 @@ TEST("limbs: one the copy won't lose is tried a few times and then let be")
 	book.Afresh();
 	CHECK(book.Try(RAIDER, {}, now).size() == 2);
 }
+
+TEST("limbs: our own spawn keeps its name for its body, by its handle, the newest of them")
+{
+	LimbRules::Fallen fallen;
+	fallen.Add({ 0xFF000801, 0xFF000801, 77 });
+	CHECK(fallen.IdOf(0xFF000801, 77) == 0xFF000801);
+	CHECK(fallen.IdOf(0xFF000801, 78) == 0);  // the body is gone, and another has its form ID
+	CHECK(fallen.Of(0xFF000801).handle == 77);
+	CHECK(fallen.Of(0xFF000802).id == 0);
+	fallen.Add({ 0xFF000802, 0xFF000801, 78 });
+	CHECK(fallen.Size() == 1);
+	CHECK(fallen.IdOf(0xFF000801, 78) == 0xFF000802);
+	for (std::uint32_t i = 0; i < LimbRules::Fallen::MAX_KEPT; ++i) {
+		fallen.Add({ 0xFF001000 + i, 0xFF001000 + i, 100 + i });
+	}
+	CHECK(fallen.Size() == LimbRules::Fallen::MAX_KEPT);
+	CHECK(fallen.Of(0xFF000802).id == 0);
+}

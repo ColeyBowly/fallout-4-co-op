@@ -148,17 +148,24 @@ What was changed and decided in this project, newest first. Local only: nothing 
 ### Limbs blown off
 - A head or an arm shot off, or a body blown to pieces, is so in every player's game now, also on a corpse someone shoots later and for who joins later.
   The engine rolls for it separately in each game, so friends saw a whole body where you saw the head go.
+- Tested in two real games with limbs taken off by command: both ways round, on bodies and with the killing blow, and with the friend in the
+  Pip-Boy (it comes off as they close it). Fixed there: a limb a friend took off a body later didn't come off in the game that had run the enemy.
+- Not tested: limbs shot off with a real gun by a player, a player who joins later, ghouls and robots.
 
 ### Friends seen at work
 - A friend at a workbench, a cooking or chemistry station, a power armor station or a terminal is seen working at it, and going through a box or
   a body or picking a lock is seen too. Before, they just stood there with "[in a menu]" over them.
 - They play the game's own animation files for that furniture. Their figure is never put into the furniture: that had crashed the game.
+- Tested in two real games in Sanctuary: cooking fire, armor bench (with a gun drawn before, too), weapons bench, chemistry station, a desk
+  terminal, a dresser and a locked mailbox, looked at from four sides. Found and fixed there: the pose began six times as they settled at the
+  bench, and the fire pushed the figure 40 units off its seat.
+- Not tested: the power armor station (it opened no menu without power armor), wall terminals, a female character, a body on the ground.
 
 ### Found while testing
 - **Fixed, found by reading the code:** over Steam, the party's goodbye would have been taken for the session's. Steam keeps messages nobody
   has read, so a friend's new connection would have ended at once. A test with a pretend Steam shows it before and after; not tried with real accounts.
 - **Fixed:** when the host loads a save older than the shared world, the mod asks which to carry on with. The party's link closed before the host had
-  answered, so friends tried to join too early and were told the address was wrong. It closes after the answer now.
+  answered, so friends tried to join too early and were told the address was wrong. It closes after the answer now. Seen working in two real games.
 - One game stood still for 16 s in Direct3D while loading, with none of the mod's code involved. The processor was full with unit tests and a
   build at the time. Not seen before or since; to watch for on an idle PC.
 - An invite accepted with the game closed can't be passed on: F4SE's loader refuses the lobby Steam adds to its command line.

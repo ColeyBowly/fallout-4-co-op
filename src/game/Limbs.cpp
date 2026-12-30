@@ -1,6 +1,7 @@
 #include "game/Limbs.h"
 
 #include "MainThread.h"
+#include "game/GameStop.h"
 #include "game/LimbRules.h"
 #include "game/LogPace.h"
 #include "game/Puppets.h"
@@ -50,6 +51,7 @@ namespace Limbs
 		std::vector<std::uint32_t>                 inbox;
 		std::unordered_map<std::uint32_t, Watched> watched;  // by our form ID
 		LimbRules::Book                            book;
+		LimbRules::Fallen                          fallen;
 		std::vector<std::vector<std::uint8_t>>     outgoing;
 		std::uint32_t                              cursor = 0;  // the last id a pass looked at
 		Clock::time_point                          nextLook{};
@@ -103,14 +105,41 @@ namespace Limbs
 			return actor && !actor->IsPlayerRef() && !actor->IsDeleted() && !actor->IsDisabled() && actor->GetParentCell() && actor->Get3D() && !Puppets::IsPuppet(actor) ? actor : nullptr;
 		}
 
+		std::uint32_t HandleOf(std::uint32_t a_local)
+		{
+			const auto actor = a_local != 0 ? SaveGuard::LookUp<RE::Actor>(a_local) : nullptr;
+			return actor ? actor->GetHandle().get_handle() : 0;
+		}
+
 		std::uint32_t IdOf(std::uint32_t a_local)
 		{
-			return Protocol::IsShareableRef(a_local) ? a_local : Spawns::IdOf(a_local);
+			if (Protocol::IsShareableRef(a_local)) {
+				return a_local;
+			}
+			const auto id = Spawns::IdOf(a_local);
+			return id != 0 ? id : fallen.IdOf(a_local, HandleOf(a_local));
+		}
+
+		// The same for one that was hit or died, kept for its body when it is ours.
+		std::uint32_t NameOf(std::uint32_t a_local)
+		{
+			const auto id = IdOf(a_local);
+			if (id != 0 && Spawns::OwnIdOf(a_local) == id) {
+				fallen.Add({ id, a_local, HandleOf(a_local) });
+			}
+			return id;
 		}
 
 		std::uint32_t LocalOf(std::uint32_t a_id)
 		{
-			return Protocol::IsSpawnRef(a_id) || Spawns::IsAbsent(a_id) ? Spawns::LocalOf(a_id) : a_id;
+			if (!Protocol::IsSpawnRef(a_id) && !Spawns::IsAbsent(a_id)) {
+				return a_id;
+			}
+			if (const auto local = Spawns::LocalOf(a_id)) {
+				return local;
+			}
+			const auto body = fallen.Of(a_id);
+			return body.id != 0 && HandleOf(body.local) == body.handle ? body.local : 0;
 		}
 
 		std::string Say(const Lost& a_lost)
@@ -131,7 +160,7 @@ namespace Limbs
 				auto&      entry = it->second;
 				const auto actor = Here(it->first);
 				if (actor && entry.id == 0) {
-					entry.id = IdOf(it->first);  // granted since
+					entry.id = NameOf(it->first);  // granted since
 				}
 				if (actor && entry.id != 0) {
 					const bool dead = actor->IsDead(false);
@@ -215,7 +244,7 @@ namespace Limbs
 			}
 			auto& entry = it != watched.end() ? it->second : watched[local];
 			if (entry.id == 0) {
-				entry.id = IdOf(local);
+				entry.id = NameOf(local);
 			}
 			entry.until = now + LimbRules::WATCH_FOR;
 		}
@@ -224,7 +253,11 @@ namespace Limbs
 		}
 		nextLook = now + LimbRules::LOOK_EVERY;
 		LookAtWatched(now);
-		TakeOffCopies(now);
+		// A menu that stops the game holds the engine's own work on them until it closes: asked meanwhile, again and again,
+		// the limbs came off then, but the tries were spent.
+		if (!GameStop::Now()) {
+			TakeOffCopies(now);
+		}
 	}
 
 	std::vector<std::vector<std::uint8_t>> TakeOutgoing()
@@ -250,6 +283,7 @@ namespace Limbs
 		std::scoped_lock l{ inboxLock };
 		inbox.clear();
 		watched.clear();
+		fallen.Clear();
 		book.Afresh();
 	}
 
@@ -258,6 +292,7 @@ namespace Limbs
 		std::scoped_lock l{ inboxLock };
 		inbox.clear();
 		watched.clear();
+		fallen.Clear();
 		outgoing.clear();
 		book.Clear();
 		cursor = 0;
