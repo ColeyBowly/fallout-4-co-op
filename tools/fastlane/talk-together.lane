@@ -1,0 +1,24 @@
+# Conversations together, the watching side: a friend beside our player has answers to pick from; our game shows them, another
+# friend's suggestion shows on them, and our own goes out. About 40 s. Load a save outside, away from people.
+# The game's window is brought to the front, as the suggestion is made with the real key (Right).
+title a friend beside us is in a conversation: we see the answers and suggest one
+
+step choices
+need game
+bot talker --radius 150 --talk-choices 'GLAD TO HELP|NOT MY PROBLEM|MAYBE LATER|WHO ARE YOU?' --seconds 40
+wait until game 'RemotePlayers: spawned [0-9A-F]{8} .* for player' 25 -- the talker stands here
+wait 5
+dev talkchoices
+expect reply 'watching=[1-9].*open=true applied=[1-9]' -- our game shows a friend's choices
+bot second --radius 200 --suggest 3 --seconds 30
+wait until bot:second 'choices: player [0-9]+ number 1 .GLAD TO HELP. .NOT MY PROBLEM. .MAYBE LATER. .WHO ARE YOU\?.' 15 -- the other friend hears them too
+
+step suggest
+need game
+dev focus
+dev key 0x27 120
+wait until bot:talker 'suggestion: player [0-9]+ about [0-9]+ number 1 choice 1' 5 -- the talker hears ours
+wait until bot:talker 'suggestion: player [0-9]+ about [0-9]+ number 1 choice 3' 10 -- and the other friend's
+wait 8
+dev key 0x27 120
+wait until bot:talker 'suggestion: player [0-9]+ about [0-9]+ number 1 choice 255' 5 -- pressed again, ours is taken back

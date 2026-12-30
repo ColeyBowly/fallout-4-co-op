@@ -73,7 +73,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 |---|---|---|
 | NPCs and what they do | Synced | Where they are and who they fight. A friendly NPC passes to your game when you stand next to it and the friend whose game ran it is far away. |
 | NPCs in power armor | Not yet | An NPC in a power armor frame in its own game isn't put in the frame in a friend's game. |
-| Conversations | Partly | A conversation plays in one game. Friends nearby see its subtitles and hear its lines (their own `bSpokenLines`). Its choices reach the others when they move a quest on. |
+| Conversations | Partly | A conversation plays in one game. Friends nearby see its subtitles and hear its lines (their own `bSpokenLines`), see the answers to choose from, and can suggest one with the arrow keys; whoever talks picks. What is picked reaches the others when it moves a quest on. |
 | Companions | Partly | One owner each: the first to recruit a companion keeps them, and a second player's recruit of the same one is dismissed with a notice. A companion walks with their owner in every game. Dogmeat too. |
 | Companion affinity, romance, inventory | Your own | Each game keeps its own. |
 | Robots built at a robot workbench | Partly | Each is its builder's, and friends see it with its parts and paint, following or not. A name you give it is shown to them too, up to 64 characters. Friends can't talk to it or recruit it. Up to 8 that aren't following are shown at once. |

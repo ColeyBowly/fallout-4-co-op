@@ -615,6 +615,10 @@ namespace ProtocolSamples
 		for (const auto type : { MT::kReportChat, MT::kChat }) {
 			s.push_back({ "Chat", Encode(Chat{ 2, "behind you! \xD0\x9D\xD0\xB5\xD1\x82" }, type), D(DecodeChat) });
 		}
+		s.push_back({ "TalkChoices", Encode(TalkChoices{ 2, 7, { "YES", "NO", "MAYBE", "WHY?" } }), D(DecodeTalkChoices) });
+		s.push_back({ "TalkChoices(over)", Encode(TalkChoices{ 2, 8, {} }), D(DecodeTalkChoices) });
+		s.push_back({ "TalkSuggestion", Encode(TalkSuggestion{ 3, 2, 7, 1 }), D(DecodeTalkSuggestion) });
+		s.push_back({ "TalkSuggestion(back)", Encode(TalkSuggestion{ 3, 2, 7 }), D(DecodeTalkSuggestion) });
 		for (const auto type : { MT::kReportTogether, MT::kTogether }) {
 			s.push_back({ "Together(ask)", Encode(Together{ TogetherWord::kAsk, TogetherKind::kHug, 2, 0, 7 }, type), D(DecodeTogether) });
 			s.push_back({ "Together(begun)", Encode(Together{ TogetherWord::kBegun, TogetherKind::kHands, 2, 5, 7 }, type), D(DecodeTogether) });
@@ -820,6 +824,8 @@ namespace ProtocolSamples
 		case MT::kGroupDown:
 		case MT::kReportChat:
 		case MT::kChat:
+		case MT::kTalkChoices:
+		case MT::kTalkSuggestion:
 		case MT::kHostInfo:
 		case MT::kObjectHeld:
 		case MT::kObjectRested:

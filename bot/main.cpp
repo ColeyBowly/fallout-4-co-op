@@ -25,6 +25,8 @@
 //           [--story-picks QUESTHEX:ALIAS=LFORMHEX,...]  (once it has the plan, says it started that story quest with these picks, written as for --run-give)
 //           [--talk REFHEX]  (claims this NPC as if talking to it, every 2 s)
 //           [--say REFHEX]  (reports a line said by this NPC every 3 s; 0 = the bot itself)
+//           [--talk-choices TEXT|TEXT|TEXT|TEXT]  (the bot has these answers to pick from in a conversation, all the time)
+//           [--suggest 0-3]  (suggests that answer whenever another player has some to pick from)
 //           [--opening 1]  (status says the bot is still in the game's opening, before leaving Vault 111)
 //           [--game-version 1.11.191]  (sent in Hello; empty, the default, is 1.11.240)
 //           [--identity HEX]  (sent in Hello; the server gives the same identity the same player ID again)
@@ -231,6 +233,8 @@ int main(int argc, char* argv[])
 	std::uint32_t ownRef = 0;         // take over this NPC and walk it around the circle instead of ourselves
 	bool          npcSlow = false;    // --own NPC sends 10 states a second (far from everyone) instead of 20
 	std::uint32_t talkRef = 0;        // keeps trying to take this NPC over as if talking to it (every 2 s)
+	std::optional<Protocol::TalkChoices> talkChoices;  // said every 3 s
+	std::optional<std::uint8_t>          suggest;      // the answer suggested to anyone who has some to pick from
 	std::optional<std::uint32_t> sayRef;  // reports a line said by this NPC (0 = the bot) every 3 s
 	int           linesSaid = 0;
 	Protocol::PlayerHit hitPlayer;    // tell this player an NPC hit them (playerId 0 = none)
@@ -360,6 +364,19 @@ int main(int argc, char* argv[])
 			std::uint32_t ref = 0;
 			ok = ParseNumber(value, ref, 16);
 			sayRef = ref;
+		} else if (key == "--talk-choices") {
+			talkChoices.emplace().number = 1;
+			auto rest = value;
+			for (auto& text : talkChoices->texts) {
+				const auto bar = rest.find('|');
+				text = rest.substr(0, bar);
+				rest = bar == std::string_view::npos ? std::string_view{} : rest.substr(bar + 1);
+			}
+			ok = talkChoices->Any();
+		} else if (key == "--suggest") {
+			std::uint32_t choice = 0;
+			ok = ParseNumber(value, choice, 10) && choice < Protocol::TALK_CHOICES;
+			suggest = static_cast<std::uint8_t>(choice);
 		} else if (key == "--npc-slow") {
 			npcSlow = value == "1";
 		} else if (key == "--own") {
@@ -874,6 +891,19 @@ int main(int argc, char* argv[])
 							std::cout << "line: player " << msg->playerId << " speaker " << std::hex << msg->speaker << std::dec << " '" << msg->text << "'" << std::endl;
 						}
 						break;
+					case Protocol::MessageType::kTalkChoices:
+						if (const auto msg = Protocol::DecodeTalkChoices(data)) {
+							std::cout << std::format("choices: player {} number {} '{}' '{}' '{}' '{}'", msg->playerId, msg->number, msg->texts[0], msg->texts[1], msg->texts[2], msg->texts[3]) << std::endl;
+							if (suggest && msg->Any()) {
+								Net::Send(peer, link, Protocol::Encode(Protocol::TalkSuggestion{ 0, msg->playerId, msg->number, *suggest }), true);
+							}
+						}
+						break;
+					case Protocol::MessageType::kTalkSuggestion:
+						if (const auto msg = Protocol::DecodeTalkSuggestion(data)) {
+							std::cout << std::format("suggestion: player {} about {} number {} choice {}", msg->playerId, msg->about, msg->number, msg->choice) << std::endl;
+						}
+						break;
 					case Protocol::MessageType::kPinged:
 						if (const auto msg = Protocol::DecodePing(data)) {
 							std::cout << "ping: player " << msg->playerId << " at " << msg->x << "," << msg->y << std::endl;
@@ -1294,6 +1324,9 @@ int main(int argc, char* argv[])
 			if (sayRef && sequence % 90 == 5) {
 				const auto text = std::format("Test line {} - can you hear me?", ++linesSaid);
 				Net::Send(peer, link, Protocol::Encode(Protocol::Line{ 0, *sayRef, text }, Protocol::MessageType::kReportLine), true);
+			}
+			if (talkChoices && sequence % 90 == 7) {
+				Net::Send(peer, link, Protocol::Encode(*talkChoices), true);
 			}
 			if (talkRef && sequence % 60 == 1) {
 				Net::Send(peer, link, Protocol::Encode(std::vector<Protocol::ActorClaim>{ { talkRef, Protocol::ClaimReason::kInteract } }), true);

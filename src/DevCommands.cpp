@@ -24,6 +24,8 @@
 #include "game/EventTap.h"
 #include "game/CopyWatch.h"
 #include "game/Conversations.h"
+#include "game/TalkTogether.h"
+#include "game/UiTalkChoices.h"
 #include "game/Dialogue.h"
 #include "game/Drops.h"
 #include "game/Gifts.h"
@@ -6626,6 +6628,18 @@ namespace DevCommands
 			return UiPingHud::Describe();
 		}
 
+		// talkchoices [0-3]: the choices up in conversations here, who suggests what and the panel; with a number, our player
+		// presses that choice's key while a friend beside them has choices up.
+		std::string TalkChoicesState(std::string_view a_args)
+		{
+			if (a_args.size() == 1 && a_args[0] >= '0' && a_args[0] <= '3') {
+				TalkTogether::Press(static_cast<std::size_t>(a_args[0] - '0'));
+			} else if (!a_args.empty()) {
+				return "error: usage: talkchoices [0-3]";
+			}
+			return TalkTogether::Describe() + " " + UiTalkChoices::Describe();
+		}
+
 		struct Entry
 		{
 			std::string_view name;
@@ -6637,6 +6651,7 @@ namespace DevCommands
 			Entry{ "devhud", DevHudState },
 			Entry{ "talkhud", TalkHudState },
 			Entry{ "pinghud", PingHudState },
+			Entry{ "talkchoices", TalkChoicesState },
 			Entry{ "frames", Frames },
 			Entry{ "perf", PerfStats },
 			Entry{ "stall", Stall },

@@ -1890,6 +1890,12 @@ namespace Sim
 		case MT::kChat:  // a line another player wrote
 			unless(Protocol::DecodeChat(a_data).has_value());
 			break;
+		case MT::kTalkChoices:  // what another player can answer in their conversation
+			unless(Protocol::DecodeTalkChoices(a_data).has_value());
+			break;
+		case MT::kTalkSuggestion:  // what another player would answer
+			unless(Protocol::DecodeTalkSuggestion(a_data).has_value());
+			break;
 		case MT::kHostInfo:  // the host controls' state, to the host's game
 			unless(Protocol::DecodeHostInfo(a_data).has_value());
 			break;

@@ -7,6 +7,8 @@
 #include "game/KeyWatch.h"
 #include "game/OpenMenus.h"
 #include "game/PingKey.h"
+#include "game/TalkTogether.h"
+#include "game/TalkVotes.h"
 #include "game/UiPages.h"
 #include "game/UiSettingsRows.h"
 #include "net/ModDiff.h"
@@ -56,6 +58,7 @@ namespace Hotkeys
 		Key emoteCheer;
 		Key emoteClap;
 		Key devHud;
+		std::array<Key, TalkVotes::KEYS.size()> suggest;
 		bool devHudShared = false;  // its key is another of ours: said once
 
 		// For Describe: how often Poll ran, and the last actions it produced.
@@ -250,6 +253,17 @@ namespace Hotkeys
 		press(emotePoint, settings.keyEmotePoint, Action::kEmotePoint, "emote point");
 		press(emoteCheer, settings.keyEmoteCheer, Action::kEmoteCheer, "emote cheer");
 		press(emoteClap, settings.keyEmoteClap, Action::kEmoteClap, "emote clap");
+		// The arrow keys are the player's own (they may walk with them) but while a friend beside them has choices up.
+		if (TalkTogether::Watching()) {
+			constexpr std::array ACTIONS{ Action::kSuggestPositive, Action::kSuggestNegative, Action::kSuggestNeutral, Action::kSuggestQuestion };
+			for (std::size_t i = 0; i < suggest.size(); ++i) {
+				press(suggest[i], TalkVotes::KEYS[i], ACTIONS[i], "suggest");
+			}
+		} else {
+			for (std::size_t i = 0; i < suggest.size(); ++i) {
+				suggest[i].physical = IsDown(TalkVotes::KEYS[i]);  // one held as the choices come up is no answer to them
+			}
+		}
 		// Not when another of our keys has it: an ini from before 0.8.5 has the clap on F11.
 		if (const auto vk = settings.keyDevHud; vk != 0) {
 			if (!UiSettingsRows::SharedKey(settings, &Config::Settings::keyDevHud)) {

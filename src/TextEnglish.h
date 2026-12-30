@@ -144,6 +144,10 @@ namespace Text
 		{ "party.ping_you", "you" },
 		{ "party.ping_something", "something" },
 		{ "talk.busy", "{npc} is talking to {player}" },
+		// Conversations together (game/TalkTogether.h): a friend's answers on our screen, and in our own conversation what friends suggest.
+		{ "talk.choosing", "{player} is choosing" },
+		{ "talk.suggest_hint", "Arrow keys: suggest one" },
+		{ "talk.friends_suggest", "Your friends suggest" },
 		{ "party.where", "{player}: {where}" },
 		{ "party.no_emote_armor", "No emotes in power armor" },
 		// Text chat (Chat.cpp).

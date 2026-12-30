@@ -6,7 +6,9 @@
 #include "game/UiMainMenuEntry.h"
 #include "game/UiPanel.h"
 #include "game/UiDevHud.h"
+#include "game/TalkTogether.h"
 #include "game/UiPingHud.h"
+#include "game/UiTalkChoices.h"
 #include "game/UiTalkHud.h"
 #include "game/AutoSave.h"
 #include "game/BodySave.h"
@@ -689,6 +691,7 @@ namespace
 			UiDevHud::Register();
 			UiTalkHud::Register();
 			UiPingHud::Register();
+			UiTalkChoices::Register();
 			Hud::Install();  // the loading screen watcher, for the frame and the hang watch too
 			EngineCheck::Install(EngineIds::Feature::kExitMusic, &ExitMusic::Install);  // quitting crashed in the cells' music check after the region state was gone
 			EngineCheck::Install(EngineIds::Feature::kExitTexture, &ExitTexture::Install);  // and in the game's exit handlers, on a texture handle the texture database outlived
@@ -1003,6 +1006,10 @@ namespace
 			if (a_onMain) {
 				PERF_SCOPE("UiPingHud");
 				UiPingHud::Frame();
+			}
+			if (a_onMain) {
+				PERF_SCOPE("UiTalkChoices");
+				UiTalkChoices::Frame();
 			}
 			{
 				PERF_SCOPE("RealTime");
@@ -1537,6 +1544,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
 	ActivateWatch::Install();    // dev channel only: the player's activate presses can be logged (controls watch; ActivateWatch.h)
 	EngineCheck::Install(EngineIds::Feature::kSyncAnimMark, &SyncAnimMark::InstallConstructorFix);  // no actor built from now on starts marked as in a synced animation
 	SyncAnimProbe::Install();    // paired animations (kill moves) seen as they start, for KillMoveSync (and logged with the dev channel)
+	TalkTogether::Install();     // what our player can answer is read in the dialogue menu's own update, for the friends beside them (TalkTogether.h)
 	Dialogue::Install();         // a conversation never puts our player in a scene of other people's, where its menu has no choices (TalkScene.h)
 	GrabSync::Install();         // a paired clip's own stop, which tells a creature's grab played to its end from one cut off (PlayerGrabs.h)
 	CreatureKills::Install();    // a creature's kill move can play on a player its blow would put down, who goes down as it ends (KillPairs.h)

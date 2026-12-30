@@ -20,6 +20,10 @@ namespace Hotkeys
 		kEmotePoint,    // pressed: emotes, played on your stand-in for others
 		kEmoteCheer,
 		kEmoteClap,
+		kSuggestPositive,  // pressed while a friend beside us picks an answer (TalkTogether): the game's own key for that choice
+		kSuggestNegative,
+		kSuggestNeutral,
+		kSuggestQuestion,
 		kDevHud,        // pressed: the developer HUD on or off (works outside a session too)
 	};
 

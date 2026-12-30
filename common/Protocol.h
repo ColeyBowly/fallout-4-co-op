@@ -446,6 +446,7 @@ namespace Protocol
 	//   284, 285  the pile's book in the session file, never sent (kPileBook, kPileRecords)
 	//   286       what the pile's changes did in all, after a world state (kPileTotals)
 	//   287       which saves a world was made from (kWorldOrigin, the same number both ways)
+	//   288, 289  a conversation's choices for the friends beside it, and what they suggest (kTalkChoices, kTalkSuggestion, both ways)
 	// A new type also goes in IsMessageType() and Samples() in tests/ProtocolSamples.h (the tests fail to build or fail without them), so the robustness tests reach its decoder.
 	// Up to 254 a type is one byte on the wire. 255 is none: it says that the real one follows in two bytes, and those
 	// begin at 256, so each type has one way to be written (Writer, Reader::Type; PeekType for a packet not read yet).
@@ -681,6 +682,8 @@ namespace Protocol
 		kPileRecords = 285,       // the session file's alone: what the pile's book remembers of numbered changes (PileRecords)
 		kPileTotals = 286,        // after a world state: what the receiver's game has done with the pile in all, by container and item (PileTotals)
 		kWorldOrigin = 287,       // both ways: whose saves the sender's world was made from; the server hands friends the host's (WorldOrigin)
+		kTalkChoices = 288,       // both ways: what the sender's player, or another player, can answer in their conversation now (TalkChoices)
+		kTalkSuggestion = 289,    // both ways: which of a friend's choices the sender, or another player, would take (TalkSuggestion)
 		kPlacing = 252,           // both ways: the piece the sender (or another player) holds in workshop mode now, or that they hold none (Placing)
 	};
 
@@ -3970,6 +3973,43 @@ namespace Protocol
 		std::string   text;
 
 		bool operator==(const Chat&) const = default;
+	};
+
+	// The game's dialogue menu has four places for a choice, always the same ones: positive, negative, neutral, question.
+	inline constexpr std::size_t TALK_CHOICES = 4;
+	inline constexpr std::size_t MAX_TALK_CHOICE_LENGTH = 160;  // bytes; the game's own are a few words
+	// What the server passes on of a player's choices and suggestions: this many at once, then so many a second.
+	inline constexpr int TALK_WORD_BURST = 8;
+	inline constexpr int TALK_WORDS_PER_SECOND = 4;
+
+	// What a player in a conversation can answer now, as their game shows it: their friends nearby see it and may suggest one
+	// (game/TalkVotes.h). No texts: nothing to answer any more. playerId: whose (ignored client -> server). number: counts the
+	// choices that player had, so a suggestion that comes late is not taken for the next ones.
+	struct TalkChoices
+	{
+		std::uint32_t                         playerId = 0;
+		std::uint16_t                         number = 0;
+		std::array<std::string, TALK_CHOICES> texts;
+
+		[[nodiscard]] bool Any() const
+		{
+			return std::ranges::any_of(texts, [](const auto& a_text) { return !a_text.empty(); });
+		}
+		bool operator==(const TalkChoices&) const = default;
+	};
+
+	// playerId: who suggests (ignored client -> server). about: whose choices, and number, which of them. choice: its place, or
+	// NONE: they take their suggestion back.
+	struct TalkSuggestion
+	{
+		static constexpr std::uint8_t NONE = 255;
+
+		std::uint32_t playerId = 0;
+		std::uint32_t about = 0;
+		std::uint16_t number = 0;
+		std::uint8_t  choice = NONE;
+
+		bool operator==(const TalkSuggestion&) const = default;
 	};
 
 	// A word about a player's last ping: what it means (PingGestures::Meaning by its number; one this version doesn't know
@@ -10035,6 +10075,55 @@ namespace Protocol
 		msg.playerId = r.U32();
 		msg.text = r.LongStr(MAX_CHAT_LENGTH);
 		return r.Ok() && r.AtEnd() ? std::optional{ std::move(msg) } : std::nullopt;
+	}
+
+	inline std::vector<std::uint8_t> Encode(const TalkChoices& a_msg)
+	{
+		Writer w{ MessageType::kTalkChoices };
+		w.U32(a_msg.playerId);
+		w.U16(a_msg.number);
+		for (const auto& text : a_msg.texts) {
+			w.Str(text, MAX_TALK_CHOICE_LENGTH);
+		}
+		return w.Data();
+	}
+
+	inline std::optional<TalkChoices> DecodeTalkChoices(std::span<const std::uint8_t> a_data)
+	{
+		Reader r{ a_data };
+		r.Type();
+		TalkChoices msg;
+		msg.playerId = r.U32();
+		msg.number = r.U16();
+		for (auto& text : msg.texts) {
+			text = r.Str(MAX_TALK_CHOICE_LENGTH);
+		}
+		return r.Ok() && r.AtEnd() ? std::optional{ std::move(msg) } : std::nullopt;
+	}
+
+	inline std::vector<std::uint8_t> Encode(const TalkSuggestion& a_msg)
+	{
+		Writer w{ MessageType::kTalkSuggestion };
+		w.U32(a_msg.playerId);
+		w.U32(a_msg.about);
+		w.U16(a_msg.number);
+		w.U8(a_msg.choice);
+		return w.Data();
+	}
+
+	inline std::optional<TalkSuggestion> DecodeTalkSuggestion(std::span<const std::uint8_t> a_data)
+	{
+		Reader r{ a_data };
+		r.Type();
+		TalkSuggestion msg;
+		msg.playerId = r.U32();
+		msg.about = r.U32();
+		msg.number = r.U16();
+		msg.choice = r.U8();
+		if (!r.Ok() || !r.AtEnd() || (msg.choice >= TALK_CHOICES && msg.choice != TalkSuggestion::NONE)) {
+			return std::nullopt;
+		}
+		return msg;
 	}
 
 	inline std::vector<std::uint8_t> Encode(const Placing& a_msg)

@@ -483,6 +483,7 @@ namespace
 		TokenBucket                pings{ Protocol::PING_SERVER_BURST, 1.0 / std::chrono::duration<double>(Protocol::PING_SERVER_GAP).count() };
 		TokenBucket                togetherAsks{ Protocol::TOGETHER_ASK_BURST, 0.5 };
 		TokenBucket                chatLines = ChatRules::Budget();
+		TokenBucket                talkWords{ Protocol::TALK_WORD_BURST, static_cast<double>(Protocol::TALK_WORDS_PER_SECOND) };  // choices in a conversation, and suggestions
 		TokenBucket                pingWords{ Protocol::PING_WORD_BURST, 2.0 / std::chrono::duration<double>(Protocol::PING_SERVER_GAP).count() };
 		bool                       pingRefused = false;  // their last one was not passed on
 		bool                       pinged = false;
@@ -7387,6 +7388,36 @@ void Server::Run()
 		broadcast(Protocol::Encode(*line, Protocol::MessageType::kChat), true, a_player.key);
 	};
 
+	// What a player can answer in their conversation goes to everyone else: each game knows whether its player is beside them.
+	// Kept nowhere, as they say it again while it is up (TalkVotes::SAY_AGAIN).
+	const auto handleTalkChoices = [&](Player& a_player, std::span<const std::uint8_t> a_data) {
+		if (!allowEvent(a_player)) {
+			return;
+		}
+		auto choices = Protocol::DecodeTalkChoices(a_data);
+		if (!choices || !a_player.talkWords.Take(Clock::now())) {
+			return;
+		}
+		choices->playerId = a_player.id;
+		for (auto& text : choices->texts) {
+			text = ChatRules::Cleaned(text);
+		}
+		broadcast(Protocol::Encode(*choices), true, a_player.key);
+	};
+
+	// To everyone else and not the talker alone: friends beside them see each other's suggestions.
+	const auto handleTalkSuggestion = [&](Player& a_player, std::span<const std::uint8_t> a_data) {
+		if (!allowEvent(a_player)) {
+			return;
+		}
+		auto word = Protocol::DecodeTalkSuggestion(a_data);
+		if (!word || word->about == a_player.id || !playerById(word->about) || !a_player.talkWords.Take(Clock::now())) {
+			return;
+		}
+		word->playerId = a_player.id;
+		broadcast(Protocol::Encode(*word), true, a_player.key);
+	};
+
 	// Only an ask counts against what a player may send: an answer and a stop always get through, so nobody is left in one.
 	const auto handleTogether = [&](Player& a_player, std::span<const std::uint8_t> a_data) {
 		if (!a_player.welcomed) {
@@ -9436,6 +9467,12 @@ void Server::Run()
 			break;
 		case MessageType::kReportChat:
 			handleChat(a_player, a_data);
+			break;
+		case MessageType::kTalkChoices:
+			handleTalkChoices(a_player, a_data);
+			break;
+		case MessageType::kTalkSuggestion:
+			handleTalkSuggestion(a_player, a_data);
 			break;
 		case MessageType::kReportMarkers:
 			handleMarkers(a_player, a_data);

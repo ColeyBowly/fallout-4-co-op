@@ -45,6 +45,14 @@ What was changed and decided in this project, newest first. Local only: nothing 
   (`Gait::WalkPace`, `WALK_HOLD`). Upstream chose that so a real run starts as a run. Left as it is.
 - **The audio freeze** is in Microsoft's XAudio 2.7, which the game loads. Not worked around.
 
+### Co-op conversations
+- While one player talks to an NPC, friends within about 20 m see the same four answers and suggest one with the arrow keys. The
+  talker sees who suggests what and still decides. Texts translated into 12 languages by Claude (not checked by native speakers).
+- Decided: no vote that forces an answer. The one talking always picks.
+- Tested in the game (one PC, bots as friends): `talk-together` 6/6 and `talk-codsworth` 5/5, the second with Codsworth's real
+  conversation outside Vault 111. Not tested: two real games, a controller, other mods' dialogue menus.
+- Limits: a controller can't suggest yet. A mod that replaces the dialogue menu may stop friends seeing the answers.
+
 ### Next
-1. Co-op conversations: friends nearby see the choices and suggest one.
+1. Suggesting an answer with a controller.
 2. The Vault 111 opening together.

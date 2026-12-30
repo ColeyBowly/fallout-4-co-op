@@ -1,0 +1,25 @@
+# Conversations together, the talking side: our player talks to Codsworth, the answers the game offers reach the friend beside
+# them, and the friend's suggestion comes back. About 70 s. Load a save from right after Vault 111 (Codsworth not talked to
+# yet), and stand by him (console player.moveto 1CA7D). The game offers answers only to a player who looks at him, so the lane
+# turns ours to him. The game's window is brought to the front, as the answer is given with the real key.
+title we talk to Codsworth: a friend sees the answers the game offers and suggests one
+
+step talk
+need game
+bot friend --radius 220 --suggest 3 --seconds 75
+wait until game 'RemotePlayers: spawned [0-9A-F]{8} .* for player' 25 -- the friend stands here
+dev aimat 1CA7D 300
+wait 1
+dev activate 1CA7D
+wait until bot:friend 'choices: player [0-9]+ number [0-9]+ .[A-Z].+. .[A-Z].+. .[A-Z].+. .[A-Z].+.' 40 -- the friend is shown the four answers the game offers
+wait 1
+dev talkchoices
+expect reply 'unreadable=0 .*vote [0-9]+->3.*open=true' -- their suggestion is on our screen
+
+step answer
+need game
+wait 3
+dev focus
+dev key 0x26 120
+wait until bot:friend 'choices: player [0-9]+ number [0-9]+ '''' '''' '''' ''''' 8 -- once we answer, the friend's panel is told it is over
+wait until bot:friend 'line: player [0-9]+ ' 10 -- and the friend hears what is said

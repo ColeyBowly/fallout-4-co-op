@@ -114,6 +114,7 @@
 #include "game/Story.h"
 #include "game/StoryShare.h"
 #include "game/TerminalSync.h"
+#include "game/TalkTogether.h"
 #include "game/Together.h"
 #include "game/Chat.h"
 #include "game/Traps.h"
@@ -1104,6 +1105,7 @@ namespace Session
 					buildersSerial += static_cast<std::uint32_t>(buildersHere.erase(msg->playerId));
 					Party::OnPlayerLeft(msg->playerId);
 					Together::OnPlayerLeft(msg->playerId);
+					TalkTogether::OnPlayerLeft(msg->playerId);
 					Sneaking::OnPlayerLeft(msg->playerId);
 					FrameLoans::OnPlayerLeft(msg->playerId);
 					Voice::OnPlayerLeft(msg->playerId);
@@ -1637,6 +1639,16 @@ namespace Session
 					Chat::Hear(*msg);
 				}
 				break;
+			case MessageType::kTalkChoices:
+				if (const auto msg = Protocol::DecodeTalkChoices(a_data)) {
+					TalkTogether::Hear(*msg);
+				}
+				break;
+			case MessageType::kTalkSuggestion:
+				if (const auto msg = Protocol::DecodeTalkSuggestion(a_data)) {
+					TalkTogether::Hear(*msg);
+				}
+				break;
 			case MessageType::kTogether:
 				if (const auto msg = Protocol::DecodeTogether(a_data)) {
 					Together::Hear(*msg);
@@ -1926,6 +1938,7 @@ namespace Session
 			MapShare::Reset();
 			WorkshopSync::Reset();
 			Conversations::Reset();
+			TalkTogether::Reset();
 			RadioTogether::Reset();
 			Companions::Reset();
 			SettlementAttacks::Reset();  // our mirrors of the host's attacks end, defused, while the world is still ours to change
@@ -3238,6 +3251,12 @@ namespace Session
 		PERF_NEXT(perf, "Conversations");
 		Conversations::Frame(welcomed);
 		for (auto& packet : Conversations::TakeOutgoing()) {
+			if (welcomed) {
+				SendOut(std::move(packet), true);
+			}
+		}
+		TalkTogether::Frame(welcomed && InGame() ? localId : 0);
+		for (auto& packet : TalkTogether::TakeOutgoing()) {
 			if (welcomed) {
 				SendOut(std::move(packet), true);
 			}

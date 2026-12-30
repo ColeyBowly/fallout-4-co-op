@@ -6184,6 +6184,24 @@ a Say Once, a stage's side effects) could happen in both games. Now whoever star
   the session shares: that scene is the quest's progress, and with its NPC gone our copy would stall and our own escape (below)
   would stop it; the friend's conversation is the one let go there, by their escape.
 
+### Answers together (src/game/TalkVotes.h, TalkTogether.cpp, UiTalkChoices.cpp, ui/TalkChoices)
+
+While a player's dialogue menu shows its answers, their game sends the four texts (`kTalkChoices`, the menu's own places:
+positive, negative, neutral, question) and an empty one when they go. The texts are read from the menu's movie
+(`root.Menu_mc.FadeHolder_mc.<place>.Holder.Button_mc.textField_tf.text`) inside the menu's own `AdvanceMovie`, hooked in its
+vtable, where nothing else touches that movie, and only while `areButtonsShown`. So they are what the game offers after its
+own conditions, in the talker's language. A dialogue menu another mod lays out otherwise has no such text: the log says so
+once and friends see the lines alone, as before.
+- The server cleans the texts as a chat line's, names the sender, and passes both messages on within one small budget. It
+  keeps neither: the talker says the answers again every 3 s, which also reaches a friend who comes by late, and a game drops
+  answers not said for 8 s.
+- A friend within 1400 units in the same place, with no menu up, sees them (`F4MPTalkChoices`) and suggests one with the
+  game's own keys for them, the arrow keys (`kTalkSuggestion`); the same key again takes it back. The arrow keys are read only
+  then. Suggestions go to everybody, so friends see each other's. Each carries the number of the answers it is about, so a
+  late one never lands on the next question. The talker sees who suggests what beside the game's own menu, and picks.
+- Not done: a controller can't suggest (its directional pad is the game's favorites), and each player in the opening is alone.
+- Tried with `tools/fastlane.ps1 talk-together` (watching) and `talk-codsworth` (talking), one game and bots.
+
 ### A conversation with no way out is ended (src/game/StalledDialogue.h, Dialogue.cpp)
 
 The dialogue menu takes the player's answer, and Tab, only while `MenuTopicManager::allowInput` is set. The manager's update

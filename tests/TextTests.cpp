@@ -424,6 +424,9 @@ TEST("text: every English key is unique and gives the literal the mod showed bef
 		{ "party.ping_you", {}, "you" },
 		{ "party.ping_something", {}, "something" },
 		{ "talk.busy", { { "npc", "Codsworth" }, { "player", "Sam" } }, "Codsworth is talking to Sam" },
+		{ "talk.choosing", { { "player", "Sam" } }, "Sam is choosing" },
+		{ "talk.suggest_hint", {}, "Arrow keys: suggest one" },
+		{ "talk.friends_suggest", {}, "Your friends suggest" },
 		{ "party.where", { { "player", "Sam" }, { "where", "240 m NE" } }, "Sam: 240 m NE" },
 		{ "party.no_emote_armor", {}, "No emotes in power armor" },
 		{ "chat.title", {}, "Text chat" },
@@ -1227,8 +1230,7 @@ TEST("text: every language file holds only the mod's keys, with the placeholders
 		// Pip-Boy and the "Multiplayer:" of a server's notice.
 		if (file.stem() != "en" && file.stem() != "en-gb") {
 			for (const auto& [key, translated] : table) {
-				static const std::set<std::string_view> KEPT = { "mainmenu.entry", "menu.hc_password_button", "menu.kb_ping", "party.ping_info", "party.tag_pipboy", "session.notice",
-					"talk.busy" /* English in every file until translated (0.23.0) */ };
+				static const std::set<std::string_view> KEPT = { "mainmenu.entry", "menu.hc_password_button", "menu.kb_ping", "party.ping_info", "party.tag_pipboy", "session.notice" };
 				if (key.starts_with("key.") || KEPT.contains(key)) {
 					continue;
 				}

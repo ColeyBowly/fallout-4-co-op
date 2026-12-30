@@ -41,6 +41,7 @@
 #include "game/StageRules.h"
 #include "game/StandInSeat.h"
 #include "game/Story.h"
+#include "game/TalkTogether.h"
 #include "game/Together.h"
 #include "game/WorldSync.h"
 #include "game/XpClaim.h"
@@ -1216,6 +1217,12 @@ namespace Party
 					break;
 				case Hotkeys::Action::kWhere:
 					ShowWhere();
+					break;
+				case Hotkeys::Action::kSuggestPositive:
+				case Hotkeys::Action::kSuggestNegative:
+				case Hotkeys::Action::kSuggestNeutral:
+				case Hotkeys::Action::kSuggestQuestion:
+					TalkTogether::Press(static_cast<std::size_t>(action) - static_cast<std::size_t>(Hotkeys::Action::kSuggestPositive));
 					break;
 				case Hotkeys::Action::kChat:
 					UiPages::OpenChat();
