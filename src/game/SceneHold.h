@@ -34,6 +34,11 @@
 // The player's own scene holds friends' stages back, but one of a quest with stages waiting here only for
 // MAX_HOLD: a stage set from far away can start a scene with the player in it that only a later stage of its
 // quest ends (MQ104's 18 starts one, its 30 ends it), while the scene's other actors are nowhere near.
+//
+// A scene that only has the player in its cast, with nothing for them to say or do in it, holds nothing back
+// either: no stage can break the player's part, they have none. Concord's raider boss taunts from the street
+// (DN092_BossTauntScene) for as long as the raiders live, with the player on the museum's roof as his
+// audience: a friend's power armour and minigun never reached a host standing beside them.
 namespace SceneHold
 {
 	using Clock = std::chrono::steady_clock;
@@ -53,6 +58,7 @@ namespace SceneHold
 		std::uint32_t scene = 0;                  // the scene they are in (0: none)
 		std::uint32_t sceneQuest = 0;             // the quest it belongs to
 		bool          sceneQuestWaiting = false;  // stages of that scene's quest are waiting here
+		bool          audience = false;           // the scene has nothing for them to say or do (see above)
 	};
 
 	class Watch
@@ -86,7 +92,8 @@ namespace SceneHold
 			if (a_player.talking) {
 				return true;
 			}
-			if (scene == 0 || sessions) {
+			if (scene == 0 || sessions || a_player.audience) {
+				heldSince.reset();
 				return false;
 			}
 			if (!a_player.sceneQuestWaiting) {

@@ -181,3 +181,19 @@ TEST("scene hold: friends' stages of many quests in a catch-up are each remember
 	CHECK(!watch.Holds(In(SEARCH, 0x00100000 + 999), last + 3s));  // set 3 s ago
 	CHECK(watch.SessionScene() == SEARCH);
 }
+
+TEST("scene hold: a scene the player only listens to holds nothing back, except while they talk")
+{
+	SceneHold::Watch watch;
+	auto taunt = Own();
+	taunt.audience = true;
+	CHECK(!watch.Holds(taunt, T0));
+	CHECK(!watch.Holds(taunt, T0 + 5min));
+	CHECK(watch.SessionScene() == 0);  // no friend's stage started it
+	auto talking = taunt;
+	talking.talking = true;
+	CHECK(watch.Holds(talking, T0 + 6min));
+	CHECK(!watch.Holds(taunt, T0 + 7min));
+	// The next scene has a part for them: it is their own as ever.
+	CHECK(watch.Holds(In(SEARCH2, OWN_QUEST), T0 + 8min));
+}

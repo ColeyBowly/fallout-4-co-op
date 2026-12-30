@@ -6131,6 +6131,9 @@ Friends' stages wait while our player is in a talk, however long its menu stays 
 Ironworks (DN121, scene 00133D1E) can only be answered, not left, and a friend who shot Slag beside our player fought the whole
 room (450) while in our game it stood by and talked on. After the talk the stage could wait on as well, because "the friend is
 near" counted for 30 s only (LIVE_FOR).
+A scene that has our player in its cast without anything for them to say or do holds nothing back
+(`SceneHold::Player::audience`): Concord's raider boss taunts from the street (0001F68D) for as long as his raiders live, and the
+friend's "Grab the Minigun" never reached a host standing beside them on the roof.
 
 Now the friend who did a live stage is remembered for as long as it waits here (`TalkFight::Doers`, by player id, forgotten as they
 leave), and a stage that turns people on the player is judged by where they are as it is set: in the session, on their feet, within

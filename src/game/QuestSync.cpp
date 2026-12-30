@@ -400,10 +400,34 @@ namespace QuestSync
 			return { quests.data(), quests.size() };
 		}
 
+		// Whether a_scene only has the player in its cast: none of its actions is of an alias they fill, and none lets
+		// them answer. Such a scene's stages can't break anything of theirs (SceneHold).
+		bool OnlyAudience(const RE::BGSScene& a_scene)
+		{
+			if (!a_scene.parentQuest) {
+				return false;
+			}
+			bool cast = false;
+			for (const auto alias : a_scene.actors) {
+				const auto ref = a_scene.parentQuest->GetAliasedRef(alias).get();
+				if (!ref || !ref->IsPlayerRef()) {
+					continue;
+				}
+				cast = true;
+				for (const auto action : a_scene.actions) {
+					if (action && (action->actorID == alias || action->GetActionType() == RE::SCENE_ACTION_TYPE::kPlayerDialogue)) {
+						return false;
+					}
+				}
+			}
+			return cast;
+		}
+
 		// A stage set in the middle of a conversation or scene can break it; wait until it's over. Not a scene
 		// a friend's stage started here (Codsworth's search, started by his talk's stage): it is the session's,
 		// the friend's later stages end it, and held back by it they would never come (SceneHold). The player's
-		// own scene of a quest with stages waiting here only holds them for SceneHold::MAX_HOLD.
+		// own scene of a quest with stages waiting here only holds them for SceneHold::MAX_HOLD, and one they only
+		// listen to not at all.
 		bool PlayerBusy(Clock::time_point a_now)
 		{
 			const auto player = RE::PlayerCharacter::GetSingleton();
@@ -412,7 +436,8 @@ namespace QuestSync
 			const bool held = sceneHold.Holds({ .talking = OpenMenus::Open(OpenMenus::Menu::kDialogue),
 												  .scene = scene ? scene->GetFormID() : 0u,
 												  .sceneQuest = quest,
-												  .sceneQuestWaiting = quest != 0 && waiting.Contains(quest) },
+												  .sceneQuestWaiting = quest != 0 && waiting.Contains(quest),
+												  .audience = scene && OnlyAudience(*scene) },
 				a_now);
 			if (const auto sessions = sceneHold.SessionScene(); sessions != sessionSceneLogged) {
 				sessionSceneLogged = sessions;
