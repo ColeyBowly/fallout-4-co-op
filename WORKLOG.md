@@ -60,6 +60,19 @@ What was changed and decided in this project, newest first. Local only: nothing 
   7/7 on one PC. The privacy scan now allows two exact phrases that hold Cole's user name by chance.
 - `bDevChannel` is off again in Cole's game.
 
+### Two real games on one PC
+- Two test copies of the game (`E:\SoleSurvivors-test`, archives hard-linked) run side by side, each with its own Documents and settings.
+  They must start at the same moment: the game refuses to start while another copy's window exists. Joined by address, not Steam.
+- Worked, both ways: joining with the host's OK, leaving and rejoining, movement (drawn about 0.1 s late, mean error 3 units, no jumps),
+  containers, a pickup, a dropped item, enemies and their damage, a shared kill, 6 downs and 6 revives, teleporting to a friend, matching
+  loot on 7 of 7 placed raiders, the main quest's stage, and the Codsworth conversation with the D-pad suggestion. No crash, no logged error.
+- **The audio freeze is not rare.** A Windows audio device change at 07:06:50 froze both games at once, in the same XAudio 2.7 lock as
+  02:39:51. The rest was tested with the game's sound off.
+- The game's own tutorial message boxes still stop a player mid-fight in a session (`bHideTutorials` hides only the hints).
+- Not tested: Steam invites and voice, sound, a real internet connection, a real controller, long sessions, interiors, workshop building.
+
 ### Next
-1. Cole and a friend play the test package: nothing here has run with two real games yet.
-2. The Vault 111 opening together. Friends already see each other there; roaches and doors are each player's own.
+1. Keep an audio device change from freezing the game.
+2. Keep tutorial boxes from stopping a player in a session.
+3. A session with a friend over Steam.
+4. The Vault 111 opening together. Friends already see each other there; roaches and doors are each player's own.
