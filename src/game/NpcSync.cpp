@@ -85,6 +85,7 @@
 #include "game/WorldSync.h"
 #include "net/PlayerHitRules.h"
 
+#include <numbers>
 #include <format>
 #include <mutex>
 #include <optional>
@@ -177,9 +178,7 @@ namespace NpcSync
 			// so a copy left standing where it was showed in no log line and no counter.
 			bool lostNoted = false;
 			SeatWork seat;  // the furniture it sits in there (StepSeat)
-			WorkPose::Pose                work;              // what it does at a work spot there (StepWork)
-			bool                          lookedAt = false;  // StepSeat has seen it
-			std::optional<Protocol::Seat> atFirst;           // and it was at this one then
+			WorkPose::Pose work;  // what it does at a work spot there (StepWork)
 		};
 
 		// An NPC we run.
@@ -1699,6 +1698,7 @@ namespace NpcSync
 		// A copy we seated is taken out of its furniture: its cell may go under it, or it is to lie down.
 		void LeaveSeat(std::uint32_t a_id, std::uint32_t a_owner, RE::Actor* a_actor, Mirror& a_mirror)
 		{
+			a_mirror.work.End(a_actor);
 			Puppets::StandUp(a_actor);
 			a_mirror.seat = {};
 			RenewSeat(a_id, a_owner);
@@ -1714,26 +1714,29 @@ namespace NpcSync
 		}
 
 		// Our copy at the work spot its owner's game told of (NpcWork): it plays that spot's animation files where it stands. False:
-		// it is at none, or in a seat it has to leave first, which is StepSeat's.
-		bool StepWork(RE::Actor* a_actor, Mirror& a_mirror, StandInWork::Files a_files, const NpcSeatRules::Copy& a_copy, bool a_seated, bool a_already, const Protocol::ActorState& a_latest,
+		// it is at none, or in a seat it has to leave first, which is StepSeat's. Always by the way in, though it was at it before it
+		// was loaded here: that file puts the broom in its hands (without it the pastor of Diamond City swept with nothing).
+		bool StepWork(RE::Actor* a_actor, Mirror& a_mirror, StandInWork::Files a_files, const NpcSeatRules::Copy& a_copy, bool a_seated, const Protocol::ActorState& a_latest,
 			Clock::time_point a_now)
 		{
 			const bool wanted = a_files.held != nullptr;
 			if ((!wanted && !a_mirror.work.On()) || (a_seated && !a_mirror.work.On())) {
 				return false;
 			}
-			if (a_mirror.seat.held && !a_copy.busy) {  // for a seat it never got into
-				Puppets::Hold(a_actor, false);
-				a_mirror.seat.held = false;
-			}
-			if (a_already && a_mirror.work.Begun() == 0) {
-				a_files.in = nullptr;  // at it before it was loaded here
-			}
 			if (wanted && a_mirror.work.On() && a_mirror.work.What() != a_files.held) {
 				a_files = {};  // at another spot now: out of the last one first
 			}
-			const bool ready = a_copy.ready && !a_seated && !a_copy.inArmor && !a_copy.busy && !a_copy.down && !Puppets::IsHeld(a_actor) && (a_latest.flags & Protocol::kWeaponDrawn) == 0;
+			const bool ready = a_copy.ready && !a_seated && !a_copy.inArmor && !a_copy.busy && !a_copy.down && (a_latest.flags & Protocol::kWeaponDrawn) == 0;
 			a_mirror.work.Frame(a_actor, a_files, ready, !a_copy.moves, { a_latest.x, a_latest.y, a_latest.z }, std::chrono::duration<float>(a_now.time_since_epoch()).count());
+			// Held meanwhile, as one in a seat is: its legs are not to be driven by what its owner's shuffles at the spot (Puppets
+			// ended the pose for that: seen in Diamond City).
+			if (const bool on = a_mirror.work.On(); on != a_mirror.seat.held) {
+				Puppets::Hold(a_actor, on);
+				a_mirror.seat.held = on;
+			}
+			if (a_mirror.work.On() && std::abs(std::remainder(a_latest.heading - a_actor->data.angle.z, 2.0f * std::numbers::pi_v<float>)) > 0.02f) {
+				a_actor->SetHeading(a_latest.heading);
+			}
 			return wanted;
 		}
 
@@ -1742,9 +1745,6 @@ namespace NpcSync
 		void StepSeat(std::uint32_t a_id, std::uint32_t a_owner, RE::Actor* a_actor, Mirror& a_mirror, const Protocol::ActorState& a_latest, Clock::time_point a_now, ArmorFrames::PlayTime a_played)
 		{
 			auto& work = a_mirror.seat;
-			if (!std::exchange(a_mirror.lookedAt, true)) {
-				a_mirror.atFirst = seatCopies.SeatOf(a_id);
-			}
 			if (seatCopies.Size() == 0 && !work.held && !a_mirror.work.On()) {
 				return;
 			}
@@ -1758,7 +1758,11 @@ namespace NpcSync
 			const auto in = Puppets::FurnitureOf(a_actor);
 			const auto sit = static_cast<std::int32_t>(a_actor->DoGetSitSleepState());
 			const auto works = told ? Seats::WorkAt(RE::TESForm::GetFormByID<RE::TESBoundObject>(told->base), a_actor) : StandInWork::Files{};
-			const auto target = told && !works.held && !StandInSeat::NeverSeats(told->base) ? Seats::Find(work.search, *told, a_actor, a_now) : RE::NiPointer<RE::TESObjectREFR>{};
+			// In that work spot already: this game's own AI had put it there before a friend's game ran it. It stays in it.
+			const bool atSpot = works.held && in && in->GetObjectReference() && in->GetObjectReference()->GetFormID() == told->base && (told->ref == 0 || in->GetFormID() == told->ref);
+			const auto target = atSpot ? in :
+			                    told && !works.held && !StandInSeat::NeverSeats(told->base) ? Seats::Find(work.search, *told, a_actor, a_now) :
+			                                                                                  RE::NiPointer<RE::TESObjectREFR>{};
 			const auto spot = target ? target->data.location : told ? RE::NiPoint3{ told->x, told->y, told->z } : in ? in->data.location : a_actor->data.location;
 			const auto where = NpcSeatCopy::InFurniture(static_cast<bool>(in), in && target && in.get() == target.get(), in && in->As<RE::Actor>(), sit);
 
@@ -1793,7 +1797,7 @@ namespace NpcSync
 				.busy = a_actor->GetCurrentScene() || a_id == talkingTo || (!work.held && Puppets::IsHeld(a_actor)),
 				.down = a_actor->IsDead(false) || Puppets::IsNpcDown(a_actor) || a_latest.life == Protocol::ActorLife::kDown,
 			};
-			if (StepWork(a_actor, a_mirror, works, copy, in != nullptr, told && told == a_mirror.atFirst, a_latest, a_now)) {
+			if (StepWork(a_actor, a_mirror, works, copy, in != nullptr, a_latest, a_now)) {
 				return;
 			}
 			// Each try that did not get it in, ENTRY_WAIT on: where the engine's entry stopped, as for a stand-in.

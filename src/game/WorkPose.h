@@ -9,6 +9,7 @@ namespace RE
 {
 	class Actor;
 	class bhkCharacterController;
+	class NiAVObject;
 	class NiPoint3;
 }
 
@@ -35,7 +36,7 @@ namespace WorkPose
 
 		StandInWork::Track                track;
 		TogetherPose::StopAgain           stop;            // a file that came in late
+		const RE::NiAVObject*             figure = nullptr;  // its 3D (only compared)
 		const RE::bhkCharacterController* body = nullptr;  // its controller, told to stay out of it (only compared)
-		bool                              rests = false;
 	};
 }

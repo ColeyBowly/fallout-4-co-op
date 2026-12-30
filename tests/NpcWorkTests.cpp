@@ -34,7 +34,7 @@ TEST("npc work: a settler's hoe, a guard's post, a cook's stove; nothing for a c
 
 TEST("npc work: for people alone")
 {
-	CHECK(NpcWork::Human(R"(Actors\Character\DefaultProject.hkx)"));
-	CHECK(!NpcWork::Human(R"(Actors\SuperMutant\SuperMutantProject.hkx)"));
+	CHECK(NpcWork::Human("RaiderProject"));
+	CHECK(!NpcWork::Human("SuperMutantProject"));
 	CHECK(!NpcWork::Human(""));
 }

@@ -85,12 +85,14 @@ TEST("stand-in work: a way in, what goes round, and a way out, each once")
 	now = track.Step(At(Work::kArmor), 13.45f);  // a moment before the way in ends
 	CHECK(File(now).ends_with(R"(WorkbenchArmorA\PoseA_Idle1.hkx)"));
 	CHECK(now.loop);
+	CHECK((track.Step(At(Work::kArmor), 14.0f) == Do{ .hands = Hands::kTake }));  // the hammer
 	CHECK(track.Step(At(Work::kArmor), 500.0f) == Do{});
 	now = track.Step(At(Work::kNone), 501.0f);
 	CHECK(File(now).ends_with(R"(WorkbenchArmorA\ExitToStand.hkx)"));
 	CHECK(!now.loop);
 	CHECK(track.On());
-	CHECK(track.Step(At(Work::kNone), 502.0f) == Do{});  // it ends by itself
+	now = track.Step(At(Work::kNone), 502.0f);  // it ends by itself
+	CHECK((now == Do{ .hands = Hands::kPutAway }));
 	CHECK(!track.On());
 	CHECK(track.Begun() == 1);
 }
@@ -101,7 +103,7 @@ TEST("stand-in work: a box closed at once is left at once, and the next is begun
 	CHECK(File(track.Step(At(Work::kSearch), 0.0f)).contains("SearchStanding"));
 	CHECK(File(track.Step(At(Work::kNone), 0.2f)).ends_with("ExitToStand.hkx"));
 	CHECK(track.Step(At(Work::kSearchLow), 0.5f) == Do{});
-	CHECK(track.Step(At(Work::kSearchLow), 1.2f) == Do{});
+	CHECK((track.Step(At(Work::kSearchLow), 1.2f) == Do{ .hands = Hands::kPutAway }));
 	CHECK(File(track.Step(At(Work::kSearchLow), 1.21f)).contains("SearchCarTrunk"));
 	CHECK(track.Begun() == 2);
 }
@@ -164,6 +166,26 @@ TEST("stand-in work: some speed while their menu is open ends nothing; walking o
 	moving.files = {};
 	CHECK(track.Step(moving, 10.2f).stop);
 	CHECK(track.Begun() == 1);
+}
+
+TEST("stand-in work: what they hold is given to them once in the pose, and never left in their hands")
+{
+	Track track;
+	CHECK(FilesOf(Work::kFire, false).holds[0] == std::string_view{ "AnimObjectWoodenSpoon" });
+	CHECK(track.Step(At(Work::kFire), 0.0f).hands == Hands::kNothing);
+	CHECK(track.Holds()[0] == std::string_view{ "AnimObjectWoodenSpoon" });
+	CHECK(track.Step(At(Work::kFire), 1.0f).hands == Hands::kNothing);
+	CHECK(track.Step(At(Work::kFire), 3.6f).hands == Hands::kNothing);
+	CHECK(track.Step(At(Work::kFire), 3.8f).hands == Hands::kNothing);
+	CHECK((track.Step(At(Work::kFire), 4.01f) == Do{ .hands = Hands::kTake }));
+	CHECK(track.Step(At(Work::kFire), 4.5f).hands == Hands::kNothing);
+	CHECK(track.Step(At(Work::kNone), 5.0f).hands == Hands::kNothing);  // the way out puts it away itself
+	CHECK(track.Step(At(Work::kNone), 9.2f).hands == Hands::kPutAway);  // and so do we
+	CHECK(track.Step(At(Work::kNone), 9.3f).hands == Hands::kNothing);
+	// Hit in the middle of it.
+	(void)track.Step(At(Work::kFire), 10.0f);
+	CHECK(track.Step(At(Work::kFire, false), 11.0f).hands == Hands::kPutAway);
+	CHECK(track.Step(At(Work::kFire, false), 11.1f).hands == Hands::kNothing);
 }
 
 TEST("stand-in work: a stand-in made anew begins it again, and none is told nothing")
