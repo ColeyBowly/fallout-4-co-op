@@ -2887,6 +2887,12 @@ namespace Session
 				StopHosting(false);
 				Notify("session.character_changed_host");
 				break;
+			case CharacterBinding::Step::kRenamed:
+				REX::INFO("Session: our character got a new ID with a new name, {:016X}; hosting goes on", CurrentCharacter());
+				if (const auto folder = Identity::DataFolder(); folder && hostedServer) {
+					hostedServer->KeepSessionIn(*folder / CharacterBinding::FileName(CurrentCharacter(), Config::Get().devChannel));
+				}
+				break;
 			case CharacterBinding::Step::kStartHosting:
 				if (now >= nextHostAttempt && RoomLink::MakeWay()) {
 					nextHostAttempt = now + RECONNECT_DELAY;

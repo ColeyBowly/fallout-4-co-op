@@ -240,6 +240,14 @@ public:
 		}
 	}
 
+	// The session is kept in another file from now on (the host's character got a new ID with a new name): written there at
+	// once, and the file it was in stays as it was then. Whatever is there already is set aside. Any thread, once started.
+	void KeepSessionIn(std::filesystem::path a_file)
+	{
+		std::lock_guard lock{ consoleMutex };
+		newSessionFile = std::move(a_file);
+	}
+
 	// The host's game loaded a save in the middle of hosting: whether going back to that save's copy would change something a
 	// player sees (SessionBack::Compare), looked at on the server thread, which has the session at hand. A later one takes the
 	// place of one not looked at yet. The answer (the save's key, and whether) waits for TakeBackAnswer. Any thread.
@@ -364,6 +372,11 @@ private:
 		std::lock_guard lock{ consoleMutex };
 		return std::exchange(backCheck, std::nullopt);
 	}
+	std::optional<std::filesystem::path> TakeNewSessionFile()
+	{
+		std::lock_guard lock{ consoleMutex };
+		return std::exchange(newSessionFile, std::nullopt);
+	}
 	void AnswerBack(std::uint64_t a_key, bool a_differs)
 	{
 		std::lock_guard lock{ consoleMutex };
@@ -398,6 +411,7 @@ private:
 	std::vector<std::pair<std::string, bool>>     devRules;
 	std::vector<CopyRequest>                      copyRequests;
 	std::optional<BackCheck>                      backCheck;
+	std::optional<std::filesystem::path>          newSessionFile;  // KeepSessionIn, not taken up yet
 	std::optional<std::pair<std::uint64_t, bool>> backAnswer;
 	std::atomic<bool>                             backAnswered{ false };
 	std::optional<std::string>                    allowChange;

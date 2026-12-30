@@ -1087,7 +1087,7 @@ void Server::Run()
 
 	// The saved session, if any: adopted as this run's session (the first player's load order must
 	// match, or the hello path starts a fresh one). Saved again every few seconds while it changes.
-	const std::filesystem::path sessionPath{ options.sessionFile };
+	std::filesystem::path sessionPath{ options.sessionFile };  // (KeepSessionIn changes it)
 	if (options.saveSession && !options.sessionFile.empty()) {
 		if (const auto saved = SessionFile::Recover(sessionPath, [&](const std::string& a_line) { log("server: " + a_line); })) {
 			sessionContentHash = saved->contentHash;
@@ -1433,6 +1433,22 @@ void Server::Run()
 		return true;
 	};
 	Clock::time_point nextSave = Clock::now() + options.saveInterval;
+	// The host's character has another ID (KeepSessionIn). The file so far gets the session as it is now, for the saves made
+	// under the old ID, and the new one goes on from there.
+	const auto takeNewFile = [&] {
+		auto file = TakeNewSessionFile();
+		if (!file || *file == sessionPath) {
+			return;
+		}
+		if (revision != lastSavedRevision) {
+			saveSession();
+		}
+		log(std::format("server: the session is kept in {} from now on ({} stays as it is)", file->filename().string(), sessionPath.filename().string()));
+		sessionPath = std::move(*file);
+		options.sessionFile = sessionPath.string();
+		fileIsOurs = false;
+		saveSession();
+	};
 
 	// The copies the host's saves asked for (KeepCopy). One whose moment never comes (the host's connection went) is given up:
 	// a copy without the host's last moves would hand them out twice. That save then has none, and loading it carries on.
@@ -9820,6 +9836,7 @@ void Server::Run()
 
 		keepCopies(now);
 		checkBack();  // after them: the loaded save may be one just made
+		takeNewFile();
 		// The session goes to disk when it changed (checked every saveInterval), when asked (the host's game
 		// saves, or its connection goes), when a save failed and its wait is over, and when the server stops.
 		if (saveRequested.exchange(false)) {
@@ -9840,6 +9857,7 @@ void Server::Run()
 	if (!copiesOwed.empty()) {
 		log(std::format("server: {} saves have no copy of the session: hosting stopped before the host's last moves were in", copiesOwed.size()));
 	}
+	takeNewFile();
 	// One last try, whatever the wait: the file may be free again by now.
 	if (!saveSession(true)) {
 		log("server: could not save the session when the server stopped; the last save that worked is what it keeps");

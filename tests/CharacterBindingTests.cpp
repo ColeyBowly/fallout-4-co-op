@@ -45,7 +45,45 @@ TEST("character binding: a character with ID 0 (a coc from the main menu, many o
 	const CharacterBinding::Link hosting{ true, true, false };
 	CHECK(tracker.Check(hosting, InWorld(0)) == Step::kNone);
 	CHECK(tracker.OnLoad(hosting, false, 0) == Step::kNone);
-	CHECK(tracker.Check(hosting, InWorld(COOP)) == Step::kStopHosting);
+	CHECK(tracker.OnLoad(hosting, false, COOP) == Step::kStopHosting);
+}
+
+TEST("character binding: a new name's new ID (Vault 111's exit) keeps the host hosting, and a load is never taken for one")
+{
+	CharacterBinding::Tracker    tracker;
+	const CharacterBinding::Link hosting{ true, true, false };
+	tracker.OnLoad({ true, false, false }, false, COOP);
+	tracker.OnHostingStarted(COOP);
+	CHECK(tracker.Check(hosting, { COOP, true, true, true }) == Step::kNone);
+	CHECK(tracker.Check(hosting, { NEW, true, true, true }) == Step::kRenamed);
+	CHECK(tracker.Hosted() == NEW);
+	CHECK(tracker.Check(hosting, InWorld(NEW)) == Step::kNone);
+	CHECK(tracker.OnLoad(hosting, false, NEW) == Step::kNone);           // its own save from then on
+	CHECK(tracker.OnLoad(hosting, false, COOP) == Step::kStopHosting);   // one from before the name
+
+	// A load whose end never came, and a world come to from the main menu: another character, not a name.
+	CharacterBinding::Tracker loading;
+	loading.OnHostingStarted(COOP);
+	CHECK(loading.Check(hosting, InWorld(COOP)) == Step::kNone);
+	loading.OnLoadStarting();
+	CHECK(loading.Check(hosting, InWorld(SOLO)) == Step::kStopHosting);
+	CharacterBinding::Tracker menu;
+	menu.OnHostingStarted(COOP);
+	CHECK(menu.Check(hosting, InWorld(COOP)) == Step::kNone);
+	CHECK(menu.Check(hosting, { COOP, false, false }) == Step::kNone);
+	CHECK(menu.Check(hosting, InWorld(SOLO)) == Step::kStopHosting);
+}
+
+TEST("character binding: a friend's new name takes the join along, in the opening and out of it")
+{
+	CharacterBinding::Tracker    tracker;
+	const CharacterBinding::Link joining{ false, false, true };
+	tracker.OnLoad(joining, false, COOP);
+	tracker.OnHello(COOP);
+	CHECK(tracker.Check(joining, InWorld(COOP)) == Step::kNone);
+	CHECK(tracker.Check(joining, InWorld(NEW)) == Step::kNone);
+	CHECK(tracker.OnLoad(joining, false, NEW) == Step::kNone);
+	CHECK(tracker.OnLoad(joining, false, COOP) == Step::kLeave);
 }
 
 TEST("character binding: a friend who joined and then reconnects stays the character that joined, until another server is chosen")
@@ -126,7 +164,9 @@ TEST("character binding: a load's ID change is never taken for naming")
 	CHECK(!tracker.UnnamedId());
 	CHECK(tracker.OnLoad(joining, false, SOLO) == Step::kLeave);  // still the co-op character that joined
 	CHECK(tracker.OnLoad(joining, false, COOP) == Step::kNone);
-	// Outside the opening, with no New Game, a changed ID rebinds nothing either.
+	// Nor is a load whose end never came (frames go on after SaveLoadHold's limit).
+	CHECK(tracker.Check(joining, InWorld(COOP)) == Step::kNone);
+	tracker.OnLoadStarting();
 	CHECK(tracker.Check(joining, InWorld(NEW)) == Step::kNone);
 	CHECK(tracker.OnLoad(joining, false, NEW) == Step::kLeave);
 }

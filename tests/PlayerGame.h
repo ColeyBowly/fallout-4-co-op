@@ -219,6 +219,9 @@ namespace TestGame
 			case Step::kStopHosting:
 				StopHosting();
 				break;
+			case Step::kRenamed:
+				TheServer().server.KeepSessionIn(machine.folder.path / CharacterBinding::FileName(character, devChannel));
+				break;
 			case Step::kStartHosting:
 				StartHosting();
 				break;

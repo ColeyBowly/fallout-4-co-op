@@ -129,6 +129,45 @@ TEST("character session: a host who walks into Vault 111 later keeps hosting; a 
 	CHECK(std::filesystem::exists(FileOf(machine, HOST_NEW)));
 }
 
+TEST("character session: a host renamed at the vault's exit hosts on with the friend in; the session goes on in the new ID's file, and the old one's stays for older saves")
+{
+	Machine machine;
+	Game    host{ machine, HOST, HOST_COOP };
+	Game    me{ machine, FRIEND, FRIEND_COOP };
+	host.wantHost = true;
+	host.Tick();
+	REQUIRE(host.welcome);
+	const auto session = host.welcome->sessionId;
+	me.JoinFriend();
+	REQUIRE(me.welcome);
+	host.Tick();
+	host.Loot(-3);
+	host.Process();
+	me.Process();
+	CHECK(me.stimpaks == 7);
+
+	host.NameCharacter(HOST_NEW);
+	host.Tick();
+	CHECK(host.hosting);
+	CHECK(me.connected);
+	for (int i = 0; i < 500 && !std::filesystem::exists(FileOf(machine, HOST_NEW)); ++i) {
+		std::this_thread::sleep_for(10ms);  // the server's thread writes it
+	}
+	host.Loot(-2);
+	host.Process();
+	me.Process();
+	CHECK(me.stimpaks == 5);
+	host.StopHosting();
+	const auto renamed = SessionFile::Load(FileOf(machine, HOST_NEW));
+	const auto before = SessionFile::Load(FileOf(machine, HOST_COOP));
+	REQUIRE(renamed);
+	REQUIRE(before);
+	CHECK(renamed->sessionId == session);
+	CHECK(before->sessionId == session);
+	CHECK(renamed->containerChanges.size() == 2);
+	CHECK(before->containerChanges.size() == 1);
+}
+
 TEST("character session: a friend who loads their solo save leaves before the session's loot is asked for, and the solo save never records the session")
 {
 	Machine machine;

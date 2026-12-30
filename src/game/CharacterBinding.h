@@ -176,6 +176,7 @@ namespace CharacterBinding
 		kNone,
 		kStartHosting,  // host the loaded character's session
 		kStopHosting,   // another character is loaded, or a new game started: hosting starts again with its session
+		kRenamed,       // the hosted character got a new ID with its new name: hosting goes on, its session kept under that ID
 		kLeave,         // leave the session we joined (or are trying to join)
 	};
 
@@ -206,8 +207,15 @@ namespace CharacterBinding
 		// our own game can be first. A new game's character ID comes with its name, in the opening, and nothing of the
 		// opening's world is the session's anyway. Once hosting, the opening only pauses sharing (a host with an
 		// alternate start who walks into Vault 111 hosts on); another character stops it.
+		//
+		// A new name gives a character that has saves a new ID (BGSSaveLoadManager's NameChangedEvent handler, +BFF8A0 in
+		// 1.11.240: when the save list knows the ID under another name), as at Vault 111's exit, where the game asks once
+		// more for the name. It is the same player in the same world: the session carries on under the new ID, and the old
+		// ID's file stays as it is for the saves made before. Told from a load by there being none in between.
 		Step Check(const Link& a_link, const Game& a_game)
 		{
+			const bool renamed = a_game.inWorld && playing && *playing != a_game.character;
+			playing = a_game.inWorld ? std::optional{ a_game.character } : std::nullopt;
 			// Since a new game, the ID is the one the game had before (the last character's) until the name is confirmed.
 			// A change with no load in between is that (frames are held across a load until OnLoad has run), wherever it
 			// happens: an alternate start names the character outside the opening. A joined game plays that character from
@@ -219,7 +227,17 @@ namespace CharacterBinding
 				unnamed.reset();
 			}
 			if (a_link.hosting) {
-				return a_game.character != hosted ? Step::kStopHosting : Step::kNone;
+				if (a_game.character == hosted) {
+					return Step::kNone;
+				}
+				if (!renamed) {
+					return Step::kStopHosting;
+				}
+				hosted = a_game.character;
+				return Step::kRenamed;
+			}
+			if (renamed && a_link.joining && bound) {
+				bound = a_game.character;
 			}
 			// In the opening too (a save made there before the name was confirmed leaves nothing for the above to see): a
 			// joined game's character changes there with no load only when a new character's name is confirmed.
@@ -238,6 +256,7 @@ namespace CharacterBinding
 		{
 			unnamed = a_newGame ? std::optional{ a_character } : std::nullopt;  // a save's ID is its character's
 			vaultSeen = false;
+			playing = a_character;
 			if (a_link.hosting) {
 				return a_newGame || a_character != hosted ? Step::kStopHosting : Step::kNone;
 			}
@@ -292,11 +311,16 @@ namespace CharacterBinding
 		// A load begins (F4SE's kPreLoadGame): the ID from here on is a save's, never a name. Should the load's end never
 		// come (frames go on after SaveLoadHold's limit with no OnLoad), Check must not take the save's ID for naming
 		// outside the opening and bind a joined game to it.
-		void OnLoadStarting() { unnamed.reset(); }
+		void OnLoadStarting()
+		{
+			unnamed.reset();
+			playing.reset();
+		}
 
 	private:
 		std::uint64_t                hosted = 0;  // the character whose session our server holds
 		std::optional<std::uint64_t> unnamed;     // since a new game: the ID it had then, until named (UnnamedId)
+		std::optional<std::uint64_t> playing;     // the ID at the last look in the world, or of the last load; none once a load begins
 		bool                         vaultSeen = false;  // since the last load or new game: Vault 111's start was seen
 		std::optional<std::uint64_t> bound;       // the character that joined the server we're set to reach
 		std::optional<std::uint64_t> joined;      // the session it joined
