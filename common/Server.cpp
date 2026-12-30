@@ -7576,6 +7576,17 @@ void Server::Run()
 		broadcast(Protocol::Encode(*word), turns, a_player.key);
 	};
 
+	// The mines of a player's game that lie armed (Protocol::LaidMines): passed on, never kept, as they are said again.
+	const auto handleLaidMines = [&](Player& a_player, std::span<const std::uint8_t> a_data) {
+		if (!allowEvent(a_player)) {
+			return;
+		}
+		if (auto word = Protocol::DecodeLaidMines(a_data)) {
+			word->playerId = a_player.id;
+			broadcast(Protocol::Encode(*word), true, a_player.key);
+		}
+	};
+
 	// The name a player asked for last (pendingName) becomes theirs and is told to the others, two a second at most:
 	// one that comes sooner waits for the tick that may send it, so the last name sent is always the one that stays,
 	// even when the network brings two of a game's once-a-second changes together. A flood costs the others two
@@ -9327,6 +9338,9 @@ void Server::Run()
 			break;
 		case MessageType::kReportNpcSeat:
 			handleNpcSeat(a_player, a_data);
+			break;
+		case MessageType::kLaidMines:
+			handleLaidMines(a_player, a_data);
 			break;
 		case MessageType::kNpcIdle:
 			handleNpcIdle(a_player, a_data);

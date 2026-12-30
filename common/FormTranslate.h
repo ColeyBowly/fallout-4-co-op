@@ -994,6 +994,13 @@ namespace FormTranslate
 			// (an object the reader's game lacks: nothing is shown. The end of the piece before it came on its own.)
 			Apply<Placing>(a_packet, ctx, DecodePlacing, [&](Placing& m) { return ctx.Key(m.base) && ctx.Place(m.cell, m.worldspace); }, plain);
 			break;
+		case MessageType::kLaidMines:
+			// (a mine of a mod the reader's game lacks is left out)
+			Apply<LaidMines>(a_packet, ctx, DecodeLaidMines, [&](LaidMines& m) {
+				ctx.Entries(m.mines, [&](LaidMine& a_mine) { return ctx.Key(a_mine.base) && ctx.Place(a_mine.cell, a_mine.worldspace); });
+				return true;
+			}, plain);
+			break;
 		case MessageType::kReportObjectRest:
 		case MessageType::kObjectRested:
 			Apply<ObjectRest>(a_packet, ctx, DecodeObjectRest, [&](ObjectRest& m) { return ctx.Key(m.refId) && ctx.Place(m.cell, m.worldspace); }, typed);

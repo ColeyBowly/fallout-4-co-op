@@ -1337,6 +1337,34 @@ namespace WeaponFire
 		laidExplosives.Note(a_ref->GetHandle(), SpotOfRef(a_ref), blast->data.outerRadius);
 	}
 
+	std::vector<LaidMineRules::Seen> LaidNow()
+	{
+		std::vector<LaidMineRules::Seen> out;
+		if (laidForget.load()) {
+			return out;  // another world's
+		}
+		for (const auto& laid : laidExplosives.All()) {
+			const auto ref = StillLies(laid.handle) ? laid.handle.get() : nullptr;
+			const auto base = ref ? ref->GetObjectReference() : nullptr;
+			const auto cell = ref ? ref->GetParentCell() : nullptr;
+			const auto root = ref ? ref->Get3D() : nullptr;
+			if (!base || !cell || !root) {
+				continue;
+			}
+			PlacingRules::Matrix turn{};
+			for (std::size_t row = 0; row < 3; ++row) {
+				for (std::size_t column = 0; column < 3; ++column) {
+					turn[row][column] = root->world.rotate.entry[row][column];
+				}
+			}
+			const auto& at = root->world.translate;
+			const bool  inside = cell->IsInterior();
+			out.push_back({ ref->GetHandle().get_handle(), { .base = base->GetFormID(), .cell = inside ? cell->GetFormID() : 0, .worldspace = !inside && cell->worldSpace ? cell->worldSpace->GetFormID() : 0,
+				.position = { at.x, at.y, at.z }, .rotation = PlacingRules::AnglesOf(turn) } });
+		}
+		return out;
+	}
+
 	namespace
 	{
 		std::uint32_t shotsChecked = 0, shotsWatched = 0;

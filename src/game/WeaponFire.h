@@ -1,12 +1,14 @@
 #pragma once
 
 #include "Protocol.h"
+#include "game/LaidMineRules.h"
 #include "game/RemoteEdits.h"
 #include "game/ShotAim.h"
 
 #include <functional>
 #include <optional>
 #include <span>
+#include <vector>
 
 // Weapon shots: the local player's and those of NPCs we run are reported, so other players see
 // the shooter's firing animation. Only the animation is replayed (no projectile, no damage):
@@ -81,6 +83,9 @@ namespace WeaponFire
 	// no other game has it): once it lies no more, its blast is looked for and reported as after a throw, however long
 	// it lay (RemoteEdits::LaidExplosives). Anything else is left be. Main thread.
 	void NoteLaidExplosive(RE::TESObjectREFR* a_ref);
+
+	// Those that lie now, each where it is drawn, for the others to see. Main thread.
+	[[nodiscard]] std::vector<LaidMineRules::Seen> LaidNow();
 
 	// The explosion that dealt a blow on a_target just now (the one the hit names, a_source: its HitData's source
 	// reference; else the nearest that reaches it), and what became of it: reported, each game's own, or ours alone

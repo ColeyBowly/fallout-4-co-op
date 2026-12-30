@@ -155,6 +155,7 @@ namespace PlacingRules
 	struct View
 	{
 		std::uint32_t playerId = 0;
+		std::uint32_t slot = 0;  // 0: the piece they hold; from 1: a mine they laid (LaidMineRules.h)
 		std::uint32_t base = 0;
 		std::uint32_t cell = 0;
 		std::uint32_t worldspace = 0;
@@ -203,7 +204,7 @@ namespace PlacingRules
 			std::vector<View> out;
 			for (const auto& [player, piece] : pieces) {
 				if (Stands(piece, a_now)) {
-					out.push_back({ player, piece.word.base, piece.word.cell, piece.word.worldspace, At(piece, a_now), piece.word.scale, piece.word.canPlace ? FADE : FADE_BLOCKED });
+					out.push_back({ player, 0, piece.word.base, piece.word.cell, piece.word.worldspace, At(piece, a_now), piece.word.scale, piece.word.canPlace ? FADE : FADE_BLOCKED });
 				}
 			}
 			return out;

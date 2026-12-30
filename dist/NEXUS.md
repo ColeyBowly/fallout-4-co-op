@@ -59,7 +59,7 @@ Can't use Steam? You can join by the host's address from the F1 menu. The [url=h
 [size=4][b]It's an alpha[/b][/size]
 Back up your saves first, or keep a separate save for co-op. Some things aren't shared yet.
 [list]
-[*]Time follows the host, but weather doesn't always match yet, so you can get a storm your friend doesn't.
+[*]You don't see a mine a friend has laid, but it goes off for everyone.
 [*]Building is shared only at settlements the host owns.
 [*]Borrowing a friend's parked power armor can cost the borrower a fusion core.
 [*]A borrower can get stuck in the suit if the loan ends in a vertibird seat.

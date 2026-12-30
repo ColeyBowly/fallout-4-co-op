@@ -37,7 +37,11 @@ namespace PlacingPreview
 
 		PlacingRules::Sender           sender;
 		PlacingRules::Shown            shown;
-		std::map<std::uint32_t, Piece> pieces;   // by player
+		LaidMineRules::Teller          laidTeller;
+		LaidMineRules::Shown           laidShown;
+		Clock::time_point              nextLaid{};
+		using Key = std::pair<std::uint32_t, std::uint32_t>;  // player, slot (PlacingRules::View)
+		std::map<Key, Piece>           pieces;
 		std::set<std::uint32_t>        refused;  // objects whose model can't be shown: not asked for again until Release
 		// Let go of by DropAll, which may run off the main thread, where nothing of the engine's is freed: the next Frame or
 		// Release does it.
@@ -103,12 +107,12 @@ namespace PlacingPreview
 			return nullptr;
 		}
 
-		// The object's model path: only of one that workshop mode can build (its base is marked by the recipe that makes it), as
-		// the number came from another player's game. Null: nothing to show.
+		// The object's model path: only of one that workshop mode can build (its base is marked by the recipe that makes it), or of
+		// what is thrown and lies, as the number came from another player's game. Null: nothing to show.
 		const char* ModelOf(std::uint32_t a_base)
 		{
 			const auto base = RE::TESForm::GetFormByID<RE::TESBoundObject>(a_base);
-			if (!base || (base->inGameFormFlags & 1) == 0) {
+			if (!base || ((base->inGameFormFlags & 1) == 0 && !base->Is(RE::ENUM_FORM_ID::kPROJ))) {
 				return nullptr;
 			}
 			const auto model = RE::fallout_cast<RE::TESModel*>(static_cast<RE::TESForm*>(base));
@@ -128,7 +132,7 @@ namespace PlacingPreview
 			};
 			const auto path = ModelOf(a_base);
 			if (!path) {
-				return refuse("nothing workshop mode builds, or no model");
+				return refuse("nothing workshop mode builds and no mine, or no model");
 			}
 			int        error = 0;
 			const auto source = ModelCopy::Load(path, error);
@@ -186,7 +190,7 @@ namespace PlacingPreview
 			if (a_piece.written && found != *a_piece.written) {
 				++fadesChanged;
 			}
-			if (const auto now = Clock::now(); a_piece.under && fadeLogs < MAX_FADE_LOGS && now - a_piece.toldAt >= std::chrono::seconds(1)) {
+			if (const auto now = Clock::now(); a_piece.under && a_view.slot == 0 && fadeLogs < MAX_FADE_LOGS && now - a_piece.toldAt >= std::chrono::seconds(1)) {
 				a_piece.toldAt = now;
 				++fadeLogs;
 				REX::INFO("PlacingPreview: player {}'s piece: fade found at {:.2f}, written {:.2f}; found changed {} time(s) so far", a_view.playerId, found, a_view.fade, fadesChanged);
@@ -209,7 +213,7 @@ namespace PlacingPreview
 
 		void Show(const PlacingRules::View& a_view, RE::NiNode* a_under)
 		{
-			auto& piece = pieces[a_view.playerId];
+			auto& piece = pieces[{ a_view.playerId, a_view.slot }];
 			if (piece.base != a_view.base) {
 				TakeOff(piece);
 				piece = Piece{ .base = a_view.base, .copy = CopyFor(a_view.base) };
@@ -230,7 +234,7 @@ namespace PlacingPreview
 				if (piece.copy->parent || !Hang(piece, a_under)) {
 					return;
 				}
-				Log(std::format("player {}'s piece {:08X} is shown at {:.0f} {:.0f} {:.0f}", a_view.playerId, a_view.base, a_view.pose.position[0], a_view.pose.position[1], a_view.pose.position[2]));
+				Log(std::format("player {}'s {} {:08X} is shown at {:.0f} {:.0f} {:.0f}", a_view.playerId, a_view.slot == 0 ? "piece" : "mine", a_view.base, a_view.pose.position[0], a_view.pose.position[1], a_view.pose.position[2]));
 			}
 			RE::NiUpdateData update{};
 			piece.copy->Update(update);
@@ -247,9 +251,30 @@ namespace PlacingPreview
 		shown.Hear(a_word, Clock::now());
 	}
 
+	bool LaidDue()
+	{
+		const auto now = Clock::now();
+		if (now < nextLaid) {
+			return false;
+		}
+		nextLaid = now + std::chrono::milliseconds(250);
+		return true;
+	}
+
+	std::optional<Protocol::LaidMines> SayLaid(const std::vector<LaidMineRules::Seen>& a_ours)
+	{
+		return laidTeller.Take(a_ours, Clock::now());
+	}
+
+	void Hear(const Protocol::LaidMines& a_word)
+	{
+		laidShown.Hear(a_word, Clock::now());
+	}
+
 	void OnPlayerLeft(std::uint32_t a_playerId)
 	{
 		shown.Left(a_playerId);  // the next Frame takes it off
+		laidShown.Left(a_playerId);
 	}
 
 	void Frame()
@@ -257,19 +282,21 @@ namespace PlacingPreview
 		if (exiting) {
 			return;
 		}
-		const auto views = shown.Now(Clock::now());
+		auto       views = shown.Now(Clock::now());
+		const auto laid = laidShown.Now(Clock::now());
+		views.insert(views.end(), laid.begin(), laid.end());
 		if ((views.empty() && pieces.empty() && parked.empty()) || Hud::LoadingScreenUp()) {
 			return;
 		}
 		parked.clear();
 		const auto              player = RE::PlayerCharacter::GetSingleton();
 		const auto              here = player ? player->GetParentCell() : nullptr;
-		std::set<std::uint32_t> seen;
+		std::set<Key>           seen;
 		if (here) {
 			const auto viewer = ViewerOf(*player, *here);
 			for (const auto& view : views) {
 				if (PlacingRules::InSight(view, viewer)) {
-					seen.insert(view.playerId);
+					seen.insert({ view.playerId, view.slot });
 					Show(view, CellNode(*here, view.pose.position));
 				}
 			}
@@ -279,7 +306,7 @@ namespace PlacingPreview
 				return false;
 			}
 			if (a_entry.second.under) {
-				Log(std::format("player {}'s piece {:08X} is shown no more", a_entry.first, a_entry.second.base));
+				Log(std::format("player {}'s {} {:08X} is shown no more", a_entry.first.first, a_entry.first.second == 0 ? "piece" : "mine", a_entry.second.base));
 			}
 			TakeOff(a_entry.second);
 			return true;
@@ -291,7 +318,7 @@ namespace PlacingPreview
 		if (exiting) {
 			return;
 		}
-		for (auto& [player, piece] : pieces) {
+		for (auto& [key, piece] : pieces) {
 			TakeOff(piece);
 			parked.push_back(std::move(piece));  // not freed here: this may be the load's thread
 		}
@@ -308,6 +335,8 @@ namespace PlacingPreview
 		refused.clear();
 		shown.Clear();
 		sender.Forget();
+		laidShown.Clear();
+		laidTeller.Forget();
 	}
 
 	void AtExit()
@@ -326,8 +355,8 @@ namespace PlacingPreview
 	std::string Describe()
 	{
 		std::string out = std::format("placing: shown={} copies={} hangs={} refused={} parked={} fadesChanged={}", pieces.size(), copies, hangs, refused.size(), parked.size(), fadesChanged);
-		for (const auto& [player, piece] : pieces) {
-			out += std::format("; player {} base={:08X} copy={} hung={}", player, piece.base, piece.copy != nullptr, piece.under != nullptr);
+		for (const auto& [key, piece] : pieces) {
+			out += std::format("; player {} slot={} base={:08X} copy={} hung={}", key.first, key.second, piece.base, piece.copy != nullptr, piece.under != nullptr);
 			if (piece.copy && piece.under) {
 				const auto& at = piece.copy->world.translate;
 				out += std::format(" at=({:.0f},{:.0f},{:.0f}) scale={:.2f} fade={:.2f} culled={}", at.x, at.y, at.z, piece.copy->world.scale, piece.copy->fadeAmount, piece.copy->GetAppCulled());

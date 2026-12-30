@@ -256,7 +256,7 @@ namespace Protocol
 	//
 	// After 0.44.0 (the release that takes it is a new minor version): the limbs NPCs lose (kReportLimbs 290, kLimbs 291,
 	// NpcLimbs), three more kinds of menu (MenuKind::kLock to kTrading, a value of a byte that was there), work spots among the
-	// furniture of an NPC (NpcSeat), and the idles NPCs play (kNpcIdle 292, NpcIdle). New message ids
+	// furniture of an NPC (NpcSeat), the idles NPCs play (kNpcIdle 292, NpcIdle) and the mines players lay (kLaidMines 293). New message ids
 	// only, no welcome bytes, no session layout change.
 	inline constexpr std::uint16_t LAST_NUMBER = 86;
 	// What every hello from 0.24.0 on holds in the old number's slot: above every number a release used, so no server
@@ -454,6 +454,7 @@ namespace Protocol
 	//   288, 289  a conversation's choices for the friends beside it, and what they suggest (kTalkChoices, kTalkSuggestion, both ways)
 	//   290, 291  the limbs an NPC has lost (kReportLimbs, kLimbs)
 	//   292       an idle an NPC plays (kNpcIdle, the same number both ways)
+	//   293       the mines a player has laid (kLaidMines, the same number both ways)
 	// A new type also goes in IsMessageType() and Samples() in tests/ProtocolSamples.h (the tests fail to build or fail without them), so the robustness tests reach its decoder.
 	// Up to 254 a type is one byte on the wire. 255 is none: it says that the real one follows in two bytes, and those
 	// begin at 256, so each type has one way to be written (Writer, Reader::Type; PeekType for a packet not read yet).
@@ -694,6 +695,7 @@ namespace Protocol
 		kReportLimbs = 290,       // an NPC lost a limb, or its head burst, in the sender's game (NpcLimbs: all it has lost there)
 		kLimbs = 291,             // all an NPC has lost in the session, or that it is whole again (NpcLimbs; a joiner gets each one that lost any)
 		kNpcIdle = 292,           // both ways: an idle an NPC the sender (or another player) runs begins to play, or that it is stopped (NpcIdle)
+		kLaidMines = 293,         // both ways: every mine of the sender's (or another player's) game that lies armed now (LaidMines)
 		kPlacing = 252,           // both ways: the piece the sender (or another player) holds in workshop mode now, or that they hold none (Placing)
 	};
 
@@ -4110,6 +4112,34 @@ namespace Protocol
 		std::ranges::copy(a_msg.rotation, item.rotation);
 		item.scale = a_msg.scale;
 		return IsShareableRef(a_msg.base) && (a_msg.cell == 0) != (a_msg.worldspace == 0) && SaneTransform(item);
+	}
+
+	// A mine that lies in its layer's game alone, for the others to see (src/game/LaidMineRules.h). base: its projectile, a plugin's record.
+	struct LaidMine
+	{
+		std::uint32_t        base = 0;
+		std::uint32_t        cell = 0;  // interior cell, or 0 outside
+		std::uint32_t        worldspace = 0;
+		std::array<float, 3> position{};
+		std::array<float, 3> rotation{};  // as PlacingRules::AnglesOf reads it
+
+		friend bool operator==(const LaidMine&, const LaidMine&) = default;
+	};
+
+	// All of a player's now; none: they have none any more. The server keeps none of it: it is said again every 10 s.
+	struct LaidMines
+	{
+		std::uint32_t         playerId = 0;  // whose (set by the server)
+		std::vector<LaidMine> mines;
+
+		friend bool operator==(const LaidMines&, const LaidMines&) = default;
+	};
+
+	inline constexpr std::size_t MAX_LAID_MINES = 16;  // a player's
+
+	[[nodiscard]] inline bool IsSaneLaidMine(const LaidMine& a_mine)
+	{
+		return IsSanePlacing({ .base = a_mine.base, .cell = a_mine.cell, .worldspace = a_mine.worldspace, .position = a_mine.position, .rotation = a_mine.rotation });
 	}
 
 	// A line of dialogue. speaker: the NPC who said it (a plugin's reference, or the spawn id of an NPC the sender's game
@@ -10266,6 +10296,51 @@ namespace Protocol
 		const auto canPlace = r.U8();
 		msg.canPlace = canPlace == 1;
 		return r.Ok() && r.AtEnd() && canPlace <= 1 && IsSanePlacing(msg) ? std::optional{ msg } : std::nullopt;
+	}
+
+	inline std::vector<std::uint8_t> Encode(const LaidMines& a_msg)
+	{
+		Writer w{ MessageType::kLaidMines };
+		w.U32(a_msg.playerId);
+		w.U8(static_cast<std::uint8_t>(a_msg.mines.size()));
+		for (const auto& mine : a_msg.mines) {
+			w.U32(mine.base);
+			w.U32(mine.cell);
+			w.U32(mine.worldspace);
+			for (const auto* values : { &mine.position, &mine.rotation }) {
+				for (const auto v : *values) {
+					w.F32(v);
+				}
+			}
+		}
+		return w.Data();
+	}
+
+	inline std::optional<LaidMines> DecodeLaidMines(std::span<const std::uint8_t> a_data)
+	{
+		Reader r{ a_data };
+		r.Type();
+		LaidMines msg;
+		msg.playerId = r.U32();
+		const auto count = r.U8();
+		if (count > MAX_LAID_MINES) {
+			return std::nullopt;
+		}
+		for (std::uint8_t i = 0; i < count && r.Ok(); ++i) {
+			auto& mine = msg.mines.emplace_back();
+			mine.base = r.U32();
+			mine.cell = r.U32();
+			mine.worldspace = r.U32();
+			for (auto* values : { &mine.position, &mine.rotation }) {
+				for (auto& v : *values) {
+					v = r.F32();
+				}
+			}
+			if (!IsSaneLaidMine(mine)) {
+				return std::nullopt;
+			}
+		}
+		return r.Ok() && r.AtEnd() ? std::optional{ std::move(msg) } : std::nullopt;
 	}
 
 	// Whether a ping's target fits its kind: a spot names nothing; an NPC or an item names, if anything, a base form and

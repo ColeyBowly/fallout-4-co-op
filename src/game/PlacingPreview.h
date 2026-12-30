@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/LaidMineRules.h"
 #include "game/PlacingRules.h"
 
 // The piece a friend holds in workshop mode, shown here as a see-through copy that moves as theirs does (PlacingRules says
@@ -13,6 +14,12 @@ namespace PlacingPreview
 
 	// A friend's word of theirs (Protocol::Placing).
 	void Hear(const Protocol::Placing& a_word);
+
+	// The mines of our game's that lie armed, told, and a friend's (Protocol::LaidMines): their models hang where they lie, solid,
+	// until they are gone. a_ours: WeaponFire::LaidNow, looked at four times a second in a session.
+	[[nodiscard]] bool                               LaidDue();
+	[[nodiscard]] std::optional<Protocol::LaidMines> SayLaid(const std::vector<LaidMineRules::Seen>& a_ours);
+	void                                             Hear(const Protocol::LaidMines& a_word);
 
 	void OnPlayerLeft(std::uint32_t a_playerId);
 

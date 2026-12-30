@@ -189,6 +189,9 @@ namespace
 		case MT::kNpcEquipment:
 			add(DecodeNpcEquipment(a_packet));
 			break;
+		case MT::kLaidMines:
+			add(DecodeLaidMines(a_packet));
+			break;
 		case MT::kNpcIdle:
 			add(DecodeNpcIdle(a_packet));
 			break;

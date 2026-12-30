@@ -668,6 +668,7 @@ namespace RemoteEdits
 			return gone;
 		}
 
+		[[nodiscard]] const std::vector<Laid>& All() const { return list; }
 		[[nodiscard]] std::size_t Size() const { return list.size(); }
 		void Clear() { list.clear(); }
 

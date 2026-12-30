@@ -1445,6 +1445,11 @@ namespace Session
 					PlacingPreview::Hear(*msg);
 				}
 				break;
+			case MessageType::kLaidMines:
+				if (const auto msg = Protocol::DecodeLaidMines(a_data)) {
+					PlacingPreview::Hear(*msg);
+				}
+				break;
 			case MessageType::kPingWordOf:
 				if (const auto msg = Protocol::DecodePingWord(a_data)) {
 					Party::ApplyPingWord(*msg);
@@ -3238,6 +3243,11 @@ namespace Session
 		if (welcomed) {
 			if (const auto word = PlacingPreview::Say(InGame() ? WorkshopSync::HeldPiece() : std::nullopt)) {
 				SendOut(Protocol::Encode(word->said), word->reliable);
+			}
+			if (PlacingPreview::LaidDue()) {
+				if (const auto word = PlacingPreview::SayLaid(WeaponFire::LaidNow())) {
+					SendOut(Protocol::Encode(*word), true);
+				}
 			}
 		}
 		for (auto& packet : WorkshopSync::TakeOutgoing(welcomed)) {
