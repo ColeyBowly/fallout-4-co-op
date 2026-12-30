@@ -253,6 +253,10 @@ namespace Protocol
 	// The rules carry a byte more, last (SessionRules::storageKept).
 	// With it, the furniture an NPC sits or lies in (kReportNpcSeat 276, kNpcSeat 277, NpcSeat). New message ids only, no welcome
 	// bytes, no session layout change.
+	//
+	// After 0.44.0 (the release that takes it is a new minor version): the limbs NPCs lose (kReportLimbs 290, kLimbs 291,
+	// NpcLimbs), and three more kinds of menu (MenuKind::kLock to kTrading, a value of a byte that was there). New message ids
+	// only, no welcome bytes, no session layout change.
 	inline constexpr std::uint16_t LAST_NUMBER = 86;
 	// What every hello from 0.24.0 on holds in the old number's slot: above every number a release used, so no server
 	// of an older release takes a new hello for its own, and it never changes again.
@@ -447,6 +451,7 @@ namespace Protocol
 	//   286       what the pile's changes did in all, after a world state (kPileTotals)
 	//   287       which saves a world was made from (kWorldOrigin, the same number both ways)
 	//   288, 289  a conversation's choices for the friends beside it, and what they suggest (kTalkChoices, kTalkSuggestion, both ways)
+	//   290, 291  the limbs an NPC has lost (kReportLimbs, kLimbs)
 	// A new type also goes in IsMessageType() and Samples() in tests/ProtocolSamples.h (the tests fail to build or fail without them), so the robustness tests reach its decoder.
 	// Up to 254 a type is one byte on the wire. 255 is none: it says that the real one follows in two bytes, and those
 	// begin at 256, so each type has one way to be written (Writer, Reader::Type; PeekType for a packet not read yet).
@@ -684,6 +689,8 @@ namespace Protocol
 		kWorldOrigin = 287,       // both ways: whose saves the sender's world was made from; the server hands friends the host's (WorldOrigin)
 		kTalkChoices = 288,       // both ways: what the sender's player, or another player, can answer in their conversation now (TalkChoices)
 		kTalkSuggestion = 289,    // both ways: which of a friend's choices the sender, or another player, would take (TalkSuggestion)
+		kReportLimbs = 290,       // an NPC lost a limb, or its head burst, in the sender's game (NpcLimbs: all it has lost there)
+		kLimbs = 291,             // all an NPC has lost in the session, or that it is whole again (NpcLimbs; a joiner gets each one that lost any)
 		kPlacing = 252,           // both ways: the piece the sender (or another player) holds in workshop mode now, or that they hold none (Placing)
 	};
 
@@ -3531,6 +3538,24 @@ namespace Protocol
 		bool operator==(const NpcSeat&) const = default;
 	};
 
+	// The limbs an NPC has lost (kReportLimbs, kLimbs), a bit for each of the engine's first 16 (BGSBodyPartDefs::LIMB_ENUM: the
+	// torso, the head, two parts an arm, three a leg): gone, cut off; burst, blown to pieces. A game that takes a limb off as its
+	// hit lands says so, whoever runs the NPC; the server puts the reports together, and every other game takes the same off its
+	// copy (src/game/LimbRules.h). None at all, from the server alone: the NPC lives again and is whole. playerId is ignored
+	// client -> server.
+	struct NpcLimbs
+	{
+		std::uint32_t playerId = 0;
+		std::uint32_t refId = 0;  // a plugin's NPC or a spawn
+		std::uint16_t gone = 0;
+		std::uint16_t burst = 0;
+		bool          alive = false;  // it lived on without them (a ghoul's arm): a living copy loses them too
+
+		[[nodiscard]] constexpr bool Whole() const { return gone == 0 && burst == 0; }
+
+		bool operator==(const NpcLimbs&) const = default;
+	};
+
 	// The kind of menu a player is in (PlayerStatus::menu, protocol 48), for their stand-in in friends' games: the
 	// Pip-Boy, which it raises, or another menu; either shows an icon over it. Only which kind, never what is in it.
 	namespace MenuKind
@@ -3540,15 +3565,19 @@ namespace Protocol
 		inline constexpr std::uint8_t kPaused = 2;     // the pause menu, the console, sleeping or waiting, a level up
 		inline constexpr std::uint8_t kLooting = 3;    // a container, a corpse, or trading
 		inline constexpr std::uint8_t kTerminal = 4;   // a terminal
-		inline constexpr std::uint8_t kCrafting = 5;   // a workbench, cooking, a power armor station, or building (workshop mode)
+		inline constexpr std::uint8_t kCrafting = 5;   // a workbench, cooking or a power armor station
 		inline constexpr std::uint8_t kTalking = 6;    // a conversation
-		inline constexpr std::uint8_t kOther = 7;      // another menu that holds the player (a lock, a message box, the looks menu)
-		inline constexpr std::uint8_t kMax = kOther;
+		inline constexpr std::uint8_t kOther = 7;      // another menu that holds the player (a message box, the looks menu)
+		// After 0.44.0 (up to it: kOther, kCrafting and kLooting), for what their stand-in does meanwhile (StandInWork.h).
+		inline constexpr std::uint8_t kLock = 8;       // picking a lock
+		inline constexpr std::uint8_t kBuilding = 9;   // workshop mode
+		inline constexpr std::uint8_t kTrading = 10;   // a trader's goods
+		inline constexpr std::uint8_t kMax = kTrading;
 
 		// The kind's name, as the logs and the developer HUD say it: "" for none, "unknown" past kMax.
 		constexpr std::string_view Name(std::uint8_t a_kind)
 		{
-			constexpr std::array<std::string_view, kMax + 1> NAMES{ "", "pipboy", "paused", "looting", "terminal", "crafting", "talking", "other" };
+			constexpr std::array<std::string_view, kMax + 1> NAMES{ "", "pipboy", "paused", "looting", "terminal", "crafting", "talking", "other", "lock", "building", "trading" };
 			return a_kind <= kMax ? NAMES[a_kind] : std::string_view{ "unknown" };
 		}
 	}
@@ -8306,6 +8335,35 @@ namespace Protocol
 			msg.seat = ReadSeat(r);
 		}
 		if (!r.Ok() || !r.AtEnd() || seated > 1 || !IsActorRef(msg.refId) || (msg.seat && !msg.seat->Valid())) {
+			return std::nullopt;
+		}
+		return msg;
+	}
+
+	// kReportLimbs or kLimbs.
+	inline std::vector<std::uint8_t> Encode(const NpcLimbs& a_msg, MessageType a_type)
+	{
+		Writer w{ a_type };
+		w.U32(a_msg.playerId);
+		w.U32(a_msg.refId);
+		w.U16(a_msg.gone);
+		w.U16(a_msg.burst);
+		w.U8(a_msg.alive ? 1 : 0);
+		return w.Data();
+	}
+
+	inline std::optional<NpcLimbs> DecodeNpcLimbs(std::span<const std::uint8_t> a_data)
+	{
+		Reader r{ a_data };
+		r.Type();
+		NpcLimbs msg;
+		msg.playerId = r.U32();
+		msg.refId = r.U32();
+		msg.gone = r.U16();
+		msg.burst = r.U16();
+		const auto alive = r.U8();
+		msg.alive = alive == 1;
+		if (!r.Ok() || !r.AtEnd() || alive > 1 || !IsActorRef(msg.refId) || (msg.Whole() && msg.alive)) {
 			return std::nullopt;
 		}
 		return msg;

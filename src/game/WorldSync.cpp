@@ -40,6 +40,7 @@
 #include "game/KillBlasts.h"
 #include "game/LiftRules.h"
 #include "game/Lifts.h"
+#include "game/Limbs.h"
 #include "game/LinkedTargets.h"
 #include "game/LogPace.h"
 #include "game/LootScope.h"
@@ -1142,6 +1143,9 @@ namespace WorldSync
 				if (actor && Puppets::IsPuppet(actor)) {
 					return RE::BSEventNotifyControl::kContinue;
 				}
+				if (actor && !ref->IsPlayerRef()) {
+					Limbs::Watch(id);  // what kills it may be no hit
+				}
 				// A protected or essential NPC dying here, with its killer, now and then: in single play only the player kills a
 				// protected one and nothing an essential one (Actor::KillImpl asks CanKillMe), so one dying with another killer
 				// is the session's doing: a friend's reported death landing here (WorldSync's TryKill, Spawns: the console's kill,
@@ -1789,6 +1793,9 @@ namespace WorldSync
 				// Any hit, by anything (a hazard's has no cause): our copies of NPCs other games run are watched.
 				CopyWatch::NoteHit(a_event);
 				const auto target = a_event.target.get();
+				if (target && target->As<RE::Actor>() && !target->IsPlayerRef()) {
+					Limbs::Watch(target->GetFormID());  // a limb it takes off is gone a moment later
+				}
 				const auto cause = a_event.cause.get();
 				if (!target || !cause) {
 					return RE::BSEventNotifyControl::kContinue;

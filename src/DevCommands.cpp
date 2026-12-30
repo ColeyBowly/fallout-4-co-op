@@ -77,6 +77,7 @@
 #include "game/InertShots.h"
 #include "game/InputLayers.h"
 #include "game/Lifts.h"
+#include "game/Limbs.h"
 #include "game/LinkedTargets.h"
 #include "game/LooksMenu.h"
 #include "game/MuzzleFlash.h"
@@ -2117,6 +2118,13 @@ namespace DevCommands
 			}
 			const auto id = ParseHex(a_args);
 			return id ? DeathDrops::DescribeBody(*id) : "error: usage: deathdrops [<refHex>]";
+		}
+
+		// limbs [<refHex> | cut <refHex> <limb 0-15> [burst]]: the counters, what an NPC here has lost, or one taken off it as a hit
+		// would (told to the session like any other).
+		std::string LimbsCommand(std::string_view a_args)
+		{
+			return Limbs::Command(a_args);
 		}
 
 		std::string TrapsList(std::string_view a_args)
@@ -6749,6 +6757,7 @@ namespace DevCommands
 			Entry{ "contents", Contents },
 			Entry{ "drops", DropsList },
 			Entry{ "traps", TrapsList },
+			Entry{ "limbs", LimbsCommand },
 			Entry{ "deathdrops", DeathDropsCommand },
 			Entry{ "dropitem", DropItem },
 			Entry{ "activate", ActivateCommand },

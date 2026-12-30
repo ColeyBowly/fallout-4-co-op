@@ -867,6 +867,10 @@ namespace FormTranslate
 				return true;
 			}, typed);
 			break;
+		case MessageType::kReportLimbs:
+		case MessageType::kLimbs:
+			Apply<NpcLimbs>(a_packet, ctx, DecodeNpcLimbs, [&](NpcLimbs& m) { return ctx.Key(m.refId); }, typed);
+			break;
 		case MessageType::kReportNpcName:
 		case MessageType::kNpcName:
 			Apply<NpcName>(a_packet, ctx, DecodeNpcName, [&](NpcName& m) { return ctx.Key(m.refId); }, typed);

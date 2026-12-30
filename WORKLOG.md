@@ -145,7 +145,18 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - Tested in two real games: bashes seen on the friend's figure; Vault 111 to Red Rocket followed, with the offer up as the loading screen came.
 - Not seen: the offer's line on screen (the log has it; the second player's idle camera hid their HUD each time).
 
+### Limbs blown off
+- A head or an arm shot off, or a body blown to pieces, is so in every player's game now, also on a corpse someone shoots later and for who joins later.
+  The engine rolls for it separately in each game, so friends saw a whole body where you saw the head go.
+
+### Friends seen at work
+- A friend at a workbench, a cooking or chemistry station, a power armor station or a terminal is seen working at it, and going through a box or
+  a body or picking a lock is seen too. Before, they just stood there with "[in a menu]" over them.
+- They play the game's own animation files for that furniture. Their figure is never put into the furniture: that had crashed the game.
+
 ### Found while testing
+- **Fixed, found by reading the code:** over Steam, the party's goodbye would have been taken for the session's. Steam keeps messages nobody
+  has read, so a friend's new connection would have ended at once. A test with a pretend Steam shows it before and after; not tried with real accounts.
 - **Fixed:** when the host loads a save older than the shared world, the mod asks which to carry on with. The party's link closed before the host had
   answered, so friends tried to join too early and were told the address was wrong. It closes after the answer now.
 - One game stood still for 16 s in Direct3D while loading, with none of the mod's code involved. The processor was full with unit tests and a

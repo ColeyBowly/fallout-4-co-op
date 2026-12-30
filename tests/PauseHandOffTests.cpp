@@ -64,10 +64,10 @@ TEST("pause hand-off: an NPC is kept when no friend can take it on: none, one in
 	CHECK(PauseHandOff::Decide(6s, Raider(), { { { DIAMOND_CITY, 0, 1000.0f, 0.0f, 0.0f } } }) == Why::kNoFriend);
 	CHECK(PauseHandOff::Decide(6s, { .id = RAIDER, .at = { DIAMOND_CITY, 0, 0.0f, 0.0f, 0.0f } }, BOB_NEAR) == Why::kNoFriend);
 	// A friend in a menu that stops their game would only stand it still too; one talking or building runs on.
-	for (const auto menu : { Protocol::MenuKind::kPipboy, Protocol::MenuKind::kPaused, Protocol::MenuKind::kLooting, Protocol::MenuKind::kTerminal }) {
+	for (const auto menu : { Protocol::MenuKind::kPipboy, Protocol::MenuKind::kPaused, Protocol::MenuKind::kLooting, Protocol::MenuKind::kTrading, Protocol::MenuKind::kTerminal }) {
 		CHECK(PauseHandOff::Decide(6s, Raider(), { { Outside(3000.0f), menu } }) == Why::kNoFriend);
 	}
-	for (const auto menu : { Protocol::MenuKind::kTalking, Protocol::MenuKind::kCrafting }) {
+	for (const auto menu : { Protocol::MenuKind::kTalking, Protocol::MenuKind::kCrafting, Protocol::MenuKind::kBuilding }) {
 		CHECK(PauseHandOff::Decide(6s, Raider(), { { Outside(3000.0f), menu } }) == Why::kRelease);
 	}
 }

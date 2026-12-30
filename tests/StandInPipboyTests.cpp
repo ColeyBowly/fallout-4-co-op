@@ -45,13 +45,13 @@ TEST("menu kinds: no menu is none, and each menu friends can see us in has its k
 	CHECK(KindWith({ "TerminalHolotapeMenu" }) == MK::kTerminal);
 	CHECK(KindWith({ "HolotapeMenu" }) == MK::kTerminal);
 	CHECK(KindWith({ "ContainerMenu" }) == MK::kLooting);
-	CHECK(KindWith({ "BarterMenu" }) == MK::kLooting);
+	CHECK(KindWith({ "BarterMenu" }) == MK::kTrading);
 	CHECK(KindWith({ "ExamineMenu" }) == MK::kCrafting);
 	CHECK(KindWith({ "CookingMenu" }) == MK::kCrafting);
 	CHECK(KindWith({ "PowerArmorModMenu" }) == MK::kCrafting);
-	CHECK(KindWith({ "WorkshopMenu" }) == MK::kCrafting);
+	CHECK(KindWith({ "WorkshopMenu" }) == MK::kBuilding);
 	CHECK(KindWith({ "DialogueMenu" }) == MK::kTalking);
-	CHECK(KindWith({ "LockpickingMenu" }) == MK::kOther);
+	CHECK(KindWith({ "LockpickingMenu" }) == MK::kLock);
 	CHECK(KindWith({ "MessageBoxMenu" }) == MK::kOther);
 	CHECK(KindWith({ "BookMenu" }) == MK::kOther);
 	CHECK(KindWith({ "LooksMenu" }) == MK::kOther);
@@ -71,8 +71,8 @@ TEST("menu kinds: with several open, the one that says most wins (paused over th
 	CHECK(KindWith({ "PipboyMenu", "MessageBoxMenu" }) == MK::kPipboy);
 	CHECK(KindWith({ "TerminalMenu", "ContainerMenu" }) == MK::kTerminal);
 	CHECK(KindWith({ "ContainerMenu", "WorkshopMenu" }) == MK::kLooting);  // a workbench's own box, in workshop mode
-	CHECK(KindWith({ "WorkshopMenu", "MessageBoxMenu" }) == MK::kCrafting);
-	CHECK(KindWith({ "DialogueMenu", "BarterMenu" }) == MK::kLooting);  // trading out of a conversation
+	CHECK(KindWith({ "WorkshopMenu", "MessageBoxMenu" }) == MK::kBuilding);
+	CHECK(KindWith({ "DialogueMenu", "BarterMenu" }) == MK::kTrading);  // trading out of a conversation
 	CHECK(KindWith({ "DialogueMenu", "MessageBoxMenu" }) == MK::kTalking);
 	CHECK(KindWith({ "DialogueMenu", "Workshop_CaravanMenu" }) == MK::kPaused);  // the list over the dismissal's talk
 }

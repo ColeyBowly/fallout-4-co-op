@@ -38,6 +38,7 @@
 #include "SessionFile.h"
 #include "SessionBuilds.h"
 #include "NpcNames.h"
+#include "NpcLimbs.h"
 #include "NpcSeats.h"
 #include "SessionLevel.h"
 #include "SettlerRoster.h"
@@ -258,6 +259,8 @@ namespace
 	// stand-in) is told its death again (Options::remindDeadEvery): at most this many NPCs are remembered for one player.
 	constexpr std::size_t MAX_REMINDED = 256;
 	constexpr auto DROPPED_DEATH_LOG_INTERVAL = std::chrono::seconds(10);
+	// How long after a spawn's death a limb it lost is still taken: its id is nobody's by then.
+	constexpr auto LIMBS_AFTER_DEATH = std::chrono::seconds(60);
 	// A flooder's budget refills and runs out again twice a second: the log says so at most this often.
 	constexpr auto BUDGET_LOG_INTERVAL = std::chrono::seconds(10);
 	// NPCs games made at runtime and share (Protocol::IsSpawnRef): each game's share at once is
@@ -921,6 +924,8 @@ void Server::Run()
 	std::unordered_set<std::uint64_t> buildsRefusedSaid;  // (NPC, player) whose different build was said once
 	NpcSeats::Book npcSeats;  // the furniture each run NPC sits in, from its owner; never saved
 	bool           seatsFullLogged = false;
+	NpcLimbs::Book npcLimbs;  // the limbs each NPC has lost, in any game; never saved
+	std::unordered_map<std::uint32_t, Clock::time_point> spawnDiedAt;  // spawns that died lately: their limbs may follow their death
 	NpcNames::Book npcNames;  // the name a player gave each NPC, kept as the builds are
 	NpcHealths::Book npcHealths;  // the health of each run NPC hurt here, from its runner: sent to a joiner and after a load
 	// The game each NPC was just taken over from: its report for a moment after goes to the new runner alone (TakeoverWord).
@@ -1553,6 +1558,8 @@ void Server::Run()
 		npcEquipment.clear();
 		npcSeats.Clear();
 		seatsFullLogged = false;
+		npcLimbs.Clear();
+		spawnDiedAt.clear();
 		npcSpots.clear();
 		npcBuilds.Clear();
 		npcNames.Clear();
@@ -3315,6 +3322,12 @@ void Server::Run()
 				send(a_player.key, Protocol::Encode(Protocol::NpcSeat{ owner->second.playerId, ref, seat }, Protocol::MessageType::kNpcSeat), true);
 			}
 		}
+		// ... and the limbs NPCs have lost, corpses' too; a dead spawn's corpse is in no joiner's game.
+		for (const auto& [ref, limbs] : npcLimbs.All()) {
+			if (!Protocol::IsSpawnRef(ref) || spawns.contains(ref)) {
+				send(a_player.key, Protocol::Encode(limbs, Protocol::MessageType::kLimbs), true);
+			}
+		}
 		// ... and the names players gave NPCs, run now or not.
 		for (const auto& [ref, kept] : npcNames.All()) {
 			send(a_player.key, Protocol::Encode(Protocol::NpcName{ kept.playerId, ref, false, kept.name }, Protocol::MessageType::kNpcName), true);
@@ -3606,6 +3619,13 @@ void Server::Run()
 		});
 	};
 
+	// An NPC dead in the session lives again: it has all its limbs, and every game forgets what it had lost.
+	const auto wholeAgain = [&](std::uint32_t a_refId) {
+		if (npcLimbs.Forget(a_refId)) {
+			broadcast(Protocol::Encode(Protocol::NpcLimbs{ .refId = a_refId }, Protocol::MessageType::kLimbs), true, 0);
+		}
+	};
+
 	// A spawn died: in its owner's game, or in the game of a player fighting their copy of it (they hurt it or tried to
 	// take it over within Options::deathGrace, as for any NPC another game runs). Not kept with the session's dead: it is
 	// in no save but its owner's, and its id may name another spawn later. Its owner's game kills it (a friend's kill),
@@ -3634,6 +3654,8 @@ void Server::Run()
 		                       questAliasDeaths.Died({ it->second.quest, it->second.alias }, hostsOwn);
 		const Protocol::QuestAliasKey aliasKey{ it->second.quest, it->second.alias };
 		spawns.erase(it);
+		std::erase_if(spawnDiedAt, [&](const auto& a_entry) { return now - a_entry.second > LIMBS_AFTER_DEATH; });
+		spawnDiedAt[a_death.refId] = now;
 		actorOwners.erase(a_death.refId);
 		npcEquipment.erase(a_death.refId);
 		npcSeats.Forget(a_death.refId);
@@ -5219,6 +5241,7 @@ void Server::Run()
 				deathPositions.erase(claim.refId);
 				restFrom.erase(claim.refId);
 				diedAt.erase(claim.refId);
+				wholeAgain(claim.refId);
 				touched();
 				log(std::format("server: {:08X}, dead in the saved session, is alive in the host's world and can't die there (essential); no longer dead in the session", claim.refId));
 			}
@@ -5240,6 +5263,7 @@ void Server::Run()
 				if (died != diedAt.end()) {
 					diedAt.erase(died);
 				}
+				wholeAgain(claim.refId);
 				++aliveAgain;
 				touched();
 				log(std::format("server: {:08X} is alive again in the host's world (its cell reset); no longer dead in the session", claim.refId));
@@ -6330,6 +6354,30 @@ void Server::Run()
 		broadcast(Protocol::Encode(*report, Protocol::MessageType::kNpcSeat), true, a_player.key);
 	};
 
+	// A limb an NPC lost (Protocol::NpcLimbs). The engine takes one off in the game where the hit lands, so it is believed of the
+	// game that runs the NPC, of a player who is fighting it, and of anyone once it lies dead (a corpse is shot at too).
+	const auto handleLimbs = [&](Player& a_player, std::span<const std::uint8_t> a_data) {
+		if (!allowEvent(a_player)) {
+			return;
+		}
+		auto report = Protocol::DecodeNpcLimbs(a_data);
+		if (!report) {
+			return;
+		}
+		const auto now = Clock::now();
+		const auto owner = actorOwners.find(report->refId);
+		const bool runs = owner != actorOwners.end() && owner->second.playerId == a_player.id;
+		const auto fell = spawnDiedAt.find(report->refId);
+		const bool dead = deadActors.contains(report->refId) || (fell != spawnDiedAt.end() && now - fell->second <= LIMBS_AFTER_DEATH);
+		if (!runs && !dead && !wasFighting(a_player, report->refId, now)) {
+			return;
+		}
+		report->playerId = a_player.id;
+		if (const auto news = npcLimbs.Add(*report)) {
+			broadcast(Protocol::Encode(*news, Protocol::MessageType::kLimbs), true, a_player.key);
+		}
+	};
+
 	// The name a player gave an NPC (Protocol::NpcName), from the game that runs it or the player whose companion it is:
 	// cleaned, kept and passed on. The text is never logged, only its length. A name refused for the session's is answered
 	// with the session's, so the sender's copy takes it.
@@ -6752,6 +6800,8 @@ void Server::Run()
 		spawnOrder[spawn->refId] = ++spawnsGranted;
 		frameKits.erase(spawn->refId);  // a kit an ended spawn under this id left is not this one's
 		npcSeats.Forget(spawn->refId);  // nor is the seat of an ended spawn under this id
+		npcLimbs.Forget(spawn->refId);  // nor what that one lost (each game forgets it at the spawn itself)
+		spawnDiedAt.erase(spawn->refId);
 		actorOwners[spawn->refId] = { a_player.id, Protocol::ClaimReason::kUnowned, now };
 		broadcast(Protocol::Encode(*spawn, Protocol::MessageType::kSpawned), true, a_player.key);
 		sendOwners({ { spawn->refId, a_player.id } }, 0);
@@ -9255,6 +9305,9 @@ void Server::Run()
 			break;
 		case MessageType::kReportNpcSeat:
 			handleNpcSeat(a_player, a_data);
+			break;
+		case MessageType::kReportLimbs:
+			handleLimbs(a_player, a_data);
 			break;
 		case MessageType::kReportNpcName:
 			handleNpcName(a_player, a_data);

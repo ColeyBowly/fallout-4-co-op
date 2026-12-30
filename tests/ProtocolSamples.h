@@ -629,6 +629,11 @@ namespace ProtocolSamples
 			s.push_back({ "NpcSeat(a settlement's chair)", Encode(NpcSeat{ 2, RUNTIME_REF, Seat{ 0, 0x000B3F4E, 100.0f, 200.0f, 30.0f } }, type), D(DecodeNpcSeat) });
 			s.push_back({ "NpcSeat(up again)", Encode(NpcSeat{ 2, REF_A, {} }, type), D(DecodeNpcSeat) });
 		}
+		for (const auto type : { MT::kReportLimbs, MT::kLimbs }) {
+			s.push_back({ "NpcLimbs", Encode(NpcLimbs{ 2, REF_A, 0x0040, 0x0002, false }, type), D(DecodeNpcLimbs) });
+			s.push_back({ "NpcLimbs(a spawn's, alive)", Encode(NpcLimbs{ 2, RUNTIME_REF, 0x0080, 0, true }, type), D(DecodeNpcLimbs) });
+			s.push_back({ "NpcLimbs(whole again)", Encode(NpcLimbs{ .refId = REF_A }, type), D(DecodeNpcLimbs) });
+		}
 		for (const auto type : { MT::kReportNpcName, MT::kNpcName }) {
 			s.push_back({ "NpcName", Encode(NpcName{ 2, REF_B, type == MT::kReportNpcName, "Rusty" }, type), D(DecodeNpcName) });
 			s.push_back({ "NpcName(a built robot's, none)", Encode(NpcName{ 2, RUNTIME_REF, false, "" }, type), D(DecodeNpcName) });
@@ -731,6 +736,8 @@ namespace ProtocolSamples
 		case MT::kLendFrame:
 		case MT::kReturnFrame:
 		case MT::kReportFrameKit:
+		case MT::kReportLimbs:
+		case MT::kLimbs:
 		case MT::kReportNpcSeat:
 		case MT::kNpcSeat:
 		case MT::kReportNpcName:

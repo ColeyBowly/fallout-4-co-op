@@ -46,16 +46,25 @@ namespace MenuKinds
 		if (any({ kTerminal, kTerminalHolotape, kHolotape })) {
 			return Protocol::MenuKind::kTerminal;
 		}
-		if (any({ kContainer, kBarter })) {
+		if (any({ kBarter })) {
+			return Protocol::MenuKind::kTrading;
+		}
+		if (any({ kContainer })) {
 			return Protocol::MenuKind::kLooting;
 		}
-		if (any({ kExamine, kCooking, kPowerArmorMod, kRobotMod, kWorkshop })) {
+		if (any({ kExamine, kCooking, kPowerArmorMod, kRobotMod })) {
 			return Protocol::MenuKind::kCrafting;
+		}
+		if (any({ kWorkshop })) {
+			return Protocol::MenuKind::kBuilding;
 		}
 		if (any({ kDialogue })) {
 			return Protocol::MenuKind::kTalking;
 		}
-		if (any({ kLockpicking, kMessageBox, kBook, kLooks, kMultiplayer })) {
+		if (any({ kLockpicking })) {
+			return Protocol::MenuKind::kLock;
+		}
+		if (any({ kMessageBox, kBook, kLooks, kMultiplayer })) {
 			return Protocol::MenuKind::kOther;
 		}
 		return Protocol::MenuKind::kNone;

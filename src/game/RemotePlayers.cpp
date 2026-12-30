@@ -45,6 +45,7 @@
 #include "game/StandInHold.h"
 #include "game/StandInRange.h"
 #include "game/StandInPipboy.h"
+#include "game/StandInWork.h"
 #include "game/StandInSeat.h"
 #include "game/StandInSilence.h"
 #include "game/StandInSpace.h"
@@ -61,7 +62,9 @@
 #include "game/CombatReactions.h"
 #include "game/EffectTasks.h"
 #include "game/FriendBot.h"
+#include "game/Emotes.h"
 #include "game/Equipment.h"
+#include "game/IdleFile.h"
 #include "game/NpcSync.h"
 #include "game/Papyrus.h"
 #include "game/Puppets.h"
@@ -71,6 +74,7 @@
 #include "game/Rolls.h"
 #include "game/Spawns.h"
 #include "game/Together.h"
+#include "game/TogetherPose.h"
 #include "game/WeaponFire.h"
 
 #include <atomic>
@@ -243,6 +247,10 @@ namespace RemotePlayers
 			std::uint8_t         menu = Protocol::MenuKind::kNone;  // the menu they are in (their status)
 			Clock::time_point    statusAt{};             // when their latest status came (one comes every 2 s while their game runs, a menu open or not)
 			LoadingNotice::Track loading;                // their game is loading (their notice), until a state from after it comes
+			StandInWork::Track   work;                   // what it does while they are at a workbench, a terminal, a box or a lock
+			std::uint8_t         workMenu = Protocol::MenuKind::kNone;  // the menu the furniture beside them was looked for with
+			StandInWork::Work    workBeside = StandInWork::Work::kNone;  // that furniture's
+			TogetherPose::StopAgain workStop;            // a file of it that came in late
 			StandInPipboy::Track pipboy;                 // the Pip-Boy raised on their stand-in while they are in theirs
 			DownRules::StandInDown standInDown;         // the stand-in lying down while they are down (Puppets::SetDown)
 			bool                 silent = false;         // their stand-in is kept, frozen, through a silence past STALE_AFTER (StandInSilence::Silent)
@@ -855,6 +863,59 @@ namespace RemotePlayers
 		{
 			const auto form = RE::TESForm::GetFormByID(a_item);
 			return form && form->Is(RE::ENUM_FORM_ID::kWEAP) && !Throwable(a_item);
+		}
+
+		// The work furniture beside a friend's stand-in, by the keywords the nearest of its kind carries.
+		StandInWork::Work WorkBeside(RE::Actor* a_actor)
+		{
+			const auto tes = RE::TES::GetSingleton();
+			auto       work = StandInWork::Work::kNone;
+			if (!tes) {
+				return work;
+			}
+			const auto at = a_actor->GetPosition();
+			float      nearest = StandInWork::BENCH_WITHIN;
+			tes->ForEachReferenceInRange(at, StandInWork::BENCH_WITHIN, [&](RE::TESObjectREFR* a_ref) {
+				const auto base = a_ref && !a_ref->IsDeleted() && !a_ref->IsDisabled() ? a_ref->GetObjectReference() : nullptr;
+				if (base && (base->Is(RE::ENUM_FORM_ID::kFURN) || base->Is(RE::ENUM_FORM_ID::kTERM))) {
+					auto its = StandInWork::Work::kNone;
+					if (const auto keywords = base->As<RE::BGSKeywordForm>()) {
+						for (std::uint32_t i = 0; i < keywords->GetNumKeywords(); ++i) {
+							const auto keyword = keywords->GetKeywordAt(i).value_or(nullptr);
+							its = StandInWork::Better(its, StandInWork::OfKeyword(keyword && keyword->formEditorID.c_str() ? keyword->formEditorID.c_str() : ""));
+						}
+					}
+					const auto where = a_ref->GetPosition();
+					if (const float away = std::hypot(where.x - at.x, where.y - at.y); its != StandInWork::Work::kNone && away <= nearest) {
+						nearest = away;
+						work = its;
+					}
+				}
+				return RE::BSContainer::ForEachResult::kContinue;
+			});
+			return work;
+		}
+
+		// A friend at a workbench, a terminal, a box or a lock: their stand-in is seen at it (StandInWork).
+		void AtWork(RemotePlayer& a_remote, RE::Actor* a_actor, bool a_ready, int a_pitch)
+		{
+			const auto now = std::chrono::duration<float>(Clock::now().time_since_epoch()).count();
+			if (std::exchange(a_remote.workMenu, a_remote.menu) != a_remote.menu) {
+				a_remote.workBeside = StandInWork::AtFurniture(a_remote.menu) ? WorkBeside(a_actor) : StandInWork::Work::kNone;
+			}
+			const auto npc = a_actor->GetNPC();
+			const auto todo = a_remote.work.Step(
+				{ .work = StandInWork::Of(a_remote.menu, a_remote.workBeside, a_pitch), .standIn = a_actor->GetFormID(), .ready = a_ready, .female = npc && npc->IsFemale() }, now);
+			if (todo.file) {
+				a_remote.workStop.Cancel();
+				const auto what = IdleFile::Play(a_actor, std::format(R"(Actors\Character\Animations\{})", todo.file), todo.loop);
+				REX::INFO("RemotePlayers: player {}'s stand-in plays {}: {}", a_remote.id, todo.file, what);
+			} else if (todo.stop) {
+				static_cast<void>(IdleFile::Stop(a_actor));
+				a_remote.workStop.Begin(now);
+			} else if (a_remote.workStop.Due(now) && !a_remote.work.On() && !Emotes::On(a_remote.id) && IdleFile::Lingers(a_actor)) {
+				static_cast<void>(IdleFile::Stop(a_actor));
+			}
 		}
 
 		std::string NameTag(const RemotePlayer& a_player)
@@ -5434,6 +5495,7 @@ namespace RemotePlayers
 			case StandInPipboy::Do::kNothing:
 				break;
 			}
+			AtWork(remote, actor, pipboyFacts.ready && !Together::PlaceOf(remote.id) && !Emotes::On(remote.id), state->pitch);
 
 			KeepCalm(remote.calm, remote.id, actor, player, now);
 			// Our player let through it while held by it or with it put inside our body (StandInPass).
@@ -5542,6 +5604,10 @@ namespace RemotePlayers
 			// The menu they are in, and the Pip-Boy raises (and early lowers) played on their stand-ins.
 			if (remote.menu != Protocol::MenuKind::kNone || remote.pipboy.raises) {
 				armor += std::format(" menu={} pipboyRaises={} lowers={} raised={}", remote.menu ? Protocol::MenuKind::Name(remote.menu) : std::string_view{ "none" }, remote.pipboy.raises, remote.pipboy.lowers, remote.pipboy.raised);
+			}
+			// What it does at a bench, a terminal, a box or a lock (StandInWork), and how often it has begun.
+			if (remote.work.Begun()) {
+				armor += std::format(" work={} beside={} begun={}", static_cast<int>(remote.work.What()), static_cast<int>(remote.workBeside), remote.work.Begun());
 			}
 			// Moving, found elsewhere than its last update put it (Puppets::EngineMovesOf): the engine moved it between our updates.
 			const auto moves = actor ? Puppets::EngineMovesOf(actor) : Puppets::EngineMoves{};

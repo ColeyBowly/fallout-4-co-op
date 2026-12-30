@@ -7278,6 +7278,13 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   "Pip-Boy up" pose to hold), again every 6 s, and `IdleStop` ends it when they close the Pip-Boy mid-way. Not in
   furniture, power armor, down or moving. The Pip-Boy itself (`Pipboy` 00021B3B) is worn like any other gear the
   friend's game reports: the rig showed it on the left forearm of both stand-ins.
+  At work (`StandInWork.h`; after 0.44.0, with the kinds lock, building and trading split off): the stand-in is never put
+  into the bench or terminal (that crashed the game, `StandInSeat.h`). It stands where the friend stands, which the
+  furniture put them at, and plays the animation files that furniture's subgraph names (`IdleFile`, as the emotes do): the
+  way in, the held pose round and round, the way out as their menu closes. The furniture is looked for once, as the menu
+  begins, by its `AnimFurn*` keyword within 130 units; none known, nothing plays. A box or a body is searched standing, or
+  bent down when the friend looks 25° or more below level; a lock is picked at one of the two heights by the same rule.
+  Moving, going down, sitting, climbing or an emote ends it at once.
   An icon over the stand-in's head (a Pip-Boy, two pause bars, or a bubble with three dots), drawn on the HUD from its
   own advance like the compass markers, is written but off (`bMenuIcons`, not in the shipped ini): on the rig the HUD
   showed it only in part, or where it was first drawn, while the values read back from the movie were right. The HUD
@@ -7369,6 +7376,15 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   `FurnitureClassRelaxation`, so `NpcSeatCopy::Kinds` knows one by `IsSleepFurniture` and its lying animations, and both count as
   furniture an NPC rests in (`NpcSeatRules::Run::rests`). Dev: `mirror <ref>` says `seat=`, `seatHeld=` and
   `sitsIn=`, `net status` says `npcSeats=` told/heard/got in/missed/stood up.
+- Limbs blown off (`LimbRules.h`, `Limbs.cpp`, `common/NpcLimbs.h`; `kReportLimbs` 290, `kLimbs` 291). The engine rolls for a
+  limb as a hit lands (`DoHitMe` +CD2CA0, then +C88E70), in the game where it lands, and keeps what an actor lost in its
+  `ExtraDismemberedLimbs`: a bit a limb for one that is gone (+18), another for one that burst (+1A), 16 limbs. So no hook: an NPC that was
+  hit here or died (the hit and death events) is read ten times a second for 3 s, and all it lost is told when any of it is news. The
+  server believes the game that runs the NPC, a player fighting it, and anyone once it is dead (a spawn's id for 60 s after its death,
+  which ends it), puts the reports together, and tells the others and a joiner; none at all means it lives again. 4096 at most, not in the session file: a corpse in a game's own save has lost what it had. A copy loses the same with
+  Papyrus's own `Actor.Dismember` (+10F83E0), which goes by the race, the part and the player's gore setting, once it lies dead
+  too, or alive when the NPC lived on without it (`alive`: a ghoul). A living robot's limbs are not told: they mend, and nothing
+  puts one back on the copy. One the copy won't lose is tried three times. Dev: `limbs`, `limbs <ref>`, `limbs cut <ref> <limb> [burst]`; `net status` has `limbs:`.
 - Heartbeat once a second, answered by the server: round-trip time and "unstable" after 4 s without
   an answer (the transports only give up after 20 s). Main-thread stalls (loading) don't count.
 - Kill feed: deaths now carry who reported them and whether that player killed it
@@ -10953,6 +10969,7 @@ game trusts that connection, and `Welcome::hostId` names it.
 | `kActivation` of a built piece | anyone, of their copy of someone else's piece | the event budget; to the builder alone, and only for a piece the session keeps under that builder, not the sender's own, the builder there and of that world | a piece of ours built at a workbench, a use that may be shared (`BuiltUse::Decide`: a state piece only set, never toggled blind), the presser within 1500 units of it | no |
 | `kReportTakenPieces` (274) | the host's own game, under `bSharedWorkshop` | outside the event budget; at most 256 workbenches of 1024 pieces, each a plugin's or a runtime reference, ascending; the others are told only a change (`kTakenPieces` 275) | the workshop card's warning alone: no owner is set | no |
 | `kReportNpcSeat` (276) | the game that runs the NPC | the event budget; only from the NPC's owner; `Seat::Valid` (a base, a reference every game has or none, a place in the world); at most 1024 kept; the others are told only a change (`kNpcSeat` 277) | the copy takes a seat only in furniture found here of that base, never a memory lounger | no |
+| `kReportLimbs` (290) | any game an NPC loses a limb in | the event budget; from the NPC's owner, a player fighting it, or anyone once it is dead; 16 limbs; at most 4096 NPCs kept; the others are told only what is new (`kLimbs` 291) | taken off a copy that is loaded, dead (or alive when the NPC lived on, never a robot), and only as its race, its parts and the player's gore setting allow | no |
 | `kRackGear` | the player whose armor racks they are | the event budget; 1 to 8 racks, each a reference from the runtime range, once, with no item twice; the sender stamped | shown only on our copy of that player's armor rack, never on a rack this game built; armor only, and nobody can take it | no |
 | `kBuiltStates` | the player whose switches and built doors they are | the event budget; at most 255 entries, runtime references only | set only on our copy of that player's piece, never on anything else | no |
 | `kBuiltAnims` | the player whose machines they are | the event budget; at most 64 entries, runtime references only, names of 1 to 48 printable ASCII characters | given only to our copy of that player's piece, as an animation event | no |

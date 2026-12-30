@@ -39,8 +39,8 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Emotes (F2 to F4) | Synced | Point, cheer, clap. Not in power armor. |
 | Ping (F8) | Synced | An enemy, an item, a friend or a spot, in the world and on everyone's compass for 15 seconds: look here, enemy here or going here. Tap a friend's mark to say you're on your way. |
 | Voice chat | Synced | Steam voice, from where the friend stands: louder the closer, to their side, dull through a wall. Too far away or in another place, they come over the Pip-Boy's radio (your own `bVoiceRadio`, on by default). Their name shows while you hear them. Their mouth doesn't move. |
-| Sitting and lying down | Partly | Chairs, couches, benches, stools, beds and sleeping bags show. At a workbench, a terminal, a cooking or chemistry station or a work spot, a friend just stands. In a vertibird a friend sits in a seat of it. NPCs a friend's game runs sit and lie in the same kinds of furniture. |
-| Lockpicking, hacking, looting, talking, crafting | Not yet | No animation: a friend just stands there, and their tag says "[in a menu]". In the Pip-Boy their tag says "[Pip-Boy]" and they glance at their wrist now and then. |
+| Sitting and lying down | Partly | Chairs, couches, benches, stools, beds and sleeping bags show. At a work spot (hoeing, hammering) a friend just stands; for workbenches and terminals see the next row. In a vertibird a friend sits in a seat of it. NPCs a friend's game runs sit and lie in the same kinds of furniture. |
+| Lockpicking, hacking, looting, crafting | Partly | A friend is seen working at a workbench, a cooking or chemistry station, a power armor station or a terminal, going through a box or a body, and picking a lock. Talking, trading and building show no animation. Their tag says "[in a menu]". In the Pip-Boy their tag says "[Pip-Boy]" and they glance at their wrist now and then. |
 | Pip-Boy light | Synced | |
 | Level, SPECIAL, perks, caps, inventory | Your own | Nothing a friend does changes your character: no item, perk or point is taken from you or put on you for them. |
 | XP | Partly | You get half the XP of a friend's kills. A player behind the group's average level earns a little more (catch-up XP, the host's `iCatchUpXp`). Quest XP comes with the quest in each game. |
@@ -63,7 +63,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Creatures' kill moves on players | Synced | When a creature's blow would put a player down anyway, its kill move can play on them, and everyone sees it. They go down as it ends, and friends can help them up. The host can turn it off (`bCreatureKillMoves`). |
 | Two hits at the same moment | Not yet | If you and a friend hit the same enemy in the same instant, one of the hits can be lost. |
 | Explosions | Synced | Each goes off once in every game: grenades, mines, traps, cars, barrels, robots' and turrets' death blasts. |
-| Limbs blown off | Not yet | Shown only in the game where it happened, for any creature. |
+| Limbs blown off | Synced | A head or an arm shot off, or a body blown to pieces, is so in every game, corpses you shoot later too. A robot that lives on without an arm shows it only to the player who shot it off. |
 | Friendly fire | Synced | Off by default. The host can switch it in the F1 menu while you play, and everyone gets a message. A friend's grenade or Fat Man shell that lands at your feet hurts you even with it off. |
 | Group difficulty | Synced | The host's `iGroupDifficulty` makes enemies tougher for each extra player (off by default). |
 

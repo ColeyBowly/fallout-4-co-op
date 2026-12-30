@@ -39,7 +39,7 @@ namespace PauseHandOff
 	constexpr bool Stopped(std::uint8_t a_menu)
 	{
 		using namespace Protocol::MenuKind;
-		return a_menu == kPipboy || a_menu == kPaused || a_menu == kLooting || a_menu == kTerminal;
+		return a_menu == kPipboy || a_menu == kPaused || a_menu == kLooting || a_menu == kTrading || a_menu == kTerminal;
 	}
 
 	// The same, or their game is loading (their notice, LoadingNotice.h): its main thread is stopped in the load, so it

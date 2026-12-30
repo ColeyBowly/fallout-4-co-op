@@ -55,11 +55,11 @@ TEST("friendly hand-off: no friend, one in another space, one in a menu that sto
 	CHECK(FriendlyHandOff::Judge(Vendor(), US, {}) == Why::kNoFriend);
 	// The same coordinates in an interior are nowhere near it.
 	CHECK(FriendlyHandOff::Judge(Vendor(), US, { { { DIAMOND_CITY, 0, 0.0f, 300.0f, 0.0f } } }) == Why::kNoFriend);
-	for (const auto menu : { Protocol::MenuKind::kPipboy, Protocol::MenuKind::kPaused, Protocol::MenuKind::kLooting, Protocol::MenuKind::kTerminal }) {
+	for (const auto menu : { Protocol::MenuKind::kPipboy, Protocol::MenuKind::kPaused, Protocol::MenuKind::kLooting, Protocol::MenuKind::kTrading, Protocol::MenuKind::kTerminal }) {
 		CHECK(FriendlyHandOff::Judge(Vendor(), US, { { Outside(0.0f, 300.0f), menu } }) == Why::kNoFriend);
 	}
 	// A friend talking (to it, perhaps) or building runs on.
-	for (const auto menu : { Protocol::MenuKind::kTalking, Protocol::MenuKind::kCrafting }) {
+	for (const auto menu : { Protocol::MenuKind::kTalking, Protocol::MenuKind::kCrafting, Protocol::MenuKind::kBuilding }) {
 		CHECK(FriendlyHandOff::Judge(Vendor(), US, { { Outside(0.0f, 300.0f), menu } }) == Why::kRelease);
 	}
 	CHECK(FriendlyHandOff::Judge(Vendor(), US, { { Outside(0.0f, 300.0f), Protocol::MenuKind::kNone, true } }) == Why::kNoFriend);
