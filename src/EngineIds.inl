@@ -1,7 +1,7 @@
 // Written by F4MPTests with F4MP_WRITE_ENGINE_IDS (docs/HOOKS.md, "Other game versions"), not by hand. Numbers of
 // 1.11.240's only: lengths, fingerprints and places, none of the game's code.
 
-inline constexpr std::array<Row, 898> TABLE{ {
+inline constexpr std::array<Row, 901> TABLE{ {
 	Row{ 5497, Kind::kVtable, 168, 0x3A844193E43FBF0F, 0x1 },
 	Row{ 7077, Kind::kVtable, 24, 0xA2839835380FA15C, 0x1 },
 	Row{ 48089, Kind::kVtable, 32, 0x0E752F23F411A94A, 0x1 },
@@ -140,6 +140,7 @@ inline constexpr std::array<Row, 898> TABLE{ {
 	Row{ 2194899, Kind::kFunction, 512, 0x4DCAB08F75E39429, 0x1 },
 	Row{ 2194903, Kind::kFunction, 48, 0x461D5E38D5A9889C, 0x1 },
 	Row{ 2194909, Kind::kFunction, 272, 0x12776D85F0998958, 0x1 },
+	Row{ 2194912, Kind::kFunction, 128, 0xCAF0F6FDEC2582DC, 0x1 },
 	Row{ 2194916, Kind::kFunction, 224, 0xC545AD4A63528FDE, 0x1 },
 	Row{ 2194926, Kind::kFunction, 48, 0x99060E8EA03B5BAF, 0x1 },
 	Row{ 2194930, Kind::kFunction, 48, 0x99060E8EA03B5BAF, 0x1 },
@@ -183,6 +184,7 @@ inline constexpr std::array<Row, 898> TABLE{ {
 	Row{ 2195122, Kind::kFunction, 1088, 0x7C07068FC0D22DC2, 0x10001 },
 	Row{ 2195123, Kind::kFunction, 1984, 0xDB62177D3D4C38C5, 0x10000 },
 	Row{ 2195125, Kind::kFunction, 1584, 0x595AEF3215A89638, 0x10001 },
+	Row{ 2195131, Kind::kFunction, 992, 0xAC9873290759215B, 0x1 },
 	Row{ 2195134, Kind::kFunction, 1744, 0xF9D847DB5577D86B, 0x1 },
 	Row{ 2195135, Kind::kFunction, 32, 0x30F111AD0C9EDE01, 0x1 },
 	Row{ 2195152, Kind::kFunction, 4740, 0xEFDB59E783E2F3BC, 0x10001 },
@@ -197,6 +199,7 @@ inline constexpr std::array<Row, 898> TABLE{ {
 	Row{ 2195288, Kind::kFunction, 208, 0x882423ADC69149F6, 0x1 },
 	Row{ 2195289, Kind::kFunction, 208, 0x882423ADC69149F6, 0x1 },
 	Row{ 2195312, Kind::kFunction, 1776, 0x31909C711558B6D6, 0x1 },
+	Row{ 2195313, Kind::kFunction, 1856, 0x19FE28C7CAEB4B16, 0x1 },
 	Row{ 2195314, Kind::kFunction, 1776, 0x31909C711558B6D6, 0x1 },
 	Row{ 2195501, Kind::kFunction, 544, 0xED0B9B49936DD797, 0x1 },
 	Row{ 2195555, Kind::kFunction, 432, 0xF2A795FCF34E464C, 0x1 },

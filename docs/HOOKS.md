@@ -152,7 +152,7 @@ All of these already checked the call and stepped aside. Now each chains to what
 | VatsTargets.cpp:228 | VATS IsValidTarget +B16220 (ID 2224729) | four target scans | 4 | Common |
 | WorkshopSync.cpp:8540 | the workshop bar's 13 figures | bar fill +B33110 (ID 2225013) | 13 | one hook each |
 | WorkshopSync.cpp:8711 | workshop picks (scrap, store, select, interaction checks) | nine checks | 11 | all or none, and sites sharing an original reach one function |
-| WorkshopSync.cpp:8720 | the picks' own calls (runs +3ABF60 +3AB130, cast sort +12A44E0, body ref +6AD2F0, filters +3BF6F0) | two picks | 8 | Pick and Joins per shared original |
+| WorkshopSync.cpp:8720 | the picks' own calls (runs +3ABF60 +3AB130, cast sort +12A44E0, body ref +6AD2F0, filters +3BF6F0) and the held piece's snap (+395640, +3AB820: +3823D0, +39D180, +6AD2F0) | two picks, the snap | 12 | Pick and Joins per shared original |
 | WorkshopSync.cpp:10049 | Local Leader rank +C923C0, caravan filter +B3ABF0, transfer event | caravan menu +B39C70 | 3 | all or none |
 | WorkshopSync.cpp:10267 | send give command +52C310 (ID 2201591) | command mode +D733A0 (ID 2233152) | 1 | |
 | WorkshopSync.cpp:10803 | IsPowered +382530 (ID 2194916) | light generation +454880 (ID 2198256) | 1 | |
