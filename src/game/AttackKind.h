@@ -41,8 +41,8 @@ namespace AttackKind
 
 	// Whether an attack the attacker's graph announced goes to the others as a shot (ShotAction::kShot). A gun's bash
 	// ("weaponSwing" with a gun in hand) does not: the receiver replays whatever a friend holding a gun reports as a shot
-	// (ReplayShot: the firing animation, the muzzle flash and the gunshot), so every bash was heard as a gunshot. It has
-	// no replay of its own on the wire; what it hits takes its damage in the attacker's game, and health sync carries it.
+	// (ReplayShot: the firing animation, the muzzle flash and the gunshot), so every bash was heard as a gunshot. A
+	// player's goes as ShotAction::kBash instead; what it hits takes its damage in the attacker's game, and health sync carries it.
 	constexpr bool ReportsAsShot(Event a_event, bool a_holdsGun)
 	{
 		return a_event == Event::kFire || !a_holdsGun;

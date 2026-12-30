@@ -3311,7 +3311,8 @@ namespace Protocol
 		inline constexpr std::uint8_t kEmoteLast = 27;
 		inline constexpr std::uint8_t kEmoteUp = 28;    // the pose ends by its way out (they stand up)
 		inline constexpr std::uint8_t kEmoteOver = 29;  // it ends at once (they walk off)
-		inline constexpr std::uint8_t kMax = kEmoteOver;
+		inline constexpr std::uint8_t kBash = 30;       // a gun's butt swung. Players only
+		inline constexpr std::uint8_t kMax = kBash;
 	}
 
 	// A weapon shot (or another ShotAction), for the animation. refId 0 = the player themselves,

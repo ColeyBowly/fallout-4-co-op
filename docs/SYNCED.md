@@ -25,7 +25,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Armor and weapons worn | Synced | With the mods on each piece. Gear a script mod made while playing shows without that item or mod. Nothing a friend wears is in your game to loot. |
 | Shooting, reloading, aiming | Synced | With the gun's own sound and muzzle flash. Friends' bullets, tracers and laser beams are seen in flight and do no damage. Many rounds of an automatic weapon show no tracer. |
 | Melee swings, punches, grenade throws | Synced | |
-| Gun bash (hitting with a gun's butt) | Not yet | Friends don't see it. |
+| Gun bash (hitting with a gun's butt) | Synced | |
 | Missiles, mini nukes, explosive rounds | Synced | Seen in flight; the blast happens once in every game. |
 | Name and health over their head | Synced | The name when you look at them, the health when they're hurt. F6 lists everyone's health and level. |
 | Getting hit by enemies | Partly | An enemy that a friend's game runs hurts you through their game. You lose the health (scaled by your own difficulty), but your perks and legendary armor effects don't count against that hit, and it does no limb damage, radiation or stagger. |

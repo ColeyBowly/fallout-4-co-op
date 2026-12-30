@@ -746,6 +746,7 @@ namespace WeaponFire
 		constexpr std::uint32_t SIGHTED = 0x00004A57;          // ActionSighted
 		constexpr std::uint32_t SIGHTED_RELEASE = 0x00004A58;  // ActionSightedRelease
 		constexpr std::uint32_t THROW = 0x00004E32;            // ActionThrow
+		constexpr std::uint32_t MELEE = 0x00004A59;            // ActionMelee: the bash of whoever holds a gun
 		std::uint32_t           actionsPlayed = 0;
 
 		// The idle behind an emote action (editor IDs from Fallout4.esm), or nullptr for other actions.
@@ -924,6 +925,12 @@ namespace WeaponFire
 			taken = action && a_actor->PerformAction(action, nullptr);
 			break;
 		}
+		case Protocol::ShotAction::kBash: {
+			// Only with a gun up: with anything else in hand by now, the action would be an attack of that weapon's.
+			const auto action = HoldsGun(a_actor) ? RE::TESForm::GetFormByID<RE::BGSAction>(MELEE) : nullptr;
+			taken = action && a_actor->PerformAction(action, nullptr);
+			break;
+		}
 		default:
 			break;
 		}
@@ -960,6 +967,7 @@ namespace WeaponFire
 				sentSwings = swings;
 			} else {
 				bashesKept += swings;
+				QueueAction(Protocol::ShotAction::kBash);
 			}
 		}
 		return { .aims = ShotAim::Pair(fires, sentSwings, aims), .fires = fires };
