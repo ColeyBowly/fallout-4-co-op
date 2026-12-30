@@ -1,5 +1,6 @@
 #include "BugReport.h"
 
+#include "Config.h"
 #include "ModIdentity.h"
 #include "Log.h"
 #include "Protocol.h"
@@ -7,6 +8,7 @@
 #include "ReportScrub.h"
 #include "Text.h"
 #include "game/Hud.h"
+#include "game/UiKeyNames.h"
 #include "game/WorldSync.h"
 #include "steam/Steam.h"
 
@@ -48,7 +50,7 @@ namespace BugReport
 		{
 			std::scoped_lock l{ noticeLock };
 			readyFile = a_file;
-			notice = Text::Format("report.after_problem", { { "file", a_file } });
+			notice = Text::Format("report.after_problem", { { "key", UiKeyNames::Display(Config::Get().keyMenu) }, { "item", Text::Get("menu.report_ready") } });
 		}
 
 		constexpr auto STEAM_WAIT = std::chrono::seconds{ 20 };

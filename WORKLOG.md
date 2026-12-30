@@ -29,8 +29,22 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - **To look into:** at a slow walk with run toggled on, the friend's walk/run choice flickered 9 times in 14 s of a looped
   replay. It may come from the replay's restarts.
 
+### Sole Survivors identity and bug reports (Astra's branch merged, then finished here)
+- Name, credit, session isolation, bug report page and next-launch notice. Technical file names stay F4Multiplayer.
+- New SOLE SURVIVORS wordmark, drawn from our own points (no font, so no font licence). The name beside the version is gone: the logo
+  says it.
+- The after-crash notice says which menu entry to open instead of naming a file. The report texts are translated into 12 languages by
+  Claude; a native speaker should check them before release.
+- HUD notices still start "Multiplayer:". It says what the line is about, so it stays.
+- Tested in the game (one PC): smoke lane 7/7; report written, folder and form buttons; `crashtest` and a main thread suspended for
+  16 s each left a report, and the next launch showed the notice. An F4Multiplayer 0.44.0 bot was refused with the reason.
+- Not tested: friends' logs in a report, Steam joins, two real games, the translated menus on screen.
+
+### More findings
+- **Walk/run flicker explained.** With run toggled on and a gentle stick, a friend's first 0.2 s of walking shows as a run
+  (`Gait::WalkPace`, `WALK_HOLD`). Upstream chose that so a real run starts as a run. Left as it is.
+- **The audio freeze** is in Microsoft's XAudio 2.7, which the game loads. Not worked around.
+
 ### Next
-1. Review and merge Astra's work, then test it in the game.
-2. Check the walk/run flicker.
-3. See whether the mod can prevent or survive the audio freeze: anyone switching headphones could hit it.
-4. Co-op feel: shared conversations and the Vault 111 opening.
+1. Co-op conversations: friends nearby see the choices and suggest one.
+2. The Vault 111 opening together.

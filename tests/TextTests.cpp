@@ -758,8 +758,8 @@ TEST("text: every English key is unique and gives the literal the mod showed bef
 		{ "menu.bug_report_hint", {}, "Your logs and crash reports in one file for GitHub, with names, IDs and addresses taken out." },
 		{ "report.written", { { "file", "F4Multiplayer-report-2026-11-29_10-15-00.txt" } },
 			"Multiplayer: bug report written: F4Multiplayer-report-2026-11-29_10-15-00.txt, next to F4Multiplayer.log (Documents/My Games/Fallout4/F4SE). Attach that one file to your bug report." },
-		{ "report.after_problem", { { "file", "F4Multiplayer-report-2026-11-29_10-15-00.txt" } },
-			"Multiplayer: the game crashed or froze, so a bug report is ready to attach: F4Multiplayer-report-2026-11-29_10-15-00.txt, next to F4Multiplayer.log." },
+		{ "report.after_problem", { { "key", "F1" }, { "item", "View saved bug report" } },
+			"Multiplayer: the game crashed or froze, so a bug report is ready. In the menu (F1): View saved bug report." },
 		{ "report.failed", {}, "Multiplayer: the bug report couldn't be written (F4Multiplayer.log says why)" },
 		{ "menu.report_folder", {}, "Open report folder" },
 		{ "menu.report_page", {}, "Open bug report form" },
@@ -1228,7 +1228,6 @@ TEST("text: every language file holds only the mod's keys, with the placeholders
 		if (file.stem() != "en" && file.stem() != "en-gb") {
 			for (const auto& [key, translated] : table) {
 				static const std::set<std::string_view> KEPT = { "mainmenu.entry", "menu.hc_password_button", "menu.kb_ping", "party.ping_info", "party.tag_pipboy", "session.notice",
-					"menu.report_folder", "menu.report_page", "menu.report_privacy", "menu.report_ready",  // fork additions awaiting translation
 					"talk.busy" /* English in every file until translated (0.23.0) */ };
 				if (key.starts_with("key.") || KEPT.contains(key)) {
 					continue;
