@@ -335,6 +335,8 @@ namespace Config
 				a_settings.voiceChat = detail::ParseBool(value);
 			} else if (key == "bVoiceOpenMic") {
 				a_settings.voiceOpenMic = detail::ParseBool(value);
+			} else if (key == "bVoiceRadio") {
+				a_settings.voiceRadio = detail::ParseBool(value);
 			} else if (key == "iKeyVoice") {
 				detail::ParseInt(value, a_settings.keyVoice, 16);
 			} else if (key == "iVoiceVolume") {

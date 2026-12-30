@@ -3,64 +3,18 @@
 #include "Config.h"
 #include "game/ClickWatch.h"
 #include "game/Hotkeys.h"
+#include "game/Hud.h"
+#include "game/Party.h"
 #include "game/RemotePlayers.h"
+#include "game/SaveGuard.h"
 #include "game/UiPages.h"
 #include "game/VoiceGate.h"
 #include "game/VoiceLevel.h"
-#include "game/VoiceRamp.h"
+#include "game/VoiceMicGate.h"
+#include "game/VoiceOutput.h"
+#include "game/VoicePlace.h"
 #include "game/VoiceSteps.h"
 #include "steam/SteamApi.h"
-
-// winmm waveOut (windows.h clashes with CommonLibF4's names).
-extern "C" {
-#pragma pack(push, 1)
-struct F4MP_WAVEFORMATEX
-{
-	std::uint16_t formatTag;
-	std::uint16_t channels;
-	std::uint32_t samplesPerSec;
-	std::uint32_t avgBytesPerSec;
-	std::uint16_t blockAlign;
-	std::uint16_t bitsPerSample;
-	std::uint16_t size;
-};
-#pragma pack(pop)
-
-struct F4MP_WAVEHDR
-{
-	char*          data;
-	unsigned long  bufferLength;
-	unsigned long  bytesRecorded;
-	std::uintptr_t user;
-	unsigned long  flags;
-	unsigned long  loops;
-	F4MP_WAVEHDR*  next;
-	std::uintptr_t reserved;
-};
-
-#pragma pack(push, 4)
-struct F4MP_WAVEOUTCAPSW
-{
-	std::uint16_t mid;
-	std::uint16_t pid;
-	unsigned int  driverVersion;
-	char16_t      name[32];
-	unsigned long formats;
-	std::uint16_t channels;
-	std::uint16_t reserved;
-	unsigned long support;
-};
-#pragma pack(pop)
-
-__declspec(dllimport) unsigned int __stdcall waveOutGetNumDevs();
-__declspec(dllimport) unsigned int __stdcall waveOutGetDevCapsW(std::uintptr_t a_device, F4MP_WAVEOUTCAPSW* a_caps, unsigned int a_size);
-__declspec(dllimport) unsigned int __stdcall waveOutOpen(void** a_device, unsigned int a_deviceId, const F4MP_WAVEFORMATEX* a_format, std::uintptr_t a_callback, std::uintptr_t a_instance, unsigned long a_flags);
-__declspec(dllimport) unsigned int __stdcall waveOutPrepareHeader(void* a_device, F4MP_WAVEHDR* a_header, unsigned int a_size);
-__declspec(dllimport) unsigned int __stdcall waveOutUnprepareHeader(void* a_device, F4MP_WAVEHDR* a_header, unsigned int a_size);
-__declspec(dllimport) unsigned int __stdcall waveOutWrite(void* a_device, F4MP_WAVEHDR* a_header, unsigned int a_size);
-__declspec(dllimport) unsigned int __stdcall waveOutReset(void* a_device);
-__declspec(dllimport) unsigned int __stdcall waveOutClose(void* a_device);
-}
 
 namespace Voice
 {
@@ -68,55 +22,58 @@ namespace Voice
 	{
 		using Clock = std::chrono::steady_clock;
 		using VoiceGate::Mic;
+		using namespace std::chrono_literals;
 
-		constexpr std::uint32_t SAMPLE_RATE = 24000;  // Steam resamples to whatever we ask for
-		constexpr unsigned int  WAVE_MAPPER = 0xFFFFFFFF;
-		constexpr unsigned long WHDR_DONE = 0x1;
-		constexpr auto          JITTER_BUFFER = 80ms;  // silence played before a speaker starts
-		constexpr std::size_t   LEAD_SAMPLES = static_cast<std::size_t>(SAMPLE_RATE * JITTER_BUFFER / 1s);
-		constexpr std::size_t   MAX_QUEUED = 64;       // buffers per speaker; more means we're far behind
-		constexpr std::size_t   MAX_SPARE = 32;        // played buffers kept for the next pieces
-		constexpr float         FULL_VOLUME_METERS = 8.0f;
 		constexpr float         UNITS_TO_METERS = 0.0142875f;
+		constexpr float         MOUTH_HEIGHT = 105.0f;  // above a stand-in's feet
 		constexpr std::uint32_t LOOPBACK_ID = 0xFFFFFFFF;
+		constexpr float         INAUDIBLE = 0.02f;
+		constexpr auto          HEARD_FOR = 1500ms;  // after the last of a friend's pieces their place is still followed: what plays, and the radio's end
+		constexpr auto          SHOWN_FOR = 500ms;   // and their name shown, over the pauses in a sentence
+		constexpr float         TALKING_DB = -50.0f;
 
-		struct Buffer
+		// A friend whose voice we have heard.
+		struct Friend
 		{
-			F4MP_WAVEHDR              header{};
-			std::vector<std::int16_t> samples;
+			Clock::time_point lastPiece{};
+			Clock::time_point lastSpeech{};  // the last of them that was more than their room
+			Clock::time_point nextWall{};
+			VoicePlace::Radio radio;
+			VoiceSound::Place place;
 		};
 
-		struct Speaker
+		// The dev channel's made voice (Say), instead of one over the wire.
+		struct Made
 		{
-			void*                               device = nullptr;
-			std::deque<std::unique_ptr<Buffer>> queued;
-			Clock::time_point                   lastHeard{};
-			Clock::time_point                   lastPlayed{};  // when the device last finished a piece, or was given the first
+			std::uint32_t     id = 0;
+			Clock::time_point next{};
+			Clock::time_point until{};
+			std::uint32_t     at = 0;  // samples so far
 		};
 
 		Mic                                    mic = Mic::kOff;
 		bool                                   mayTalkNow = false;
+		bool                                   sending = false;  // what we say goes out now: not while the open mic's gate is closed
 		VoiceLevel::Meter                      meter;  // this press's level
+		VoiceMicGate::Gate                     gate;   // the open mic's
 		Clock::time_point                      stoppedAt{};  // when the tail began
 		Clock::time_point                      askedAt{};    // when Steam was last asked for our voice
 		bool                                   forceTalk = false;
 		bool                                   loopback = false;
 		bool                                   micTest = false;
 		bool                                   meterAlone = false;
-		std::map<std::uint32_t, Speaker>       speakers;
-		std::vector<std::unique_ptr<Buffer>>   spare;  // a friend talking sends a piece every frame or two
+		std::map<std::uint32_t, Friend>        friends;
+		std::optional<Made>                    made;
 		std::vector<std::vector<std::uint8_t>> outgoing;
 		std::vector<std::uint8_t>              captureBuffer(8192);
-		std::vector<std::int16_t>              pcmBuffer(SAMPLE_RATE);  // one second
-		const std::vector<std::int16_t>        silence(LEAD_SAMPLES);
-		const std::vector<std::int16_t>        longSilence(LEAD_SAMPLES * 2);
-		std::uint32_t                          underruns = 0;  // a friend's voice that ran out mid-speech (VoiceRamp::Underrun)
+		std::vector<std::int16_t>              pcmBuffer(VoiceSound::SAMPLE_RATE);  // one second
+		VoiceOutput::Counts                    noted;  // what ClickWatch and the log have been told
 
 		std::uint64_t bytesSent = 0;
 		std::uint64_t bytesHeard = 0;
-		std::uint32_t buffersPlayed = 0;
 		std::uint32_t tooFar = 0;
 		std::uint32_t decodeErrors = 0;
+		std::uint32_t wallLooks = 0;
 		int           lastResult = -1;
 
 		const SteamApi::Api* VoiceApi()
@@ -137,185 +94,190 @@ namespace Voice
 			return { 0, cell->worldSpace ? cell->worldSpace->GetFormID() : 0 };
 		}
 
-		// 1 up close, fading to 0 at the range; 0 when they're somewhere else.
-		float VolumeFor(std::uint32_t a_id)
+		// Whether something that dulls a voice stands between two points, by the engine's own pick through the cell's physics (as
+		// Party's SurfaceAlong and SafeSpots' Ray). People, our own body and loose things are passed through. Nothing: the frame's time for
+		// picks is used up, and it is not known now.
+		std::optional<bool> Walled(RE::TESObjectCELL* a_cell, const RE::NiPoint3& a_from, const RE::NiPoint3& a_to)
 		{
-			const float range = Config::Get().voiceRange;
-			if (a_id == LOOPBACK_ID || range <= 0.0f) {
-				return 1.0f;
+			const auto  line = a_to - a_from;
+			const float length = line.Length();
+			float       start = 0.0f;
+			for (int passed = 0; passed < 8 && start < length; ++passed) {
+				RE::bhkPickData pick;
+				pick.SetStartEnd(a_from + line * (start / length), a_to);
+				static_cast<void>(a_cell->Pick(pick));  // what it hit is read from the result below
+				if (pick.pickFailed) {
+					return std::nullopt;
+				}
+				if (!pick.HasHit()) {
+					return false;
+				}
+				if (VoicePlace::Dulls(static_cast<std::uint32_t>(pick.result.hitBodyInfo.shapeCollisionFilterInfo.val().GetCollisionLayer()))) {
+					return true;
+				}
+				const float fraction = pick.GetHitFraction();
+				if (!std::isfinite(fraction)) {
+					return std::nullopt;
+				}
+				start += std::clamp(fraction, 0.0f, 1.0f) * (length - start) + 2.0f;
 			}
+			return false;
+		}
+
+		// How much of a wall there is between the camera and a friend's mouth: one ray, and two more beside it when that one is stopped.
+		std::optional<float> WallTo(RE::TESObjectCELL* a_cell, const RE::NiPoint3& a_ear, const RE::NiPoint3& a_mouth)
+		{
+			const float flat = std::hypot(a_mouth.x - a_ear.x, a_mouth.y - a_ear.y);
+			const auto  middle = Walled(a_cell, a_ear, a_mouth);
+			if (!middle || !*middle || flat < 1.0f) {
+				return middle ? std::optional{ *middle ? 1.0f : 0.0f } : std::nullopt;
+			}
+			const RE::NiPoint3 aside{ (a_mouth.y - a_ear.y) / flat * VoicePlace::WALL_SIDES, (a_ear.x - a_mouth.x) / flat * VoicePlace::WALL_SIDES, 0.0f };
+			const auto         left = Walled(a_cell, a_ear, a_mouth - aside);
+			const auto         right = left ? Walled(a_cell, a_ear, a_mouth + aside) : std::nullopt;
+			return right ? std::optional{ VoicePlace::WallOf(true, *left, *right) } : std::nullopt;
+		}
+
+		// Where a friend is heard from now. a_look: whether to look for a wall too, when it is time.
+		void Follow(std::uint32_t a_id, Friend& a_friend, Clock::time_point a_now, bool a_look)
+		{
+			const auto& config = Config::Get();
+			auto&       place = a_friend.place;
+			const float volume = static_cast<float>(config.voiceVolume) / 100.0f;
+			if (a_id == LOOPBACK_ID || config.voiceRange <= 0.0f) {
+				place = { .volume = volume };
+				return;
+			}
+			place.volume = volume;
 			const auto player = RE::PlayerCharacter::GetSingleton();
-			if (!player || !player->GetParentCell()) {
-				return 0.0f;
+			const auto cell = player ? player->GetParentCell() : nullptr;
+			if (!cell || Hud::LoadingScreenUp()) {
+				return;  // we are nowhere: as they were heard before
 			}
 			const auto state = RemotePlayers::LastStateOf(a_id);
-			if (!state || SpaceOf(player) != std::pair{ state->cell, state->worldspace }) {
-				return 0.0f;
-			}
-			const RE::NiPoint3 position{ state->x, state->y, state->z };
-			const float        meters = player->data.location.GetDistance(position) * UNITS_TO_METERS;
-			if (meters <= FULL_VOLUME_METERS) {
-				return 1.0f;
-			}
-			return std::clamp(1.0f - (meters - FULL_VOLUME_METERS) / (std::max)(range - FULL_VOLUME_METERS, 1.0f), 0.0f, 1.0f);
-		}
-
-		std::vector<std::string> OutputNames()
-		{
-			std::vector<std::string> names;
-			const auto               count = waveOutGetNumDevs();
-			for (unsigned int i = 0; i < count; ++i) {
-				F4MP_WAVEOUTCAPSW caps{};
-				if (waveOutGetDevCapsW(i, &caps, sizeof(caps)) == 0) {
-					names.push_back(VoiceSteps::Utf8(std::u16string_view{ caps.name, std::char_traits<char16_t>::length(caps.name) }));
+			const bool here = state && SpaceOf(player) == std::pair{ state->cell, state->worldspace };
+			place.nearby = 0.0f;
+			if (here) {
+				// Their stand-in is where we see them; their latest state is a moment ahead of it.
+				const auto   standIn = RemotePlayers::ActorIdOf(a_id);
+				const auto   actor = standIn ? SaveGuard::LookUp<RE::Actor>(standIn) : nullptr;
+				RE::NiPoint3 mouth = actor && actor->GetParentCell() ? actor->data.location : RE::NiPoint3{ state->x, state->y, state->z };
+				place.nearby = VoicePlace::Nearby(player->data.location.GetDistance(mouth) * UNITS_TO_METERS, config.voiceRange);
+				mouth.z += MOUTH_HEIGHT;
+				const auto look = Party::LookNow(player);
+				const auto bearing = VoicePlace::BearingOf({ look.from.x, look.from.y, look.from.z }, { look.direction.x, look.direction.y, look.direction.z }, { mouth.x, mouth.y, mouth.z });
+				place.side = bearing.side;
+				place.behind = bearing.behind;
+				if (a_look && a_now >= a_friend.nextWall && place.nearby > INAUDIBLE && cell->IsAttached()) {
+					a_friend.nextWall = a_now + VoicePlace::WALL_EVERY;
+					++wallLooks;
+					place.wall = WallTo(cell, { look.from.x, look.from.y, look.from.z }, mouth).value_or(place.wall);
 				}
 			}
-			return names;
+			place.radio = config.voiceRadio && a_friend.radio.Update(here, place.nearby, a_now) ? 1.0f : 0.0f;
 		}
 
-		// The device the ini names, or the system's default if it isn't there (unplugged, say).
-		unsigned int OutputDevice()
+		bool Audible(const VoiceSound::Place& a_place)
 		{
-			const auto& wanted = Config::Get().voiceOutput;
-			if (wanted.empty()) {
-				return WAVE_MAPPER;
-			}
-			const auto count = waveOutGetNumDevs();
-			for (unsigned int i = 0; i < count; ++i) {
-				F4MP_WAVEOUTCAPSW caps{};
-				if (waveOutGetDevCapsW(i, &caps, sizeof(caps)) == 0 && VoiceSteps::Utf8(std::u16string_view{ caps.name, std::char_traits<char16_t>::length(caps.name) }) == wanted) {
-					return i;
-				}
-			}
-			return WAVE_MAPPER;
+			return a_place.radio > 0.0f || a_place.nearby >= INAUDIBLE;
 		}
 
-		void Close(Speaker& a_speaker)
+		// A friend for the piece that came of them, at their place now. Nothing: they are too far away to be heard.
+		Friend* Hears(std::uint32_t a_id, Clock::time_point a_now)
 		{
-			if (!a_speaker.device) {
-				return;
-			}
-			waveOutReset(a_speaker.device);
-			for (auto& buffer : a_speaker.queued) {
-				waveOutUnprepareHeader(a_speaker.device, &buffer->header, sizeof(F4MP_WAVEHDR));
-			}
-			a_speaker.queued.clear();
-			waveOutClose(a_speaker.device);
-			a_speaker.device = nullptr;
-		}
-
-		// Frees buffers the device has finished playing.
-		void Recycle(Speaker& a_speaker)
-		{
-			while (!a_speaker.queued.empty() && (a_speaker.queued.front()->header.flags & WHDR_DONE) != 0) {
-				waveOutUnprepareHeader(a_speaker.device, &a_speaker.queued.front()->header, sizeof(F4MP_WAVEHDR));
-				if (spare.size() < MAX_SPARE) {
-					spare.push_back(std::move(a_speaker.queued.front()));
-				}
-				a_speaker.queued.pop_front();
-				a_speaker.lastPlayed = Clock::now();
-				++buffersPlayed;
-			}
-		}
-
-		bool Queue(Speaker& a_speaker, std::span<const std::int16_t> a_samples)
-		{
-			std::unique_ptr<Buffer> buffer;
-			if (spare.empty()) {
-				buffer = std::make_unique<Buffer>();
-			} else {
-				buffer = std::move(spare.back());
-				spare.pop_back();
-				buffer->header = {};
-			}
-			buffer->samples.assign(a_samples.begin(), a_samples.end());
-			buffer->header.data = reinterpret_cast<char*>(buffer->samples.data());
-			buffer->header.bufferLength = static_cast<unsigned long>(buffer->samples.size() * sizeof(std::int16_t));
-			if (waveOutPrepareHeader(a_speaker.device, &buffer->header, sizeof(F4MP_WAVEHDR)) != 0) {
-				return false;
-			}
-			if (waveOutWrite(a_speaker.device, &buffer->header, sizeof(F4MP_WAVEHDR)) != 0) {
-				waveOutUnprepareHeader(a_speaker.device, &buffer->header, sizeof(F4MP_WAVEHDR));
-				return false;
-			}
-			a_speaker.queued.push_back(std::move(buffer));
-			return true;
-		}
-
-		void Play(std::uint32_t a_id, std::span<const std::uint8_t> a_compressed)
-		{
-			const auto api = VoiceApi();
-			if (!api) {
-				return;
-			}
-			const float volume = VolumeFor(a_id);
-			if (volume < 0.02f) {
+			auto& heard = friends[a_id];
+			Follow(a_id, heard, a_now, heard.lastPiece + HEARD_FOR < a_now);  // just begun: the wall is there from the first word
+			if (!Audible(heard.place)) {
 				++tooFar;
-				return;
+				return nullptr;
 			}
+			VoiceOutput::SetDevice(Config::Get().voiceOutput);
+			VoiceOutput::SetPlace(a_id, heard.place);
+			return &heard;
+		}
 
+		void Hear(std::uint32_t a_id, Friend& a_friend, std::span<const std::int16_t> a_samples, Clock::time_point a_now)
+		{
+			a_friend.lastPiece = a_now;
+			if (VoiceLevel::Dbfs(a_samples) >= TALKING_DB) {
+				a_friend.lastSpeech = a_now;
+			}
+			VoiceOutput::Push(a_id, a_samples);
+		}
+
+		// One of Steam's pieces, decoded into pcmBuffer. Empty: it can't be.
+		std::span<const std::int16_t> Decode(const SteamApi::Api& a_api, std::span<const std::uint8_t> a_compressed)
+		{
 			std::uint32_t written = 0;
-			const int     result = api->DecompressVoice(api->user, a_compressed.data(), static_cast<std::uint32_t>(a_compressed.size()),
-					pcmBuffer.data(), static_cast<std::uint32_t>(pcmBuffer.size() * sizeof(std::int16_t)), &written, SAMPLE_RATE);
+			const int     result = a_api.DecompressVoice(a_api.user, a_compressed.data(), static_cast<std::uint32_t>(a_compressed.size()),
+					pcmBuffer.data(), static_cast<std::uint32_t>(pcmBuffer.size() * sizeof(std::int16_t)), &written, VoiceSound::SAMPLE_RATE);
 			if (result != SteamApi::VOICE_OK || written < sizeof(std::int16_t)) {
 				++decodeErrors;
+				return {};
+			}
+			return VoiceSteps::Decoded(pcmBuffer, written);
+		}
+
+		// Everyone heard lately, each frame while there is anyone: where they are now.
+		void FollowAll(Clock::time_point a_now)
+		{
+			bool looked = false;  // one friend's wall a frame
+			for (auto& [id, heard] : friends) {
+				if (a_now - heard.lastPiece < HEARD_FOR) {
+					const auto next = heard.nextWall;
+					Follow(id, heard, a_now, !looked);
+					looked = looked || heard.nextWall != next;
+					VoiceOutput::SetPlace(id, heard.place);
+				}
+			}
+		}
+
+		bool AnyoneHeard(Clock::time_point a_now)
+		{
+			return std::ranges::any_of(friends, [&](const auto& a_entry) { return a_now - a_entry.second.lastPiece < HEARD_FOR; });
+		}
+
+		// What the playing thread counted, told to the click watch and the log from here.
+		void NoteCounts()
+		{
+			const auto now = VoiceOutput::Count();
+			if (now.starts > noted.starts) {
+				ClickWatch::Note(ClickRates::Source::kVoiceStart, now.starts - noted.starts);
+			}
+			if (now.underruns > noted.underruns) {
+				ClickWatch::Note(ClickRates::Source::kVoiceUnderrun, now.underruns - noted.underruns);
+			}
+			if (now.failed > noted.failed) {
+				REX::WARN("Voice: could not open an audio output");
+			}
+			if (now.stuck > noted.stuck) {
+				REX::INFO("Voice: the sound device stopped playing; opened again");
+			}
+			noted = now;
+		}
+
+		// 20 ms of a buzz with a voice's pitch, in syllables, as a friend's piece would come.
+		void SayNext(Clock::time_point a_now)
+		{
+			if (a_now >= made->until) {
+				made.reset();
 				return;
 			}
-			const auto  samples = VoiceSteps::Decoded(pcmBuffer, written);
-			const float gain = volume * static_cast<float>(Config::Get().voiceVolume) / 100.0f;
-			if (gain != 1.0f) {
-				for (auto& sample : samples) {
-					sample = VoiceSteps::Scaled(sample, gain);
+			if (a_now < made->next) {
+				return;
+			}
+			made->next = (std::max)(made->next + 20ms, a_now - 100ms);
+			std::array<std::int16_t, VoiceSound::Samples(20)> samples{};
+			for (auto& sample : samples) {
+				const float t = static_cast<float>(made->at++) / VoiceSound::RATE;
+				float       sum = 0.0f;
+				for (int h = 1; h <= 20; ++h) {
+					sum += std::sin(2.0f * std::numbers::pi_v<float> * 140.0f * static_cast<float>(h) * t) / static_cast<float>(h);
 				}
+				sample = static_cast<std::int16_t>(std::fmod(t, 0.24f) < 0.18f ? sum * 5000.0f : 0.0f);
 			}
-
-			auto&      speaker = speakers[a_id];
-			const auto now = Clock::now();
-			const bool heardBefore = speaker.lastHeard != Clock::time_point{};
-			const auto sinceLast = now - speaker.lastHeard;
-			speaker.lastHeard = now;
-			if (speaker.device) {
-				Recycle(speaker);
-				if (speaker.queued.empty()) {
-					speaker.lastPlayed = now;
-				} else if (VoiceRamp::Stuck(speaker.queued.size(), now - speaker.lastPlayed)) {
-					REX::INFO("Voice: the sound device stopped playing; opening one again");
-					Close(speaker);
-				}
-			}
-			if (!speaker.device) {
-				F4MP_WAVEFORMATEX format{};
-				format.formatTag = 1;  // PCM
-				format.channels = 1;
-				format.samplesPerSec = SAMPLE_RATE;
-				format.bitsPerSample = 16;
-				format.blockAlign = 2;
-				format.avgBytesPerSec = SAMPLE_RATE * 2;
-				if (waveOutOpen(&speaker.device, OutputDevice(), &format, 0, 0, 0) != 0) {
-					speaker.device = nullptr;
-					REX::WARN("Voice: could not open an audio output");
-					return;
-				}
-				speaker.lastPlayed = now;
-			}
-			if (speaker.queued.size() >= MAX_QUEUED) {
-				return;  // far behind (the game was paused); drop until it catches up
-			}
-			// Starting from silence: a little lead so the next pieces arrive before this one ends, and the piece faded in
-			// so it doesn't start with a click (VoiceRamp). After an underrun (the last piece ran out before this one
-			// came) the lead is twice as long, so a late connection doesn't starve the device piece after piece.
-			if (speaker.queued.empty()) {
-				const bool underrun = VoiceRamp::Underrun(true, heardBefore, sinceLast);
-				underruns += underrun;
-				ClickWatch::Note(ClickRates::Source::kVoiceStart);
-				if (underrun) {
-					ClickWatch::Note(ClickRates::Source::kVoiceUnderrun);
-				}
-				Queue(speaker, underrun ? longSilence : silence);
-				VoiceRamp::FadeIn(samples);
-			}
-			if (!Queue(speaker, samples)) {
-				Close(speaker);  // the device is gone; the next piece opens one
+			if (const auto heard = Hears(made->id, a_now)) {
+				Hear(made->id, *heard, samples, a_now);
 			}
 		}
 
@@ -325,6 +287,12 @@ namespace Voice
 		bool TalkKeyHeld()
 		{
 			return forceTalk || micTest || Config::Get().voiceOpenMic || TalkKeyDown();
+		}
+
+		// The open mic sends only what its gate lets through; the key, held, sends all.
+		bool Gated()
+		{
+			return Config::Get().voiceOpenMic && !forceTalk && !TalkKeyDown();
 		}
 
 		void Capture(const SteamApi::Api& a_api, bool a_mayTalk, bool a_inSession)
@@ -338,6 +306,7 @@ namespace Voice
 				a_api.SetInGameVoiceSpeaking(a_api.friends, a_api.GetSteamID(a_api.user), true);
 				mic = Mic::kOn;
 				meter.Start(now);
+				gate.Restart();
 				break;
 			case VoiceGate::Change::kStop:
 				// Steam still hands out the last bit of speech after this.
@@ -374,21 +343,34 @@ namespace Voice
 				return;
 			}
 			const std::span<const std::uint8_t> piece{ captureBuffer.data(), written };
-			if (mic == Mic::kOn) {
-				// Our own piece decoded only to measure it, for the push-to-talk HUD.
-				std::uint32_t decoded = 0;
-				if (a_api.DecompressVoice(a_api.user, piece.data(), static_cast<std::uint32_t>(piece.size()), pcmBuffer.data(), static_cast<std::uint32_t>(pcmBuffer.size() * sizeof(std::int16_t)), &decoded, SAMPLE_RATE) == SteamApi::VOICE_OK) {
-					meter.Piece(VoiceLevel::Dbfs(VoiceSteps::Decoded(pcmBuffer, decoded)), now);
-				} else {
-					++decodeErrors;
+			// Decoded to measure it (the talk icon, the open mic's gate), and for hearing ourselves.
+			const auto samples = Decode(a_api, piece);
+			if (mic == Mic::kOn && !samples.empty()) {
+				meter.Piece(VoiceLevel::Dbfs(samples), now);
+			}
+			const bool out = a_inSession && !micTest && RemotePlayers::Any();
+			const auto send = [&](std::span<const std::uint8_t> a_piece) {
+				if (out) {
+					outgoing.push_back(Protocol::Encode(Protocol::VoiceData{ 0, { a_piece.begin(), a_piece.end() } }, Protocol::MessageType::kVoice));
+					bytesSent += a_piece.size();
 				}
+			};
+			bool goes = true;
+			if (Gated()) {
+				const auto pieces = gate.Add(piece, samples, now);
+				for (const auto& one : pieces) {
+					send(one);
+				}
+				goes = sending = gate.OpenAt(now);
+			} else {
+				gate.Restart();
+				send(piece);
+				sending = mic == Mic::kOn;
 			}
-			if (a_inSession && !micTest && RemotePlayers::Any()) {
-				outgoing.push_back(Protocol::Encode(Protocol::VoiceData{ 0, { piece.begin(), piece.end() } }, Protocol::MessageType::kVoice));
-				bytesSent += written;
-			}
-			if (loopback || micTest) {
-				Play(LOOPBACK_ID, piece);
+			if ((loopback || micTest) && goes && !samples.empty()) {
+				if (const auto heard = Hears(LOOPBACK_ID, now)) {
+					Hear(LOOPBACK_ID, *heard, samples, now);
+				}
 			}
 		}
 	}
@@ -397,27 +379,28 @@ namespace Voice
 	{
 		const bool mayTalk = VoiceGate::MayTalk(Config::Get().voiceChat, a_inSession, RemotePlayers::Any(), loopback || micTest || meterAlone);
 		mayTalkNow = mayTalk;
-		const bool outputsOpen = std::ranges::any_of(speakers, [](const auto& a_entry) { return a_entry.second.device != nullptr; });
-		if (VoiceGate::Idle(mayTalk, mic, outputsOpen)) {
+		const auto now = Clock::now();
+		const bool heard = AnyoneHeard(now);
+		if (made) {
+			SayNext(now);
+		}
+		if (VoiceGate::Idle(mayTalk, mic, heard)) {
+			sending = false;
 			return;
 		}
-		const auto api = VoiceApi();
-		if (!api) {
-			return;
+		if (heard) {
+			FollowAll(now);
+			NoteCounts();
 		}
 		if (mayTalk || mic != Mic::kOff) {
-			Capture(*api, mayTalk, a_inSession);
-		}
-
-		// Close devices of players who stopped talking a while ago.
-		if (outputsOpen) {
-			const auto now = Clock::now();
-			for (auto& [id, speaker] : speakers) {
-				Recycle(speaker);
-				if (speaker.device && speaker.queued.empty() && now - speaker.lastHeard > 30s) {
-					Close(speaker);
-				}
+			if (const auto api = VoiceApi()) {
+				Capture(*api, mayTalk, a_inSession);
 			}
+		}
+		if (mic != Mic::kOn) {
+			sending = false;
+		} else if (Gated() && !gate.OpenAt(now)) {
+			sending = false;  // Steam gives nothing while nothing is said
 		}
 	}
 
@@ -432,15 +415,21 @@ namespace Voice
 			return;
 		}
 		bytesHeard += a_voice.data.size();
-		Play(a_voice.playerId, a_voice.data);
+		const auto api = VoiceApi();
+		const auto now = Clock::now();
+		const auto heard = api ? Hears(a_voice.playerId, now) : nullptr;
+		if (!heard) {
+			return;
+		}
+		if (const auto samples = Decode(*api, a_voice.data); !samples.empty()) {
+			Hear(a_voice.playerId, *heard, samples, now);
+		}
 	}
 
 	void OnPlayerLeft(std::uint32_t a_id)
 	{
-		if (const auto it = speakers.find(a_id); it != speakers.end()) {
-			Close(it->second);
-			speakers.erase(it);
-		}
+		friends.erase(a_id);
+		VoiceOutput::Drop(a_id);
 	}
 
 	void Reset()
@@ -453,17 +442,28 @@ namespace Voice
 			mic = Mic::kTail;
 			stoppedAt = Clock::now();
 		}
-		for (auto& [id, speaker] : speakers) {
-			Close(speaker);
-		}
-		speakers.clear();
-		spare.clear();
+		sending = false;
+		made.reset();
+		friends.clear();
+		VoiceOutput::Close();
 		outgoing.clear();
+	}
+
+	std::vector<Speaker> Speakers()
+	{
+		std::vector<Speaker> speakers;
+		const auto           now = Clock::now();
+		for (const auto& [id, heard] : friends) {
+			if (id != LOOPBACK_ID && now - heard.lastSpeech < SHOWN_FOR && Audible(heard.place)) {
+				speakers.push_back({ id, heard.place.radio > 0.0f });
+			}
+		}
+		return speakers;
 	}
 
 	Talk TalkState()
 	{
-		return { mayTalkNow, mic == Mic::kOn, meter.At(Clock::now()) };
+		return { mayTalkNow, sending, meter.At(Clock::now()) };
 	}
 
 	void SetMeterAlone(bool a_on)
@@ -488,14 +488,7 @@ namespace Voice
 
 	std::vector<std::string> Outputs()
 	{
-		return OutputNames();
-	}
-
-	void CloseOutputs()
-	{
-		for (auto& [id, speaker] : speakers) {
-			Close(speaker);
-		}
+		return VoiceOutput::Names();
 	}
 
 	void SetForceTalk(bool a_on)
@@ -508,13 +501,33 @@ namespace Voice
 		loopback = a_on;
 	}
 
+	bool Say(std::uint32_t a_id, std::chrono::milliseconds a_for)
+	{
+		if (a_id != 0 && !RemotePlayers::Has(a_id)) {
+			return false;
+		}
+		const auto now = Clock::now();
+		made = Made{ a_id != 0 ? a_id : LOOPBACK_ID, now, now + a_for, 0 };
+		return true;
+	}
+
 	std::string Describe()
 	{
-		std::size_t open = 0;
-		for (const auto& [id, speaker] : speakers) {
-			open += speaker.device != nullptr;
+		const auto  out = VoiceOutput::Count();
+		const auto  now = Clock::now();
+		std::string who;
+		for (const auto& level : VoiceOutput::Levels()) {
+			const auto it = friends.find(level.id);
+			if (it == friends.end() || now - it->second.lastPiece > 30s) {
+				continue;
+			}
+			const auto& place = it->second.place;
+			who += std::format(" {}: near={:.2f} side={:.2f} behind={:.2f} wall={:.1f} radio={:.0f} left={:.3f} right={:.3f};", level.id == LOOPBACK_ID ? "us" : std::format("player {}", level.id),
+				place.nearby, place.side, place.behind, place.wall, place.radio, level.left, level.right);
 		}
-		return std::format("voice: available={} recording={} tail={} loopback={} sent={} heard={} played={} tooFar={} decodeErrors={} underruns={} devices={} last={} press: {}",
-			VoiceApi() != nullptr, mic == Mic::kOn, mic == Mic::kTail, loopback, bytesSent, bytesHeard, buffersPlayed, tooFar, decodeErrors, underruns, open, lastResult, meter.Describe());
+		return std::format("voice: available={} recording={} tail={} loopback={} sent={} heard={} played={} tooFar={} decodeErrors={} underruns={} devices={} last={} press: {} gate: sending={} room={:.0f} opens={:.0f} openings={} out: "
+						   "starts={} skipped={} waiting={}ms starved={}/{}ms opened={} failed={} stuck={} walls={} who:{}",
+			VoiceApi() != nullptr, mic == Mic::kOn, mic == Mic::kTail, loopback, bytesSent, bytesHeard, out.blocks, tooFar, decodeErrors, out.underruns, out.open ? 1 : 0, lastResult, meter.Describe(), sending, gate.Room(),
+			gate.Opens(), gate.Openings(), out.starts, out.skipped, out.waitingMs, out.starved, out.starvedMs, out.opened, out.failed, out.stuck, wallLooks, who.empty() ? " nobody" : who);
 	}
 }

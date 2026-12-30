@@ -156,7 +156,7 @@ namespace UiSettingsRows
 	}
 
 	// clang-format off
-	inline constexpr std::array<Row, 67> ROWS{ {
+	inline constexpr std::array<Row, 68> ROWS{ {
 		// --- Settings: the player's own ---
 		{ "menu.friend_faces", "menu.friend_faces_what", "bFriendFaces", Page::kSeeing, Applies::kNextSession, ON_OFF },
 		{ "menu.grenade_in_hand", "menu.grenade_in_hand_what", "bGrenadeInHand", Page::kSeeing, Applies::kNow, ON_OFF },
@@ -174,6 +174,7 @@ namespace UiSettingsRows
 		{ "menu.open_mic", "menu.open_mic_what", "bVoiceOpenMic", Page::kVoice, Applies::kNow, ON_OFF },
 		{ "menu.voice_range", "menu.voice_range_what", "fVoiceRange", Page::kVoice, Applies::kNow, VOICE_RANGE, "menu.unit_meters", 1,
 			[](const Config::Settings& a_s) { return detail::Number(a_s.voiceRange); } },
+		{ "menu.voice_radio", "menu.voice_radio_what", "bVoiceRadio", Page::kVoice, Applies::kNow, ON_OFF },
 		{ "menu.voice_volume", "menu.voice_volume_what", "iVoiceVolume", Page::kVoice, Applies::kNow, VOICE_VOLUME, "menu.unit_percent", 1,
 			[](const Config::Settings& a_s) { return detail::Number(a_s.voiceVolume); } },
 		{ "menu.friend_radio", "menu.friend_radio_what", "iFriendRadioVolume", Page::kVoice, Applies::kNow, RADIO_VOLUME, "menu.unit_percent", 1,

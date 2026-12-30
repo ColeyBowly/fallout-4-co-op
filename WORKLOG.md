@@ -138,6 +138,22 @@ What was changed and decided in this project, newest first. Local only: nothing 
   character needs New pressed by hand; the party goes on.
 - The 53 new texts are translated into 12 languages by Claude; a native speaker should check them before release.
 
+### Voices from where friends stand
+- A friend's voice comes from their side of the camera, a little duller behind you and dull through a wall. Out of range (from about 52 m of 60)
+  or in another place they come over the Pip-Boy's radio, with a short breath of noise at its start and end (`bVoiceRadio`, on).
+- Open mic sends only what is said: it learns the room's noise by itself and keeps the 200 ms before a word. Still off by default.
+- The names of friends you hear talking show at the left edge, with their compass mark, and waves when it is the radio.
+- Decided: voices play on a thread of their own, on one output. Turning your head is heard sooner, and a stutter no longer tears a voice.
+- Decided: the stand-in's mouth stays still. No safe way to move it was found.
+- Nothing on the wire changed, so an older version still hears and is heard.
+- Fixed on the way: with 50 ms handed to Windows ahead of time, the output ran dry some 15 to 30 times a second in the game, which would have crackled. A
+  program of its own never showed it. With 80 ms it ran dry not once.
+- Tested with two real games on one PC, silent, with a buzz made in code as the friend's voice: the side as the camera turned, fading, radio on at
+  54 m and off at 40 m, the radio from another place, muffling with the vault's walls and machines in between, the name on the HUD. The first voice of a session
+  still stutters once.
+- Not tested: anyone really talking to anyone (both copies share a Steam account), open mic and mic test with a real microphone in the game (the
+  room was silent, so Steam gave nothing), and how any of it sounds.
+
 ### Next
 1. A session with a friend over Steam.
 2. Walk the vault from pod to lift with two players.

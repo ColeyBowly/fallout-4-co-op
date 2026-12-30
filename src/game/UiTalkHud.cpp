@@ -1,9 +1,11 @@
 #include "game/UiTalkHud.h"
 
 #include "Config.h"
+#include "game/Compass.h"
 #include "game/Equipment.h"
 #include "game/Hud.h"
 #include "game/OpenMenus.h"
+#include "game/RemotePlayers.h"
 #include "game/UiPanel.h"
 #include "game/Voice.h"
 #include "net/Session.h"
@@ -14,6 +16,7 @@
 #include <format>
 #include <mutex>
 #include <optional>
+#include <vector>
 
 namespace UiTalkHud
 {
@@ -26,12 +29,22 @@ namespace UiTalkHud
 		constexpr const char* MOVIE = "Interface/F4Multiplayer/TalkHud.swf";
 		constexpr auto        SHOW_EVERY = std::chrono::seconds(2);  // the engine rebuilds menus after a load: asked again, not at once
 
+		struct Speaker
+		{
+			std::string   name;
+			std::uint32_t color = 0;  // and shape: their mark, as on the compass
+			int           shape = 0;
+			bool          radio = false;
+			bool          operator==(const Speaker&) const = default;
+		};
+
 		struct State
 		{
 			bool              on = false;
 			VoiceLevel::Look  look;
 			std::uint32_t     color = 0;
 			bool              powerArmor = false;  // its HUD's place for the icon, left of the usual one
+			std::vector<Speaker> speakers;         // the friends we hear talking
 			bool              operator==(const State&) const = default;
 		};
 
@@ -86,10 +99,33 @@ namespace UiTalkHud
 						} else {
 							REX::WARN("UiTalkHud: the movie has no SetState");
 						}
+						if (state->speakers != lastSpeakers) {
+							lastSpeakers = state->speakers;
+							SetSpeakers();
+						}
 					}
 				}
 				GameMenuBase::AdvanceMovie(a_timeDelta, a_time);
 			}
+
+		private:
+			// TalkHud.as's FIELDS for each, in its order.
+			void SetSpeakers()
+			{
+				GValue values;
+				uiMovie->CreateArray(&values);
+				for (const auto& speaker : lastSpeakers) {
+					values.PushBack(GValue(static_cast<double>(speaker.shape)));
+					values.PushBack(GValue(static_cast<double>(speaker.color)));
+					values.PushBack(GValue(speaker.name.c_str()));
+					values.PushBack(GValue(speaker.radio));
+				}
+				if (!menuObj.Invoke("SetSpeakers", nullptr, &values, 1)) {
+					REX::WARN("UiTalkHud: the movie has no SetSpeakers");
+				}
+			}
+
+			std::vector<Speaker> lastSpeakers;  // what this movie shows
 		};
 
 		RE::IMenu* Create(const RE::UIMessage&)
@@ -145,7 +181,10 @@ namespace UiTalkHud
 		}
 		// In power armor, its HUD's color and place, as the panel's; under the pause menu, which shows no power armor HUD, the usual ones.
 		const bool  powerArmor = Equipment::InPowerArmor(RE::PlayerCharacter::GetSingleton()) && !OpenMenus::Open(OpenMenus::Menu::kPause);
-		const State state{ talk.talking, talk.look, powerArmor ? UiPanel::POWER_ARMOR_COLOR : UiPanel::HudColor(), powerArmor };
+		State      state{ talk.talking, talk.look, powerArmor ? UiPanel::POWER_ARMOR_COLOR : UiPanel::HudColor(), powerArmor, {} };
+		for (const auto& speaker : Voice::Speakers()) {
+			state.speakers.push_back({ RemotePlayers::NameOf(speaker.id), Compass::MarkerColor(speaker.id), Compass::MarkerShape(speaker.id), speaker.radio });
+		}
 		if (state != lastState || fresh.exchange(false)) {
 			lastState = state;
 			std::scoped_lock l{ stateLock };
@@ -156,7 +195,7 @@ namespace UiTalkHud
 	std::string Describe()
 	{
 		const auto talk = Voice::TalkState();
-		return std::format("on={} mayTalk={} talking={} open={} applied={} noMovie={} inner={:.2f} outer={:.2f}", Config::Get().talkHud, talk.mayTalk, talk.talking, IsOpen(),
+		return std::format("on={} mayTalk={} talking={} speakers={} open={} applied={} noMovie={} inner={:.2f} outer={:.2f}", Config::Get().talkHud, talk.mayTalk, talk.talking, lastState.speakers.size(), IsOpen(),
 			applied.load(), noMovie.load(), talk.look.inner, talk.look.outer);
 	}
 }

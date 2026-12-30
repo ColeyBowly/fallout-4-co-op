@@ -1961,7 +1961,6 @@ namespace UiPages
 									   auto& s = Config::Mutable();
 									   s.voiceOutput = VoiceSteps::NextOutput(Voice::Outputs(), s.voiceOutput);
 									   Config::Write("sVoiceOutput", s.voiceOutput);
-									   Voice::CloseOutputs();
 									   again();
 								   },
 					inPanel ? Text::Get("menu.voice_output_what") : std::string{} });

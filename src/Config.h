@@ -184,11 +184,12 @@ namespace Config
 
 		// Proximity voice chat through Steam: hold keyVoice to talk (or always, with an open mic).
 		// You hear a friend at full volume within 8 m, fading out at voiceRange meters (0 = you hear
-		// everyone, wherever they are). Only incoming voices use it.
+		// everyone, wherever they are); past it or in another place as a radio call, with voiceRadio. Only incoming voices use them.
 		bool          voiceChat = true;
 		bool          voiceOpenMic = false;
 		std::uint32_t keyVoice = 0x05;  // mouse side button (back)
 		float         voiceRange = 60.0f;
+		bool          voiceRadio = true;
 		std::uint32_t voiceVolume = 100;  // percent, friends' voices
 		std::uint32_t friendRadioVolume = 50;  // percent, the radios and holotapes on friends' Pip-Boys (0: none is heard)
 		std::string   voiceOutput;        // the device they play on, by name; "" = the system's default

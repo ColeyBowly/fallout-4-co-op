@@ -36,10 +36,18 @@ TEST("VoiceRamp: a piece shorter than the ramp is faded over its own length")
 	CHECK(none.empty());
 }
 
-TEST("VoiceRamp: an empty queue soon after the last piece is an underrun, not a new sentence")
+TEST("VoiceRamp: the last piece before silence sinks to it, the rest of it untouched")
 {
-	CHECK(VoiceRamp::Underrun(true, true, 40ms));
-	CHECK(!VoiceRamp::Underrun(false, true, 40ms));  // still playing
-	CHECK(!VoiceRamp::Underrun(true, false, 40ms));  // the first piece we hear of them
-	CHECK(!VoiceRamp::Underrun(true, true, 5s));     // they stopped talking, and start again
+	std::vector<std::int16_t> piece(800, -20000);
+	VoiceRamp::FadeOut(piece);
+	CHECK(piece.back() == 0);
+	CHECK(piece[800 - VoiceRamp::RAMP_SAMPLES - 1] == -20000);
+	for (std::size_t i = 800 - VoiceRamp::RAMP_SAMPLES; i < piece.size(); ++i) {
+		CHECK(piece[i] >= piece[i - 1]);
+		CHECK(std::abs(piece[i] - piece[i - 1]) <= 20000 / static_cast<int>(VoiceRamp::RAMP_SAMPLES) + 1);
+	}
+	std::vector<std::int16_t> few(10, 1000);
+	VoiceRamp::FadeOut(few);
+	CHECK(few[0] == 900);
+	CHECK(few[9] == 0);
 }

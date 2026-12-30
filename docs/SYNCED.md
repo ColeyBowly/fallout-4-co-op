@@ -38,7 +38,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | VATS | Partly | VATS runs in real time in a session, so friends don't stand frozen. The host can keep the game's slow motion, or slow everyone together while anyone is in VATS. VATS never picks a friend (your own `bVatsSkipsFriends`), nor a friend's companion such as Dogmeat unless it turns on you (your own `bVatsSkipsFriendsCompanions`). |
 | Emotes (F2 to F4) | Synced | Point, cheer, clap. Not in power armor. |
 | Ping (F8) | Synced | An enemy, an item, a friend or a spot, in the world and on everyone's compass for 15 seconds: look here, enemy here or going here. Tap a friend's mark to say you're on your way. |
-| Voice chat | Synced | Steam voice, full volume up close and fading with distance. |
+| Voice chat | Synced | Steam voice, from where the friend stands: louder the closer, to their side, dull through a wall. Too far away or in another place, they come over the Pip-Boy's radio (your own `bVoiceRadio`, on by default). Their name shows while you hear them. Their mouth doesn't move. |
 | Sitting and lying down | Partly | Chairs, couches, benches, stools, beds and sleeping bags show. At a workbench, a terminal, a cooking or chemistry station or a work spot, a friend just stands. In a vertibird a friend sits in a seat of it. NPCs a friend's game runs sit and lie in the same kinds of furniture. |
 | Lockpicking, hacking, looting, talking, crafting | Not yet | No animation: a friend just stands there, and their tag says "[in a menu]". In the Pip-Boy their tag says "[Pip-Boy]" and they glance at their wrist now and then. |
 | Pip-Boy light | Synced | |

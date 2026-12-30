@@ -8027,10 +8027,33 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   the timer, to disassemble.
 - Voice (src/game/Voice.cpp): `ISteamUser::StartVoiceRecording`/`GetVoice` (compressed) while the
   push-to-talk key is held, sent unreliably (server budget 16 KB/s per player). Receivers run
-  `DecompressVoice` at 24 kHz, scale the samples by distance to the speaker's stand-in (full within
-  8 m, silent beyond `fVoiceRange` or in another cell/worldspace) and queue them on one winmm
-  `waveOut` device per speaker, with 80 ms of silence first when it was idle.
+  `DecompressVoice` at 24 kHz and hand the samples to a thread of ours (src/game/VoiceOutput.cpp), which mixes
+  everyone talking 10 ms at a time into one stereo winmm `waveOut` device, 80 ms ahead of it (with 50, the device ran dry in the game, though not in a program of its own); the game's thread only says
+  each frame where each friend is, so a turn of the head is heard within about 90 ms (and what Windows adds), a long frame
+  tears nothing and opening a device holds nothing up. The wire is as it was: all of this is the hearer's.
   `SetInGameVoiceSpeaking` tells Steam's own chat to mute the mic while we record.
+  - Place (src/game/VoicePlace.h, game-free): loudness by distance to the speaker's stand-in (full within 8 m, gone at
+    `fVoiceRange`), the side and whether it is behind from the camera's look (`Party::LookNow`). The sound of it
+    (src/game/VoiceSound.h, game-free): constant-power pan at most 70 % to a side, so the far ear is 12 dB down and never
+    silent; straight behind 2 dB quieter with the top off above 5 kHz. Every value glides sample by sample (30 ms).
+  - Walls: the engine's pick (`TESObjectCELL::Pick`, as pings and crawling use) from the camera to the stand-in's mouth, at
+    most every 250 ms a friend and one friend a frame, passing what is not a building, door, glass or ground by its collision
+    layer (8 at most). When it is stopped, one more to half a meter each side: both stopped is a wall, one is half of one (a
+    post, a corner). A wall is 3 dB quieter with the top off above 1.1 kHz, gliding in over some 300 ms. A pick refused for this
+    frame (`pickFailed`) leaves it as it was.
+  - The radio (`bVoiceRadio`, on): a friend whose voice has faded to 15 % (52 m of 60), or in another cell or worldspace, is
+    heard as a Pip-Boy call: 450 to 2800 Hz, pressed into a limit of -14 dB, in the middle, with a breath of noise made in
+    code as it opens (60 ms) and closes (110 ms, 250 ms after their last word). Their own voice comes back at 35 % (42 m), and
+    neither sooner than 1.5 s after the last change; the two cross in some 300 ms. Off: silence there, as before.
+    `fVoiceRange` = 0: everyone, everywhere, plain, with none of the above.
+  - Pieces are held until there are 80 ms of them (160 ms after one came late), or 100 ms longer when no more come, a word shorter than that; a voice starts, ends and runs dry in 4 ms fades. More than
+    180 ms behind, its silent 10 ms are passed over; more than 1 s behind (our game stood still), it goes on from the newest.
+  - Open mic (`bVoiceOpenMic`, off): src/game/VoiceMicGate.h lets out only what is said. Each piece is decoded and measured in 10 ms parts;
+    the room is the quietest of them in the last 3 to 4 s, 12 dB over it for 20 ms opens the gate (between -55 and
+    -30 dB) and 400 ms with nothing closes it. The last 200 ms of pieces before it opened go out first, whole and in order,
+    so a word keeps its beginning. The talk key, held, sends everything.
+  - Who is talking: `Voice::Speakers`, shown by the push-to-talk HUD (docs/FLASH.md). A stand-in's mouth doesn't move: the plugin has
+    no known safe call for lip movement without a voice file (a line's `.lip` goes with its recording), so it was left out.
 - Map (src/game/MapShare.cpp): map markers are persistent references with `ExtraMapMarker`. Its
   `MapMarkerData` isn't in CommonLibF4: a TESFullName (name at +0x08), then a flags byte at +0x10
   (1 = on the map, 2 = can fast travel). We list the markers once, poll their flags every 2 s and
@@ -11080,7 +11103,7 @@ any row of src/game/TerminalRules.h, set only near its terminal and by its race 
 - `tools/devctl.ps1`: dev channel (needs `bDevChannel = true`). `help` lists the commands.
 - `tools/crossovermac.sh`: both of the above for the game under CrossOver on a Mac (docs/misc/MAC.md).
 - Dev commands for the party: `party [list|pick|go|ping]`, `forms <type> [text]`, `edid <form>`,
-  `voice [talk|loop on|off]` (record without the key; hear yourself), `markers [name]` (map
+  `voice [talk|loop on|off]` (record without the key; hear yourself), `voice say <seconds> [player]` (a made buzz from where that friend is, with no microphone; the answer has each voice's place and how loud each ear hears it before the volume), `markers [name]` (map
   markers and their flags), `idles <text>` (idle animations by editor ID, event or file),
   `dialogue` (the conversation the player is in), `npcvoice <actor>` (an actor's current line), `voiceline <actor> [info response voiceType [flags [priority]]]` (the recording an actor is saying as we report it, with the engine's own voice file for it; or a recording played at an actor as a friend's line is),
   `topics <npc>` / `say <ref> <topic>` (an NPC's dialogue lines; make it say one), `named <type> <text>` (forms by name, with keywords), `menu <name>

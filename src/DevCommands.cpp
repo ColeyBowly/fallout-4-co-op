@@ -6410,14 +6410,24 @@ namespace DevCommands
 			return std::format("{} markers: {}", total, result);
 		}
 
-		// voice [talk|loop on|off]: record without the key, or hear our own voice.
+		// voice [talk|loop on|off]: record without the key, or hear our own voice. voice say <seconds> [player]: a made voice from there.
 		std::string VoiceCommand(std::string_view a_args)
 		{
 			const auto args = SplitArgs(a_args);
 			if (args.size() == 2 && (args[0] == "talk" || args[0] == "loop")) {
 				(args[0] == "talk" ? Voice::SetForceTalk : Voice::SetLoopback)(args[1] == "on");
+			} else if ((args.size() == 2 || args.size() == 3) && args[0] == "say") {
+				const auto number = [](std::string_view a_text) {
+					std::uint32_t value = 0;
+					return std::from_chars(a_text.data(), a_text.data() + a_text.size(), value).ec == std::errc{} ? std::optional{ value } : std::nullopt;
+				};
+				const auto seconds = number(args[1]);
+				const auto player = args.size() == 3 ? number(args[2]) : std::optional{ 0u };
+				if (!seconds || !player || !Voice::Say(*player, std::chrono::seconds{ (std::min)(*seconds, 600u) })) {
+					return "error: usage: voice say <seconds> [player], a player of this session";
+				}
 			} else if (!args.empty()) {
-				return "error: usage: voice [talk|loop on|off]";
+				return "error: usage: voice [talk|loop on|off] | say <seconds> [player]";
 			}
 			return Voice::Describe();
 		}

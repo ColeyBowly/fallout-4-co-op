@@ -205,8 +205,10 @@ changes nothing yet.
 Then, in the panel, *Password* (for hosting or joining), and *Session options*. The developer HUD (`bDeveloperHud`) is a
 row of About, by *Write a bug report*, since it is a tool for testing, not for play.
 
-The *Voice* page, the first of Settings, also has *Voice volume* (`iVoiceVolume`, in steps of percent), *Friends' radios*
-(`iFriendRadioVolume`: the radios and holotapes on friends' Pip-Boys, off to 100 percent), *Talk icon* (`bTalkHud`),
+The *Voice* page, the first of Settings, also has *Radio when far* (`bVoiceRadio`, on: a friend past the hearing range or in
+another place is heard over the Pip-Boy's radio instead of not at all), *Voice volume* (`iVoiceVolume`, in steps of percent), *Friends' radios*
+(`iFriendRadioVolume`: the radios and holotapes on friends' Pip-Boys, off to 100 percent), *Talk icon* (`bTalkHud`, with
+the names of friends you hear talking),
 *Output device* (`sVoiceOutput`, the system's default and then each device by name, a press moving to the next) and, in
 the panel, *Mic test*. The mic test plays you back and shows your level above the rows, sending nothing to friends, and
 stops when the page closes. With voice chat off, the page's other rows but *Friends' radios* and *Spoken lines* are greyed out and do nothing. The microphone

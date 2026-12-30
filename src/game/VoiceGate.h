@@ -51,10 +51,10 @@ namespace VoiceGate
 	}
 
 	// Nothing to do this frame: nobody could hear us (so the talk key needn't even be read), Steam holds
-	// nothing of ours, and no friend's voice has an output open (nothing to free or close).
-	constexpr bool Idle(bool a_mayTalk, Mic a_mic, bool a_outputsOpen)
+	// nothing of ours, and no friend was heard just now (nobody's voice to move).
+	constexpr bool Idle(bool a_mayTalk, Mic a_mic, bool a_friendHeard)
 	{
-		return !a_mayTalk && a_mic == Mic::kOff && !a_outputsOpen;
+		return !a_mayTalk && a_mic == Mic::kOff && !a_friendHeard;
 	}
 
 	// What the microphone does when we are (a_talk) or are not talking. Talking again during the tail
