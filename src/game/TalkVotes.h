@@ -26,6 +26,56 @@ namespace TalkVotes
 	// The game's own keys for the choices (DialogueMenu.swf): Down, Right, Left and Up, in the choices' order.
 	inline constexpr std::array<std::uint32_t, Protocol::TALK_CHOICES> KEYS{ 0x28, 0x27, 0x25, 0x26 };
 
+	// A controller's directional pad, the same way round: the choice of a button by its XInput number (up 1, down 2, left 4,
+	// right 8), with or without the 0x10000 the control map writes them with. Nothing for any other button.
+	[[nodiscard]] constexpr std::optional<std::size_t> PadChoice(std::uint32_t a_button)
+	{
+		switch (a_button & ~0x10000u) {
+		case 0x2:
+			return 0;
+		case 0x8:
+			return 1;
+		case 0x4:
+			return 2;
+		case 0x1:
+			return 3;
+		default:
+			return std::nullopt;
+		}
+	}
+
+	// Whose a press of the directional pad is: ours when it goes down while a friend beside us has choices up, and then until it
+	// is let go, so the game never sees half of one. One that began as the game's stays the game's.
+	class PadPress
+	{
+	public:
+		struct Taken
+		{
+			bool                       ours = false;
+			std::optional<std::size_t> choice;  // it went down now: this one is suggested
+		};
+		[[nodiscard]] Taken Look(std::uint32_t a_button, bool a_down, bool a_first, bool a_watching)
+		{
+			const auto choice = PadChoice(a_button);
+			if (!choice) {
+				return {};
+			}
+			auto& ours = held[*choice];
+			if (a_down && a_first) {
+				ours = a_watching;
+				return { ours, ours ? choice : std::nullopt };
+			}
+			const bool was = ours;
+			if (!a_down) {
+				ours = false;
+			}
+			return { was, std::nullopt };
+		}
+
+	private:
+		std::array<bool, Protocol::TALK_CHOICES> held{};
+	};
+
 	class Board
 	{
 	public:

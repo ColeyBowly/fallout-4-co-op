@@ -46,6 +46,26 @@ TEST("open menus: each menu is known by the game's own name (in any case), and i
 	CHECK(book.Open(kWorkshop));
 }
 
+TEST("open menus: the arrow keys and the directional pad belong to any menu that is up, the favorites too, but not to a fade")
+{
+	for (std::size_t i = 0; i < OpenMenus::NAMES.size(); ++i) {
+		Book book;
+		CHECK(!book.TakesDirections());
+		book.Seen(OpenMenus::NAMES[i], true);
+		const auto menu = static_cast<OpenMenus::Menu>(i);
+		CHECK(book.TakesDirections() == (menu != kFader && menu != kVignette));
+		book.Seen(OpenMenus::NAMES[i], false);
+		CHECK(!book.TakesDirections());
+	}
+	Book book;
+	book.Seen("FavoritesMenu", true);
+	CHECK(book.TakesDirections());
+	book.Seen("favoritesmenu", false);
+	CHECK(!book.TakesDirections());
+	book.Seen("HUDMenu", true);  // always up
+	CHECK(!book.TakesDirections());
+}
+
 TEST("open menus: a scrapping session in the workshop, with its prompts and the HUD around it, leaves the workshop closed when it closes")
 {
 	Book book;

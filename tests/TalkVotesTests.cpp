@@ -84,6 +84,34 @@ TEST("talk votes: the choice's own key again takes the suggestion back, and a ke
 	CHECK(!board.Press(1, 1, 0));
 }
 
+TEST("talk votes: the directional pad's ways are the arrow keys', whichever way the button is numbered")
+{
+	CHECK(TalkVotes::PadChoice(0x2) == 0u);
+	CHECK(TalkVotes::PadChoice(0x8) == 1u);
+	CHECK(TalkVotes::PadChoice(0x4) == 2u);
+	CHECK(TalkVotes::PadChoice(0x10001) == 3u);
+	for (const std::uint32_t other : { 0x0u, 0x3u, 0x10u, 0x1000u, 0x10000u }) {
+		CHECK(!TalkVotes::PadChoice(other));
+	}
+}
+
+TEST("talk votes: a pad press is ours or the game's as it goes down, and stays so until it is let go")
+{
+	TalkVotes::PadPress pad;
+	auto                taken = pad.Look(0x1, true, true, true);
+	CHECK(taken.ours);
+	CHECK(taken.choice == 3u);
+	taken = pad.Look(0x1, true, false, true);  // held: suggested once
+	CHECK(taken.ours);
+	CHECK(!taken.choice);
+	CHECK(pad.Look(0x1, false, false, false).ours);  // the friend picked meanwhile: the game sees no lone release
+	CHECK(!pad.Look(0x1, false, false, false).ours);
+	CHECK(!pad.Look(0x2, true, true, false).ours);  // nobody to suggest to: the favorites open
+	CHECK(!pad.Look(0x2, true, false, true).ours);
+	CHECK(!pad.Look(0x2, false, false, true).ours);
+	CHECK(!pad.Look(0x1000, true, true, true).ours);  // another button
+}
+
 TEST("talk votes: a friend who left takes their choices and their suggestions along, and choices not said again end")
 {
 	Board board;

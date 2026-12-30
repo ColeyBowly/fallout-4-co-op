@@ -1,11 +1,11 @@
 # Conversations together, the watching side: a friend beside our player has answers to pick from; our game shows them, another
-# friend's suggestion shows on them, and our own goes out. About 40 s. Load a save outside, away from people.
+# friend's suggestion shows on them, and our own goes out. About 60 s. Load a save outside, away from people.
 # The game's window is brought to the front, as the suggestion is made with the real key (Right).
 title a friend beside us is in a conversation: we see the answers and suggest one
 
 step choices
 need game
-bot talker --radius 150 --talk-choices 'GLAD TO HELP|NOT MY PROBLEM|MAYBE LATER|WHO ARE YOU?' --seconds 40
+bot talker --radius 150 --talk-choices 'GLAD TO HELP|NOT MY PROBLEM|MAYBE LATER|WHO ARE YOU?' --seconds 60
 wait until game 'RemotePlayers: spawned [0-9A-F]{8} .* for player' 25 -- the talker stands here
 wait 5
 dev talkchoices
@@ -22,3 +22,41 @@ wait until bot:talker 'suggestion: player [0-9]+ about [0-9]+ number 1 choice 3'
 wait 8
 dev key 0x27 120
 wait until bot:talker 'suggestion: player [0-9]+ about [0-9]+ number 1 choice 255' 5 -- pressed again, ours is taken back
+dev key 0x1B 120
+wait 2
+dev menus
+expect reply 'PauseMenu' -- the pause menu opens over it
+dev talkchoices
+expect reply 'watching=0' -- under it the arrow keys and the pad are the menu's
+dev key 0x1B 120
+wait 2
+dev talkchoices
+expect reply 'watching=[1-9]' -- and with it closed they suggest again
+dev pad button left 150
+wait until bot:talker 'suggestion: player [0-9]+ about [0-9]+ number 1 choice 2' 5 -- the directional pad suggests too
+wait 1
+dev menus
+expect reply '^(?!.*FavoritesMenu)' -- and the game's favorites stay closed
+dev pad button start 150
+wait 2
+dev talkchoices
+expect reply 'watching=0.*vote 1->2' -- in the pause menu
+dev pad button right 150
+wait 1
+dev talkchoices
+expect reply 'watching=0.*vote 1->2' -- the pad suggests nothing: what we suggested stands
+dev pad button start 150
+wait 1
+
+step after
+need game
+stop bot:talker
+wait until game 'Session: player [0-9]+ left' 45 -- the talker is gone
+dev menus
+expect reply '^(?!.*FavoritesMenu)' -- the favorites are still closed
+dev pad button left 150
+wait 1
+dev menus
+expect reply 'FavoritesMenu' -- the pad is the game's again: its favorites open
+dev pad off
+dev key 0x09 120

@@ -85,6 +85,58 @@ namespace TalkTogether
 			}
 		}
 
+		// The directional pad opens the game's favorites (QuickkeyUp to QuickkeyRight): while a friend beside us has choices up
+		// those presses are ours instead. Taken from the frame's events as the game hands them to its menus' controls, before
+		// any of its handlers looks at them; one marked as stopped is skipped by them all.
+		using InputFn = void (*)(RE::BSInputEventReceiver*, const RE::InputEvent*);
+		constexpr int     NO_PRESS = -1;
+		InputFn           menuInput = nullptr;
+		TalkVotes::PadPress padPress;             // the game's input only
+		std::atomic<bool> watchingNow{ false };   // from Frame
+		std::atomic<int>  padChoice{ NO_PRESS };  // for the next Frame
+		bool              padLooked = false;      // main thread
+
+		void OnMenuInput(RE::BSInputEventReceiver* a_this, const RE::InputEvent* a_queue)
+		{
+			for (auto event = const_cast<RE::InputEvent*>(a_queue); event; event = event->next) {
+				if (event->device != RE::INPUT_DEVICE::kGamepad) {
+					continue;
+				}
+				const auto button = event->As<RE::ButtonEvent>();
+				if (!button) {
+					continue;
+				}
+				const bool down = button->value > 0.0f;
+				const auto taken = padPress.Look(static_cast<std::uint32_t>(button->idCode), down, down && button->heldDownSecs == 0.0f, watchingNow);
+				if (taken.choice) {
+					padChoice = static_cast<int>(*taken.choice);
+				}
+				if (taken.ours) {
+					event->handled = RE::InputEvent::HANDLED_RESULT::kStop;
+				}
+			}
+			menuInput(a_this, a_queue);
+		}
+
+		// Once the game has made its menus' controls, whose class is then seen to be the one hooked.
+		void HookPad()
+		{
+			const auto controls = padLooked ? nullptr : RE::MenuControls::GetSingleton();
+			if (!controls) {
+				return;
+			}
+			padLooked = true;
+			const auto slot = RE::VTABLE::MenuControls[0].address();  // slot 0: PerformInputProcessing
+			if (*reinterpret_cast<const std::uintptr_t*>(controls) != slot) {
+				REX::WARN("TalkTogether: the menus' controls aren't of the class known here; a controller can't suggest an answer");
+				return;
+			}
+			HookChain::Note(HookChain::AtSlot(*reinterpret_cast<const std::uintptr_t*>(slot), 0), "TalkTogether: the menus' input");
+			menuInput = *reinterpret_cast<InputFn*>(slot);
+			REL::WriteSafeData(slot, reinterpret_cast<std::uintptr_t>(&OnMenuInput));
+			REX::INFO("TalkTogether: hooked the menus' input");
+		}
+
 		// What our player can answer now: nothing once the menu is gone, whose update then says no more.
 		Texts Ours()
 		{
@@ -101,8 +153,7 @@ namespace TalkTogether
 		std::uint32_t Beside()
 		{
 			const auto player = RE::PlayerCharacter::GetSingleton();
-			if (self == 0 || !player || board.Talks().empty() || GameStop::Now() ||
-				OpenMenus::AnyOpen({ OpenMenus::Menu::kDialogue, OpenMenus::Menu::kPipboy, OpenMenus::Menu::kWorkshop, OpenMenus::Menu::kMultiplayer })) {
+			if (self == 0 || !player || board.Talks().empty() || GameStop::Now() || OpenMenus::TakesDirections()) {
 				return 0;
 			}
 			std::uint32_t nearest = 0;
@@ -136,10 +187,16 @@ namespace TalkTogether
 	{
 		self = a_self;
 		if (self == 0) {
+			watchingNow = false;
 			return;
 		}
 		const auto now = Clock::now();
+		HookPad();
 		board.Expire(self, now);
+		if (const int choice = padChoice.exchange(NO_PRESS); choice != NO_PRESS) {
+			Press(static_cast<std::size_t>(choice));
+		}
+		watchingNow = Beside() != 0;
 		// The opening is each player's own: nobody is beside them there.
 		const auto ours = Story::InOpening() || !RemotePlayers::Any() ? Texts{} : Ours();
 		if (const auto say = teller.Say(self, ours, now)) {
@@ -180,6 +237,8 @@ namespace TalkTogether
 		teller.Reset();
 		outgoing.clear();
 		self = 0;
+		watchingNow = false;
+		padChoice = NO_PRESS;
 	}
 
 	bool Watching()
@@ -229,7 +288,7 @@ namespace TalkTogether
 
 	std::string Describe()
 	{
-		std::string out = std::format("self={} hooked={} reads={} unreadable={} told={} heard={} suggested={} watching={}", self, original != nullptr, reads.load(), unreadable.load(),
+		std::string out = std::format("self={} hooked={} pad={} reads={} unreadable={} told={} heard={} suggested={} watching={}", self, original != nullptr, menuInput != nullptr, reads.load(), unreadable.load(),
 			told, heard, suggested, Beside());
 		for (const auto& [id, talk] : board.Talks()) {
 			out += std::format(" | player {} number {}:", id, talk.choices.number);

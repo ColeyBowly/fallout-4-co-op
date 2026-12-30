@@ -63,6 +63,10 @@ namespace OpenMenus
 	// which sends no message at all (WorkshopSync forgets our pieces of the old world by it).
 	inline constexpr std::string_view MAIN_MENU = "MainMenu";
 
+	// The favorites, kept on their own too: opened and closed in a moment while playing on, they are no menu to the rest of
+	// the plugin, but while they are up the directional pad and the arrow keys are theirs.
+	inline constexpr std::string_view FAVORITES_MENU = "FavoritesMenu";
+
 	// Whether two menu names are the same. The game's strings are case-blind (BSFixedString, and the UI's own lookup):
 	// its string pool keeps a name in the case it was first made in, which need not be the menu's own.
 	constexpr bool SameName(std::string_view a_lhs, std::string_view a_rhs)
@@ -104,6 +108,10 @@ namespace OpenMenus
 				mainMenu = a_opening;
 				return;
 			}
+			if (SameName(a_name, FAVORITES_MENU)) {
+				favorites = a_opening;
+				return;
+			}
 			for (std::size_t i = 0; i < NAMES.size(); ++i) {
 				if (SameName(a_name, NAMES[i])) {
 					const auto bit = 1u << i;
@@ -138,6 +146,13 @@ namespace OpenMenus
 			return (bits.load() & mask) != 0;
 		}
 
+		// Whether a menu that takes the directional pad and the arrow keys is up: any here but the fader and an inspection's
+		// vignette, which are only drawn. A menu added to the list counts unless it is named here.
+		[[nodiscard]] bool TakesDirections() const
+		{
+			return favorites.load() || (bits.load() & ~(Bit(Menu::kFader) | Bit(Menu::kVignette))) != 0;
+		}
+
 		// Whether the main menu is open, and how often it has opened (the game's start is the first).
 		[[nodiscard]] bool          MainMenuOpen() const { return mainMenu.load(); }
 		[[nodiscard]] std::uint32_t MainMenus() const { return mainMenus.load(); }
@@ -147,6 +162,7 @@ namespace OpenMenus
 
 		std::atomic<std::uint32_t> bits{ 0 };
 		std::atomic<bool>          mainMenu{ false };
+		std::atomic<bool>          favorites{ false };
 		std::atomic<std::uint32_t> mainMenus{ 0 };
 		// The events' times, as the clock's ticks (0: never).
 		std::array<std::atomic<Clock::rep>, static_cast<std::size_t>(Menu::kCount)> openedAt{};
@@ -166,6 +182,9 @@ namespace OpenMenus
 
 	// Whether any of a_menus is open. Any thread.
 	[[nodiscard]] bool AnyOpen(std::initializer_list<Menu> a_menus);
+
+	// Book::TakesDirections. Any thread.
+	[[nodiscard]] bool TakesDirections();
 
 	// Book::TimesOf. Any thread.
 	[[nodiscard]] Times TimesOf(Menu a_menu);

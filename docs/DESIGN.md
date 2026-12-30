@@ -6199,7 +6199,12 @@ once and friends see the lines alone, as before.
   game's own keys for them, the arrow keys (`kTalkSuggestion`); the same key again takes it back. The arrow keys are read only
   then. Suggestions go to everybody, so friends see each other's. Each carries the number of the answers it is about, so a
   late one never lands on the next question. The talker sees who suggests what beside the game's own menu, and picks.
-- Not done: a controller can't suggest (its directional pad is the game's favorites), and each player in the opening is alone.
+- A controller suggests with its directional pad, which otherwise opens the favorites. `MenuControls::PerformInputProcessing`
+  (vtable slot 0) is hooked, and a press that goes down while a friend beside us has answers up is ours until it is let go
+  (`PadPress`): its events are marked `kStop`, which the game's handlers skip. Not in `MenuOpenHandler::OnButtonEvent` nor the
+  favorites manager's: neither is given these presses.
+- Any menu of the watcher's own keeps the arrow keys and the pad (`OpenMenus::Book::TakesDirections`), the favorites included.
+- Not done: each player in the opening is alone.
 - Tried with `tools/fastlane.ps1 talk-together` (watching) and `talk-codsworth` (talking), one game and bots.
 
 ### A conversation with no way out is ended (src/game/StalledDialogue.h, Dialogue.cpp)

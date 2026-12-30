@@ -37,6 +37,11 @@ namespace OpenMenus
 		return book.AnyOpen(a_menus);
 	}
 
+	bool TakesDirections()
+	{
+		return book.TakesDirections();
+	}
+
 	Times TimesOf(Menu a_menu)
 	{
 		return book.TimesOf(a_menu);

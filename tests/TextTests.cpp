@@ -425,7 +425,7 @@ TEST("text: every English key is unique and gives the literal the mod showed bef
 		{ "party.ping_something", {}, "something" },
 		{ "talk.busy", { { "npc", "Codsworth" }, { "player", "Sam" } }, "Codsworth is talking to Sam" },
 		{ "talk.choosing", { { "player", "Sam" } }, "Sam is choosing" },
-		{ "talk.suggest_hint", {}, "Arrow keys: suggest one" },
+		{ "talk.suggest_hint", {}, "Arrow keys or D-pad: suggest one" },
 		{ "talk.friends_suggest", {}, "Your friends suggest" },
 		{ "party.where", { { "player", "Sam" }, { "where", "240 m NE" } }, "Sam: 240 m NE" },
 		{ "party.no_emote_armor", {}, "No emotes in power armor" },
