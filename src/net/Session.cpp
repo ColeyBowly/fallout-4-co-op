@@ -592,7 +592,7 @@ namespace Session
 			if (!WorldSync::InWorld() || !player || !values || !values->health || player->IsDead(false) || a_hit.damage <= 0.0f) {
 				return;
 			}
-			if (const bool paused = GamePaused(); paused || Story::InOpening()) {
+			if (const bool paused = GamePaused(); paused || Story::WorldHeld()) {
 				++hitsIgnored;
 				// Said, paced: a game brought to Vault 111 by console is in the opening and drops every hit (three rig runs
 				// went by with no hit and no word of why, 2026-11-21).
@@ -672,7 +672,7 @@ namespace Session
 		void CastBlasts()
 		{
 			const auto player = RE::PlayerCharacter::GetSingleton();
-			if (!WorldSync::InWorld() || !player || player->IsDead(false) || Story::InOpening()) {
+			if (!WorldSync::InWorld() || !player || player->IsDead(false) || Story::WorldHeld()) {
 				blastCasts.Clear();
 				return;
 			}
@@ -2102,11 +2102,11 @@ namespace Session
 			}
 		}
 
-		// Events from our world go to the server while we're in a session, and never from the opening (see
-		// Story::InOpening). Those made while the link is down in a session wait for the next welcome (KeepOf).
+		// Events from our world go to the server while we're in a session, and never from a world held back (the opening's,
+		// see Story::WorldHeld). Those made while the link is down in a session wait for the next welcome (KeepOf).
 		void SendWorldEvents()
 		{
-			const bool opening = Story::InOpening();
+			const bool opening = Story::WorldHeld();
 			const auto held = worldOut.Size();  // welcomed, the outbox is empty after every frame: these were kept
 			for (auto& packet : WorldSync::TakeOutgoing()) {
 				if (opening) {
@@ -2344,8 +2344,9 @@ namespace Session
 			REX::INFO("Session: can't host: {}", Text::GetEnglish("host.err_main_menu"));
 			return Text::Get("host.err_main_menu");
 		}
-		// The opening's world isn't the session's: nothing is shared from it (see Story::InOpening).
-		if (Story::InOpening()) {
+		// The opening's world isn't the session's: nothing is shared from it (see Story::InOpening). But from the cryo pod's
+		// door on: friends who start new characters together can join there and escape the vault together (Story::Escape).
+		if (Story::InOpening() && !Story::OutOfPod()) {
 			// A new character with no name yet still has the last character's ID: hosting would open that one's session.
 			const auto key = Story::Why() == Story::Opening::kUnnamed ? "host.err_opening_unnamed" : "host.err_opening";
 			REX::INFO("Session: can't host: {}", Text::GetEnglish(key));
@@ -2701,7 +2702,7 @@ namespace Session
 		WeaponFire::Install();  // no-op once hooked; the player may not exist at startup
 		// First: the rest of the session checks it. A new character with no name yet is held wherever it is, but on the dev
 		// channel: the rig's coc character never gets a name, and its files are its own.
-		Story::Frame(!Config::Get().devChannel && InGame() && binding.Unnamed(CurrentCharacter()));
+		Story::Frame(!Config::Get().devChannel && InGame() && binding.Unnamed(CurrentCharacter()), welcomed, Party::FriendInVault());
 		if (Story::InVaultStart()) {
 			binding.OnVaultOpening();  // a Vault 111 start is held as it always was, and no longer (not a walk into the vault)
 		}
@@ -2839,7 +2840,7 @@ namespace Session
 				}
 			}
 			const auto unnamed = binding.UnnamedId();
-			const auto step = binding.Check(LinkNow(), { CurrentCharacter(), InGame(), Story::InOpening() });
+			const auto step = binding.Check(LinkNow(), { CurrentCharacter(), InGame(), Story::InOpening(), Story::OutOfPod() });
 			if (unnamed && !binding.UnnamedId()) {
 				REX::INFO("Session: the new character is named: {:016X} -> {:016X} (in the opening: {})", *unnamed, CurrentCharacter(), Story::Why() == Story::Opening::kVault);
 			}
@@ -3044,7 +3045,7 @@ namespace Session
 			REX::INFO("Session: the session went back with a save of the host's to before the death of a story's character, who stays dead here");
 			Notify("back.friend_load");
 		}
-		if (welcomed && !Story::InOpening()) {
+		if (welcomed && !Story::WorldHeld()) {
 			Storage::Frame();
 		} else if (!welcomed && InGame()) {
 			Storage::IdleFrame();
@@ -3219,18 +3220,18 @@ namespace Session
 			}
 		}
 		// The world's traps (out of the opening: its world isn't the session's).
-		if (welcomed && InGame() && !Story::InOpening()) {
+		if (welcomed && InGame() && !Story::WorldHeld()) {
 			Traps::Frame();
 		}
 		// What a dying NPC drops goes back into its body, as in every game (DeathDropRules.h); not in a game on its own.
-		DeathDrops::Frame(welcomed && InGame() && !Story::InOpening());
+		DeathDrops::Frame(welcomed && InGame() && !Story::WorldHeld());
 		for (auto& packet : Traps::TakeOutgoing()) {
 			if (welcomed) {
 				SendOut(std::move(packet), true);
 			}
 		}
 		// Weapons on weapon racks: ours told, friends' shown (out of the opening, as the traps).
-		if (welcomed && InGame() && !Story::InOpening()) {
+		if (welcomed && InGame() && !Story::WorldHeld()) {
 			RackDisplays::Frame();
 		}
 		for (auto& packet : RackDisplays::TakeOutgoing()) {
@@ -3271,13 +3272,13 @@ namespace Session
 			}
 		}
 		PERF_NEXT(perf, "MovedObjects");
-		MovedObjects::Frame(welcomed && !Story::InOpening());
+		MovedObjects::Frame(welcomed && !Story::WorldHeld());
 		for (auto& packet : MovedObjects::TakeOutgoing()) {
 			if (welcomed) {
 				SendOut(std::move(packet.data), packet.reliable);
 			}
 		}
-		Destructibles::Frame(welcomed && !Story::InOpening());
+		Destructibles::Frame(welcomed && !Story::WorldHeld());
 		for (auto& packet : Destructibles::TakeOutgoing()) {
 			if (welcomed) {
 				SendOut(std::move(packet), true);
@@ -3516,6 +3517,7 @@ namespace Session
 		PlacingPreview::Release();   // the pieces friends were placing hung in the cells before
 		MenuBadges::Release();       // a new game comes with no pre-load message: nothing of the badge's is from the world before
 		if (a_newGame) {
+			REX::INFO("Session: a new game, its character's ID {:016X}", CurrentCharacter());
 			unnamedTold = false;  // its own notice if it isn't named (Frame)
 		}
 		// Then whether the loaded world is the session's at all: another character's (or a new game's opening) isn't. The

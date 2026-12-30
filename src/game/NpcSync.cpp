@@ -3975,7 +3975,7 @@ namespace NpcSync
 
 	void ApplyStates(const std::vector<Protocol::ActorState>& a_states)
 	{
-		if (Story::InOpening()) {
+		if (Story::WorldHeld()) {
 			return;
 		}
 		const auto now = Clock::now();
@@ -4138,7 +4138,7 @@ namespace NpcSync
 	{
 		const auto now = Clock::now();
 		hold.Fought(a_refId, now);  // ours or not: one we run is not handed away mid-fight
-		if (Story::InOpening()) {
+		if (Story::WorldHeld()) {
 			return;
 		}
 		// What the hit asks for (NpcClaims::Book::OnHit). Our hit on one we run: claimed again, so the server refuses a
@@ -4216,7 +4216,7 @@ namespace NpcSync
 		// Our E on a copy of an NPC another game runs: no conversation starts on it here (TalkReplay.h), so it is played
 		// again once the takeover our E claimed is granted (ReplayTalk). Its replay, on one ours by then, arms nothing.
 		const auto owner = OwnerOf(a_refId);
-		const auto actor = owner != 0 && owner != localId && !Story::InOpening() ? LoadedActor(a_refId) : nullptr;
+		const auto actor = owner != 0 && owner != localId && !Story::WorldHeld() ? LoadedActor(a_refId) : nullptr;
 		const auto player = RE::PlayerCharacter::GetSingleton();
 		if (actor && player && TalkReplay::Arms(player->IsSneaking(), IsOurCompanion(actor), actor->IsDead(false), actor->GetHostileToActor(player))) {
 			pendingTalk = PendingTalk{ .npc = a_refId, .pressedAt = lastActivatedAt };
@@ -4309,7 +4309,7 @@ namespace NpcSync
 		lastFrame = now;
 		// In the opening our NPCs are nobody else's business, and nobody else's run ours: its
 		// scenes need every NPC on its own AI.
-		if (Story::InOpening()) {
+		if (Story::WorldHeld()) {
 			LeaveAll();
 			return;
 		}

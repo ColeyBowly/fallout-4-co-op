@@ -692,7 +692,7 @@ namespace MovedObjects
 		waiting.Erase(a_rest.refId);
 		if (a_rest.playerId == 0) {
 			// A catch-up (after joining or loading): where the session has it, put there now or once our game loads it.
-			if (!WorldSync::InWorld() || Story::InOpening() || !TryPlace(a_rest, now)) {
+			if (!WorldSync::InWorld() || Story::WorldHeld() || !TryPlace(a_rest, now)) {
 				waiting.Add(a_rest);
 			}
 			return;
@@ -781,7 +781,7 @@ namespace MovedObjects
 	bool ApplyWaiting(std::uint32_t a_ref)
 	{
 		const auto place = waiting.Find(a_ref);
-		if (!place || Story::InOpening() || !TryPlace(*place, Clock::now())) {
+		if (!place || Story::WorldHeld() || !TryPlace(*place, Clock::now())) {
 			return false;
 		}
 		waiting.Erase(a_ref);

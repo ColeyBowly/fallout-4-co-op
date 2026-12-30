@@ -501,3 +501,34 @@ TEST("world key: a load is the world the server last heard of only when its key 
 	world.Untold();
 	CHECK(!world.SameAsTold());
 }
+
+TEST("character binding: hosting can start from Vault 111's cryo pod on, not before")
+{
+	const CharacterBinding::Link waiting{ true, false, false };
+	CharacterBinding::Tracker    tracker;
+	tracker.OnLoad(waiting, true, COOP);
+	tracker.OnVaultOpening();
+	CHECK(tracker.Check(waiting, { COOP, true, true, false }) == Step::kNone);   // before the bombs, or in the pod
+	CHECK(tracker.Check(waiting, { COOP, false, true, true }) == Step::kNone);   // the main menu
+	CHECK(tracker.Check(waiting, { COOP, true, true, true }) == Step::kStartHosting);
+	tracker.OnHostingStarted(COOP);
+	const CharacterBinding::Link hosting{ true, true, false };
+	CHECK(tracker.Check(hosting, { COOP, true, true, true }) == Step::kNone);
+	CHECK(tracker.Check(hosting, { COOP, true, false, false }) == Step::kNone);  // out of the vault: hosting on
+}
+
+TEST("story: Vault 111 is shared from the cryo pod on with a friend in it, and stays so until we are out")
+{
+	Story::Escape escape;
+	CHECK(!escape.Step(false, true, true));  // still in the pod, the friend already walking about
+	CHECK(escape.Step(true, true, true));
+	CHECK(escape.Step(true, true, false));   // the friend took the lift first
+	CHECK(!escape.Step(true, false, false)); // the session is over
+	CHECK(!escape.Step(true, true, false));  // back in one with nobody in the vault: our own
+	CHECK(escape.Step(true, true, true));
+	CHECK(!escape.Step(false, true, true));  // out of the vault: the opening is over, and nothing is held any more
+	// Somebody new in a session long under way.
+	Story::Escape late;
+	CHECK(!late.Step(true, true, false));
+	CHECK(!late.Together());
+}

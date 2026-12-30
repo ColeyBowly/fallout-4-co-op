@@ -3555,7 +3555,7 @@ namespace Spawns
 		}
 		const auto player = RE::PlayerCharacter::GetSingleton();
 		const auto cell = player ? player->GetParentCell() : nullptr;
-		if (!cell || !WorldSync::InWorld() || Story::InOpening()) {
+		if (!cell || !WorldSync::InWorld() || Story::WorldHeld()) {
 			return;
 		}
 		const auto now = Clock::now();

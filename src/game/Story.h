@@ -36,6 +36,14 @@ namespace Story
 	// some alternate starts make the character). Not an alternate start's walk into the vault's places (Out of Time never starts there).
 	[[nodiscard]] bool InVaultStart();
 
+	// In InVaultStart and out of the cryo pod: Out of Time is at its "Cryo Door Opens" or past it. The game has control of
+	// nothing any more, and the vault is an ordinary place with enemies in it. Hosting may start from here.
+	[[nodiscard]] bool OutOfPod();
+
+	// The world around the player is held back: InOpening, but not while friends escape Vault 111 together (Escape). What
+	// isn't the world's (quests, the story, dialogue, the map, the clock, teleports) goes by InOpening all the same.
+	[[nodiscard]] bool WorldHeld();
+
 	// In the pre-war world or Vault 111 before Out of Time is done, whichever start: the vanilla start names the
 	// character late (the Vault-Tec form), so no notice of a missing name is due there.
 	[[nodiscard]] bool InVaultPlaces();
@@ -56,9 +64,33 @@ namespace Story
 		return { opening, vaultStart };
 	}
 
+	inline constexpr std::uint16_t POD_OPENS_STAGE = 2;        // MQ102 "Cryo Door Opens": the waking scene is over
+	inline constexpr std::uint32_t VAULT_111 = 0x000016D8;     // Vault111Cryo, the vault after the bombs (the pre-war one is a cell of its own)
+
+	// Whether the vault's world is shared: from when our player is out of the pod in a session with a friend in the vault
+	// who is still in the opening too, and then until our own opening is over (the friend may take the lift first). With
+	// no such friend the vault stays the player's own: somebody new who joins a session long under way gets it whole, not
+	// emptied by those before them. Free of the game.
+	class Escape
+	{
+	public:
+		// Every frame. False: the vault's world is held back.
+		bool Step(bool a_outOfPod, bool a_inSession, bool a_friendInVault)
+		{
+			together = a_outOfPod && a_inSession && (together || a_friendInVault);
+			return together;
+		}
+
+		[[nodiscard]] bool Together() const { return together; }
+
+	private:
+		bool together = false;
+	};
+
 	// Updates InOpening. Every frame, before the rest of the session: right after loading a save
-	// it must already be right. a_unnamed: the loaded character is a new one not named yet.
-	void Frame(bool a_unnamed);
+	// it must already be right. a_unnamed: the loaded character is a new one not named yet. a_inSession: welcomed.
+	// a_friendInVault: Party::FriendInVault.
+	void Frame(bool a_unnamed, bool a_inSession, bool a_friendInVault);
 
 	std::string Describe();
 }

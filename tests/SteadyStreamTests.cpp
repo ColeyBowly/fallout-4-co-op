@@ -181,8 +181,18 @@ namespace
 		std::uint32_t                        nextSize{ 1056 };
 		std::vector<std::string>             lines;
 		std::atomic<int>                     alive{ 0 };
+		std::shared_ptr<int>                 held{ std::make_shared<int>(0) };  // one more for each World made and not let go
 
 		World Make();
+
+		// A stream's thread is its own and may start late, after a short test let the stream go: it still asks this world
+		// for its devices then, so the world waits for the last one.
+		~FakeWorld()
+		{
+			while (held.use_count() > 1) {
+				Sleep(1);
+			}
+		}
 
 		std::shared_ptr<Played> Client(std::size_t a_index)
 		{
@@ -283,7 +293,7 @@ namespace
 	World FakeWorld::Make()
 	{
 		return {
-			.devices = [this](IMMDeviceEnumerator** a_out) {
+			.devices = [this, held = held](IMMDeviceEnumerator** a_out) {
 				*a_out = new FakeDevices(*this);
 				return S_OK; },
 			.log = [this](const std::string& a_line) {

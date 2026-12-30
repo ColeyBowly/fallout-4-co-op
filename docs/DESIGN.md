@@ -5018,8 +5018,23 @@ need their NPCs, doors and time of day as the game set them. Their game claims a
 (it releases any it ran), applies no world changes, quest stages, time or weather (they wait and are
 applied once the player is out), takes no damage from friends' NPCs, gets no shared XP or map
 markers, and reports nothing. They can't teleport, and nobody can teleport to them (status flag
-`opening`). They still see friends who are in the same place. A mod that starts the game somewhere
+`opening`). The first waking (the spouse taken) plays in a cell of its own (0xD393F, no location), which counts
+too while MQ101 runs. They still see friends who are in the same place. A mod that starts the game somewhere
 else is never in those places.
+
+**Escaping the vault together.** Waking up is over at MQ102's stage 2 ("Cryo Door Opens"): from there the vault is an
+ordinary place with radroaches, and nothing holds the player (`Story::OutOfPod`). Hosting can start from there (`Session::StartHosting`,
+`CharacterBinding::Game::outOfPod` for `bHost`), so friends who start new characters together have a session to join.
+Once a friend's status says they are in Vault 111's cell (0x16D8) and in the opening too (`Party::FriendInVault`), the
+vault's world is shared (`Story::Escape`; log `Vault 111's world is shared`) until our own opening is over, also when the
+friend takes the lift first. `Story::WorldHeld` is what the world's parts ask: NPCs and their damage, doors, loot,
+traps, weapon racks, moved and destroyed objects, storage, kill XP and being downed. Everything else still asks
+`InOpening`: quests and the story, dialogue, the map, the clock and weather, radiants, terminals' quest choices,
+teleports, and the status friends get. The opening's stages stay every player's own (`StageRules::IsOpening`), so each player's
+game plays its own scenes and opens its own scripted doors. A friend can seem to walk through one still shut here.
+What a player in the opening picks up off the floor is not reported (`MatchPickups`): there is one pistol, and each needs one.
+With no friend in the vault it stays the player's own as before: somebody new who joins a session long under way
+gets it whole, not emptied by those before them.
 
 A new character with no name yet counts as the opening too, wherever it is (`Story::Opening::kUnnamed`; log
 `Story: in the opening (a new character with no name yet)`). The game gives a character its ID
@@ -5055,6 +5070,12 @@ and tested on its own. A load's start (`kPreLoadGame`,
 SaveLoadHold's 60 s limit with no `OnLoad`), the save's ID is not taken for a name outside the opening. The dev channel is exempt:
 the rig's character from `coc` at the main menu never gets a name, and its session files are its own
 (`dev.`). Untried with any alternate-start mod (dist/INSTALL.md, Alternate-start mods). Only the ID's low 32 bits name the character (CharacterBinding::Character): a save's file name holds them and a letter the game loads back into the high half ('_' 0, 'M' 1 once the game has a mod's plugin), so the same character's quickload can bring another high half than the game had in memory.
+
+**When the ID really comes (1.11.240, read in the game's code and seen in two real new games).** New Game itself makes it
+(+BFF660, called by the main menu's frame at +106FF27 as it takes the new game), not the naming: F4SE's new-game message
+came with the ID still 0 and it had changed 5 s later, before the intro film was over. It is written nowhere else but by a load, so the
+name typed again at the vault's exit leaves it, and a host who escapes the vault hosts on. What is said above of "named"
+holds for the ID; an alternate start is held for those few seconds only.
 
 ## Moved objects (src/game/MovedObjects.cpp, ObjectShare.h, common/ObjectMovers.h)
 
@@ -6217,7 +6238,7 @@ once and friends see the lines alone, as before.
   (`PadPress`): its events are marked `kStop`, which the game's handlers skip. Not in `MenuOpenHandler::OnButtonEvent` nor the
   favorites manager's: neither is given these presses.
 - Any menu of the watcher's own keeps the arrow keys and the pad (`OpenMenus::Book::TakesDirections`), the favorites included.
-- Not done: each player in the opening is alone.
+- Not done in the opening, Vault 111 included.
 - Tried with `tools/fastlane.ps1 talk-together` (watching) and `talk-codsworth` (talking), one game and bots.
 
 ### A conversation with no way out is ended (src/game/StalledDialogue.h, Dialogue.cpp)

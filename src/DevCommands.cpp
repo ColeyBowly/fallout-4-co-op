@@ -5444,6 +5444,23 @@ namespace DevCommands
 			return "error: usage: steam [invite | join <id> | friends | refresh | selftest send|recv]";
 		}
 
+		// newgame: New Game from the main menu, as its button and the "are you sure" after it start it. The menu's
+		// queueStartNewGame, which its next frame takes (1.11.240: its frame, +106FA20, reads this+295 at +106FE88).
+		std::string StartNewGame(std::string_view)
+		{
+			constexpr std::size_t QUEUE_START_NEW_GAME = 0x295;
+			if (REX::FModule::GetExecutingModule().GetFileVersion() != REL::Version{ 1, 11, 240, 0 }) {
+				return "error: only known on 1.11.240";
+			}
+			const auto ui = RE::UI::GetSingleton();
+			const auto menu = ui ? ui->GetMenu("MainMenu"sv) : nullptr;
+			if (!menu) {
+				return "error: not at the main menu";
+			}
+			reinterpret_cast<std::uint8_t*>(menu.get())[QUEUE_START_NEW_GAME] = 1;
+			return "starting";
+		}
+
 		// mpmenu [open | close | panel | box | press <buttonIndex> | type <text> | mouse <x> <y> [click]]: the multiplayer menu, driven without the keyboard. type is for the password page. open is
 		// the menu key's, in the middle of the screen; panel is the Multiplayer entry's, beside the main menu's list; box is the message box
 		// it falls back to. Button 0 is the page's way back and the rows are 1 and up.
@@ -6783,6 +6800,7 @@ namespace DevCommands
 			Entry{ "voiceline", VoiceLine },
 			Entry{ "menu", Menu },
 			Entry{ "mpmenu", MpMenu },
+			Entry{ "newgame", StartNewGame },
 			Entry{ "mods", Mods },
 			Entry{ "hostctl", HostCtl },
 			Entry{ "god", God },

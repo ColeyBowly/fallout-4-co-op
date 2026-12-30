@@ -185,6 +185,7 @@ namespace CharacterBinding
 		std::uint64_t character = 0;  // the loaded character's ID (0 is an ordinary ID: many saves have it)
 		bool          inWorld = false;
 		bool          inOpening = false;  // Vault 111's opening, or a new character with no name yet (Story::InOpening)
+		bool          outOfPod = false;   // that opening's, past the cryo pod (Story::OutOfPod): hosting may start
 	};
 
 	// Session's side of it.
@@ -200,7 +201,7 @@ namespace CharacterBinding
 	class Tracker
 	{
 	public:
-		// Once a second. With bHost, hosting starts once the game is in the world and out of the opening, never at the
+		// Once a second. With bHost, hosting starts once the game is in the world and out of the opening (or its cryo pod), never at the
 		// main menu: the first arrival decides the session (its load order), so a friend must not find a server before
 		// our own game can be first. A new game's character ID comes with its name, in the opening, and nothing of the
 		// opening's world is the session's anyway. Once hosting, the opening only pauses sharing (a host with an
@@ -225,7 +226,7 @@ namespace CharacterBinding
 			if (a_link.joining && bound && a_game.inWorld && a_game.inOpening) {
 				bound = a_game.character;
 			}
-			return a_link.wantHost && a_game.inWorld && !a_game.inOpening ? Step::kStartHosting : Step::kNone;
+			return a_link.wantHost && a_game.inWorld && (!a_game.inOpening || a_game.outOfPod) ? Step::kStartHosting : Step::kNone;
 		}
 
 		// A save was loaded, or (a_newGame) a new game started. Another character's save, or a new game, isn't the hosted

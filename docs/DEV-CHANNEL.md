@@ -60,6 +60,7 @@ game's own code can:
   (docs/MOD-QUEST-SHARING.md). `stories on|off` stands for the host's `bShareModQuests` in this run of the game alone, from
   the next start of hosting, and `stories ini` goes back to the file's value. Nothing is written.
 - **Open and close menus:** `menu PipboyMenu force`.
+- **New Game:** `newgame` starts one from the main menu (1.11.240 only).
 - **Bug report:** `report` writes the bug report the About page's button writes (`F4Multiplayer-report-<date>_<time>.txt`
   next to the log: both plugin logs, the newest crash and hang reports and a crash logger's newest crash log, scrubbed;
   src/ReportBundle.h) and answers `report=<path>`, the user's folder as `%USERPROFILE%`. A crash or hang gets one by

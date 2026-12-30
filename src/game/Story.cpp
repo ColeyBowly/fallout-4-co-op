@@ -8,6 +8,8 @@ namespace Story
 		constexpr std::uint16_t EXIT_VAULT_OBJECTIVE = 1;      // "Exit Vault 111"
 		constexpr std::uint16_t GO_HOME_STAGE = 10;            // past the vault door
 		constexpr std::uint32_t PREWAR_WORLDSPACE = 0x000A7FF4;  // SanctuaryHillsWorld (before the bombs)
+		constexpr std::uint32_t WAR_NEVER_CHANGES = 0x0001ED86;  // MQ101: from the mirror to waking up
+		constexpr std::uint32_t MURDER_SCENE = 0x000D393F;       // the cell the pod's first waking plays in (also Kellogg's memory of it)
 		constexpr std::array<std::uint32_t, 2> VAULT_111_LOCATIONS{ 0x0001F3FE, 0x000CA853 };
 
 		constexpr std::uint16_t QUEST_RUNNING = 0x0001;
@@ -17,6 +19,8 @@ namespace Story
 		Opening opening = Opening::kNone;
 		bool    vaultStart = false;
 		bool    vaultPlaces = false;
+		bool    outOfPod = false;
+		Escape  escape;
 
 		bool PastTheVault()
 		{
@@ -36,6 +40,14 @@ namespace Story
 			const auto cell = a_player->GetParentCell();
 			if (cell && cell->worldSpace && cell->worldSpace->GetFormID() == PREWAR_WORLDSPACE) {
 				return true;
+			}
+			// The first waking, the spouse taken: a cell of its own with no location, which read as out of the opening, and a
+			// host's game (bHost) began to host in the middle of the scene (seen in a real new game, 2026-12-30). Only while the
+			// pre-war quest runs: Kellogg's memory plays in the same cell, and an alternate start's player may come to that one
+			// with Out of Time never done.
+			if (cell && cell->GetFormID() == MURDER_SCENE) {
+				const auto quest = RE::TESForm::GetFormByID<RE::TESQuest>(WAR_NEVER_CHANGES);
+				return quest && (quest->data.flags & QUEST_RUNNING) && !(quest->data.flags & QUEST_COMPLETED);
 			}
 			for (auto location = a_player->currentLocation; location; location = location->parentLoc) {
 				if (std::ranges::contains(VAULT_111_LOCATIONS, location->GetFormID())) {
@@ -60,6 +72,12 @@ namespace Story
 		{
 			const auto quest = RE::TESForm::GetFormByID<RE::TESQuest>(OUT_OF_TIME);
 			return quest && (quest->data.flags & QUEST_RUNNING);
+		}
+
+		bool PodOpened()
+		{
+			const auto quest = RE::TESForm::GetFormByID<RE::TESQuest>(OUT_OF_TIME);
+			return quest && quest->currentStage >= POD_OPENS_STAGE;
 		}
 	}
 
@@ -93,12 +111,22 @@ namespace Story
 		return vaultStart;
 	}
 
+	bool OutOfPod()
+	{
+		return outOfPod;
+	}
+
+	bool WorldHeld()
+	{
+		return InOpening() && !escape.Together();
+	}
+
 	bool InVaultPlaces()
 	{
 		return vaultPlaces;
 	}
 
-	void Frame(bool a_unnamed)
+	void Frame(bool a_unnamed, bool a_inSession, bool a_friendInVault)
 	{
 		const bool vault = Compute();
 		vaultPlaces = vault;
@@ -113,10 +141,16 @@ namespace Story
 			}
 			opening = now;
 		}
+		outOfPod = vaultStart && PodOpened();
+		const bool before = escape.Together();
+		if (escape.Step(outOfPod, a_inSession, a_friendInVault) != before && opening != Opening::kNone) {
+			REX::INFO("Story: Vault 111's world is {}", before ? "our own again" : "shared: a friend is escaping it too");
+		}
 	}
 
 	std::string Describe()
 	{
-		return std::format("story: {} opening={}{}", shared ? "shared" : "own", InOpening(), opening == Opening::kUnnamed ? " (unnamed)" : "");
+		return std::format("story: {} opening={}{} pod={} world={}", shared ? "shared" : "own", InOpening(), opening == Opening::kUnnamed ? " (unnamed)" : "", OutOfPod() ? "left" : "-",
+			WorldHeld() ? "held" : "shared");
 	}
 }

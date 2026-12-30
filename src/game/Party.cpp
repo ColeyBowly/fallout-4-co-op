@@ -991,7 +991,7 @@ namespace Party
 						if (withheld) {
 							++catchUpWithheld;
 							decision = std::format("a menu that earns XP was open in the window: no top-up ({} withheld)", catchUpWithheld);
-						} else if (!player->IsDead(false) && !Story::InOpening() && WorldSync::InWorld()) {
+						} else if (!player->IsDead(false) && !Story::WorldHeld() && WorldSync::InWorld()) {
 							ConsoleQueue::Run(std::format("player.modav experience {}", bonus));
 							xpCredit += static_cast<float>(bonus);
 							catchUpGiven += static_cast<float>(bonus);
@@ -1292,8 +1292,8 @@ namespace Party
 		FollowPings();
 		TellPings();
 		HintAtPing(now);
-		// Not in the opening: no friend could get there to help.
-		Downed::Frame(localId != 0 && !RemotePlayers::List().empty() && !Story::InOpening());
+		// Not in the opening, where no friend could get there to help, but for one who escapes Vault 111 with us.
+		Downed::Frame(localId != 0 && !RemotePlayers::List().empty() && !Story::WorldHeld());
 		if (localId == 0) {
 			GroupHits::Restore();  // out of a session (nothing when already the game's own)
 			return;
@@ -1380,7 +1380,7 @@ namespace Party
 		const auto player = Player();
 		// Ahead of the players' average level, less of a friend's kill (catch-up XP): CatchUpXp::Factors::share.
 		const float share = a_gain.xp * Config::Get().xpShare * catchUp.share;
-		if (!player || player->IsDead(false) || share < 1.0f || !WorldSync::InWorld() || Story::InOpening()) {
+		if (!player || player->IsDead(false) || share < 1.0f || !WorldSync::InWorld() || Story::WorldHeld()) {
 			if (++xpSharesSkipped <= XP_LOGGED) {
 				REX::INFO("Party: player {}'s kill XP {:.0f} gives us no share: {}", a_gain.playerId, a_gain.xp,
 					!player                ? "no player"
@@ -1460,6 +1460,13 @@ namespace Party
 	bool FriendInOpening()
 	{
 		return std::ranges::any_of(known, [](const auto& a_entry) { return a_entry.first != localId && a_entry.second.hasStatus && a_entry.second.status.opening; });
+	}
+
+	bool FriendInVault()
+	{
+		return std::ranges::any_of(known, [](const auto& a_entry) {
+			return a_entry.first != localId && a_entry.second.hasStatus && a_entry.second.status.opening && a_entry.second.status.cell == Story::VAULT_111;
+		});
 	}
 
 	bool InMemory()

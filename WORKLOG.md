@@ -87,6 +87,34 @@ What was changed and decided in this project, newest first. Local only: nothing 
   come up while looking at something new, stay boxes. Alone, all are as the game made them. Follows `bHideTutorials`.
 - Seen in both real games: "Your leg has been crippled" as a notice, no box. The low health one was not seen, only its setting.
 
+### Escaping Vault 111 together
+- **Two new characters can now play from the cryo pod on together.** The host can open the session as soon as they step out of the pod
+  (it was refused until they left the vault). With two or more in the vault: the same radroaches, doors, containers, damage and kill XP,
+  and reviving works.
+- Decided: the part before the bombs and the waking scenes stay each player's own; they lock one player's camera and controls. So do
+  the Pip-Boy, the doors a scene opens and the lift.
+- Decided: what lies about in the vault (the pistol, ammo, stimpaks) is there for each player. The first try shared it, and the second
+  player had no weapon.
+- Decided: a new character alone in the vault keeps it to themselves, so somebody who joins later doesn't find it emptied.
+- **Fixed on the way (it was in the original mod):** the scene where the spouse is taken plays in a cell the mod didn't know, so a host's game
+  began hosting in the middle of it.
+- Found: a character gets its ID at New Game, not when it is named. Typing a new name at the vault's exit can't end a session.
+- `newgame` on the dev channel starts a New Game from the main menu.
+- Tested in two real games: New Game in both, jumped by console to the vault, then the real pod, murder and waking scenes; hosting began
+  as the host stepped out, the friend joined there; pickups for each; an autosave loaded by the friend and by the host kept both in the
+  session. From a start set up by console: a roach hunting both, a kill credited to a friend, a door both ways, a down and a revive, and
+  leaving one after the other. No logged error.
+- Not tested: walking the whole vault by hand (the Pip-Boy, the big door and the lift scene with a friend there), more than two players,
+  Steam.
+- Known limit: a save made with the console's `save name` has no character ID in its name, so loading it counts as another character and leaves
+  the session. The game's own saves are fine.
+
+### Unit tests side by side
+- All 7,022 pass. `tools/tests.sh 10` runs them in about 4 minutes instead of 19. The new order showed a crash one long run never had: a sound test
+  ended before the sound's own thread had started. The test waits for it now. The mod was not at fault: in the game that thread outlives
+  nothing it uses.
+- A test read two bytes past a text (`AutoSaveRulesTests.cpp`, from the original mod); fixed. Found with MSVC's address checker.
+
 ### Next
-1. The Vault 111 escape together.
-2. A session with a friend over Steam.
+1. A session with a friend over Steam.
+2. Walk the vault from pod to lift with two players.

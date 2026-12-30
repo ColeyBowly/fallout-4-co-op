@@ -1286,7 +1286,7 @@ namespace WorldSync
 				checkAllLoaded = true;
 				return;
 			}
-			if (!InWorld() || Story::InOpening()) {
+			if (!InWorld() || Story::WorldHeld()) {
 				return;
 			}
 			if (checkAllLoaded) {
@@ -2355,7 +2355,7 @@ namespace WorldSync
 
 			bool Loaded(std::uint32_t a_holder) override
 			{
-				if (!(inWorld ? *inWorld : InWorld() && !Story::InOpening())) {  // in the opening: once they're out
+				if (!(inWorld ? *inWorld : InWorld() && !Story::WorldHeld())) {  // in the opening: once they're out
 					return false;
 				}
 				// In a cell, loaded or not (a reference of a cell the game let go of keeps its cell): one in none is
@@ -2395,7 +2395,7 @@ namespace WorldSync
 			// Storage's change goes in there too (ApplyAtBench: the same RemoveItem and AddObjectToContainer).
 			bool FromAfar(std::uint32_t a_holder) override
 			{
-				if (!(inWorld ? *inWorld : InWorld() && !Story::InOpening())) {
+				if (!(inWorld ? *inWorld : InWorld() && !Story::WorldHeld())) {
 					return false;
 				}
 				const auto ref = SaveGuard::LookUp<RE::TESObjectREFR>(a_holder);
@@ -2861,7 +2861,9 @@ namespace WorldSync
 				}
 				// Per-player loot: the item stays in friends' worlds (the host's bPerPlayerLoot). Drops still hears of it: dropped
 				// again, it is a gift like any other (its own claim, not this report).
-				if (!lootRule.PerPlayerLoot()) {
+				// So does what lies about in Vault 111 while friends escape it together (Story::Escape): there is one pistol, and
+				// each of them needs one.
+				if (!lootRule.PerPlayerLoot() && !Story::InOpening()) {
 					Queue(PickupReport(match->ref, match->place));
 				}
 				Drops::OnPickedUp(match->ref);  // dropped again, the item comes back into the world as this reference
@@ -3925,7 +3927,7 @@ namespace WorldSync
 		// Whether remote changes can be applied now: in the world, and out of the opening (once they're out).
 		bool CanApply()
 		{
-			return InWorld() && !Story::InOpening();
+			return InWorld() && !Story::WorldHeld();
 		}
 
 		// A health report that goes nowhere because the session has the NPC dead (a_what: whose): counted, and logged
@@ -4777,7 +4779,7 @@ namespace WorldSync
 
 	void ApplyRemoteActivation(std::uint32_t a_refId, std::uint32_t a_playerId, Protocol::LiftFloor a_floor)
 	{
-		if (!InWorld() || Story::InOpening() || !IsShareableRef(a_refId)) {
+		if (!InWorld() || Story::WorldHeld() || !IsShareableRef(a_refId)) {
 			return;
 		}
 		const auto ref = SaveGuard::LookUp<RE::TESObjectREFR>(a_refId);
@@ -5501,7 +5503,7 @@ namespace WorldSync
 		const auto  skippedBefore = numbers.Stats().skipped;
 		const auto  nextBefore = numbers.Next();
 		if (const auto request = loot.Due(now, engine)) {
-			if (Story::InOpening()) {
+			if (Story::WorldHeld()) {
 				loot.Unasked();  // never sent from the opening (Session::SendWorldEvents): no world state answers it
 			} else {
 				Queue(Protocol::Encode(*request));

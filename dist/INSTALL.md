@@ -114,7 +114,7 @@ bHost = true
 ```
 
 The host's game starts hosting once it is in the world (not at the main menu, and for a new
-character not until it is out of Vault 111). Friends who try to join earlier are told the host isn't
+character not until it is out of the cryo pod in Vault 111). Friends who try to join earlier are told the host isn't
 in the game yet, and their game tries again by itself.
 
 Everyone else keeps the defaults, apart from the settings of their own (see [Your own settings](#your-own-settings)).
@@ -691,8 +691,9 @@ from you or puts on you any item, and a friend paying for something in a convers
 - **Factions with separate stories:** your NPCs are shared, so if one of you is at war with a
   faction the other has joined, that faction's people are hostile to both of you where you stand
   together.
-- **A new character:** play the opening up to leaving Vault 111 on your own; you can be connected
-  meanwhile. Nothing from the session touches it, and what your friends did is applied once you're out.
+- **A new character:** play the opening on your own until you step out of the cryo pod in Vault 111; you can be
+  connected meanwhile. If a friend is in the vault with a new character too, you escape it together from there.
+  Otherwise the vault stays your own, and what your friends did is applied once you're out.
   Using an alternate-start mod: see [Alternate-start mods](#alternate-start-mods).
 - Players who join later catch up on everything that already happened this session. So does anyone
   who loads a save or dies and reloads.
@@ -779,10 +780,15 @@ What carries over:
 
 ## New characters and alternate starts
 
-A new character plays the opening on their own, up to leaving Vault 111. While a player is in the pre-war Sanctuary
-or in Vault 111 and has not yet done "Exit Vault 111", the session leaves their game alone: no shared NPCs, quests,
-time, weather or damage, and no teleports to or from them. What friends did meanwhile is applied once they are out.
-A host's game starts hosting only once it is out.
+To start the game together, each of you picks New Game. The pre-war part and waking up in the cryo pod are scenes for one
+player, so you each play them alone. Once out of the pod, one of you hosts and the others join. With two or more of you
+in Vault 111 you escape it together: the same radroaches, doors, containers, damage and kill XP, and you can revive each other.
+Each of you takes your own Pip-Boy, pistol and whatever else lies about, sees your own scenes and rides the lift up when you like. A door that a
+scene opens (the overseer's, the big vault door) opens for each of you by your own doing.
+
+Otherwise the session leaves a new character's game alone until "Exit Vault 111" is done: no shared NPCs, quests, time,
+weather or damage, and no teleports to or from them. What friends did meanwhile is applied once they are out. So a new
+character who joins a session long under way finds the vault untouched.
 
 ### Alternate-start mods
 
@@ -910,8 +916,8 @@ The mod changes no Windows settings and installs nothing outside these folders.
   (Fallout 76, even minimized, can take the join), then restart Steam and try again.
 - "you're hosting, so you can't join friends": pick *Stop hosting* in the F1 menu first; only the host
   sets `bHost = true`.
-- "The host isn't in the game yet": the host's game is at the main menu, loading, or in Vault 111's
-  opening. Your game keeps trying and joins once the host is in.
+- "The host isn't in the game yet": the host's game is at the main menu, loading, or a new
+  character not yet out of the cryo pod in Vault 111. Your game keeps trying and joins once the host is in.
 - "you loaded another character": the session belongs to the character you played it with. Load
   that character's save (and join again, if you're a friend).
 - "the host is in another session now": your game lost its connection and, trying again, found the

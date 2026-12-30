@@ -495,7 +495,7 @@ namespace Destructibles
 			return;
 		}
 		for (const auto& entry : a_message.entries) {
-			if (!WorldSync::InWorld() || Story::InOpening() || !TryApply(entry, a_message.playerId)) {
+			if (!WorldSync::InWorld() || Story::WorldHeld() || !TryApply(entry, a_message.playerId)) {
 				waiting.Add(entry);
 				++counts.notHere;
 			} else {
