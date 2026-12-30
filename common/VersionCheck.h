@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModIdentity.h"
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -100,13 +101,13 @@ namespace VersionCheck
 	}
 
 	// The server's refusal for a version mismatch, in English on the wire, short enough for any version's reject
-	// (Protocol::MAX_REASON_LENGTH): "The host has F4Multiplayer 0.24.1 and you have 0.25.0. Both players need the
+	// (Protocol::MAX_REASON_LENGTH): "The host has Sole Survivors 0.24.1 and you have 0.25.0. Both players need the
 	// same version: the host should update." A copy at 0.23 or older shows it as it came; a newer one reads it back
 	// (ReadRefusal) and shows reject.version_older or reject.version_newer in the player's language (Text::Reject).
-	inline constexpr std::string_view REFUSAL_START = "The host has F4Multiplayer ";
+	inline const std::string REFUSAL_START = std::format("The host has {} ", ModIdentity::NAME);
 	inline constexpr std::string_view REFUSAL_MIDDLE = " and you have ";
 	inline constexpr std::string_view REFUSAL_HOST_OLDER = ". Both players need the same version: the host should update.";
-	inline constexpr std::string_view REFUSAL_HOST_NEWER = ". Both players need the same version: update to the latest from the Nexus Files tab.";
+	inline constexpr std::string_view REFUSAL_HOST_NEWER = ". Both players need the same version: update to the latest release.";
 	// The longest a version named in a refusal may be ("0.13.0 to 0.15.1" for an old copy's, src/ModVersions.h).
 	inline constexpr std::size_t MAX_NAMED_LENGTH = 32;
 

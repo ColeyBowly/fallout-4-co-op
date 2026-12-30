@@ -55,6 +55,7 @@
 // Exit codes: 0 ok, 2 bad arguments, 3 rejected, 4 disconnected by the server, 5 never welcomed
 // before --seconds ran out.
 
+#include "ModIdentity.h"
 #include "BuiltPress.h"
 #include "ClimbArgs.h"
 #include "OwnPiece.h"
@@ -135,6 +136,7 @@ namespace
 
 int main(int argc, char* argv[])
 {
+	std::cout << ModIdentity::NAME << " bot " << F4MP_VERSION << std::endl;
 	std::string   server = "127.0.0.1";
 	std::string   name = "Bot";
 	std::string   password;

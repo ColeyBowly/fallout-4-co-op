@@ -194,7 +194,7 @@ TEST("protocol: values are little-endian after the type byte")
 	const auto hello = Encode(MakeHello());
 	REQUIRE(hello.size() > 7);
 	CHECK(hello[0] == 1);
-	CHECK(hello[1] == 'F' && hello[2] == '4' && hello[3] == 'M' && hello[4] == 'P');
+	CHECK(hello[1] == 'S' && hello[2] == 'S' && hello[3] == 'M' && hello[4] == 'P');
 	CHECK(hello[5] == HELLO_NUMBER && hello[6] == 0);
 	CHECK(hello[7] == VersionCheck::OWN.size());  // the mod version follows the number, for good
 	CHECK(std::string(hello.begin() + 8, hello.begin() + 8 + hello[7]) == VersionCheck::OWN);

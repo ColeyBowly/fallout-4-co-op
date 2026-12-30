@@ -30,6 +30,7 @@
 // unban <n | ~alias | all>, password <text> (password - removes it), lock, unlock, allowed, allow <address | range | all> and
 // disallow <n | address | range>. The answers go to the output, which names no player and masks addresses.
 
+#include "ModIdentity.h"
 #include "Protocol.h"
 #include "Server.h"
 #include "SessionLevel.h"
@@ -84,6 +85,7 @@ namespace
 
 int main(int argc, char* argv[])
 {
+	std::cout << ModIdentity::NAME << " dedicated server " << F4MP_VERSION << std::endl;
 	Server::Options options;
 	options.sharedStory = true;  // as the game's own hosting (sStory = shared); --own-story for each player's own
 	options.port = Protocol::DEFAULT_PORT;

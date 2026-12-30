@@ -1,4 +1,5 @@
 ﻿#include "net/Session.h"
+#include "ModIdentity.h"
 #include "net/FriendReports.h"
 
 #include "BugReport.h"
@@ -2206,7 +2207,7 @@ namespace Session
 					}
 					const auto carry = Text::Get("back.carry_on");
 					const auto back = Text::Get("back.go_back");
-					manager->Create("F4Multiplayer", body.c_str(), new BackCallback(backQuestion.Serial()), RE::WARNING_TYPES::kDefault, carry.c_str(), back.c_str(), nullptr, nullptr);
+					manager->Create(ModIdentity::NAME, body.c_str(), new BackCallback(backQuestion.Serial()), RE::WARNING_TYPES::kDefault, carry.c_str(), back.c_str(), nullptr, nullptr);
 					REX::INFO("Session: the question whether to go back with the save is shown");
 				}
 				return;
@@ -2261,7 +2262,7 @@ namespace Session
 					const auto body = Text::Get("quests.ask");
 					const auto yes = Text::Get("quests.ask_yes");
 					const auto no = Text::Get("quests.ask_no");
-					manager->Create("F4Multiplayer", body.c_str(), new QuestsCallback(questsQuestion.Serial()), RE::WARNING_TYPES::kDefault, yes.c_str(), no.c_str(), nullptr, nullptr);
+					manager->Create(ModIdentity::NAME, body.c_str(), new QuestsCallback(questsQuestion.Serial()), RE::WARNING_TYPES::kDefault, yes.c_str(), no.c_str(), nullptr, nullptr);
 					REX::INFO("Session: the question whether to share more quests is shown");
 				}
 				return;

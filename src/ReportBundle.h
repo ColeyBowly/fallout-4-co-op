@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModIdentity.h"
 #include "CrashReport.h"
 #include "HangDetector.h"
 #include "LogRotation.h"
@@ -103,6 +104,30 @@ namespace ReportBundle
 			return std::nullopt;
 		}
 		return a_name.substr(a_prefix.size(), a_name.size() - a_prefix.size() - SUFFIX.size());
+	}
+
+	// The watchdog can finish the bundle even if the game never draws another frame.
+	// Remember only its generated filename, once, so the next launch can offer the same file.
+	inline constexpr auto HANG_NOTICE = "F4Multiplayer-report.pending";
+
+	inline void RememberHang(const std::filesystem::path& a_folder, std::string_view a_file)
+	{
+		std::ofstream{ a_folder / HANG_NOTICE } << a_file;
+	}
+
+	inline std::string TakeHang(const std::filesystem::path& a_folder)
+	{
+		const auto marker = a_folder / HANG_NOTICE;
+		std::ifstream in{ marker };
+		if (!in) {
+			return {};
+		}
+		char file[80]{};
+		in.getline(file, sizeof(file));
+		in.close();
+		std::error_code ec;
+		std::filesystem::remove(marker, ec);
+		return Stamp(file, FILE_PREFIX) && std::filesystem::is_regular_file(a_folder / file, ec) ? file : std::string{};
 	}
 
 	// The newest of a_names that is such a report (a .txt: never a .dmp or a half-written .tmp).
@@ -318,9 +343,9 @@ namespace ReportBundle
 	// The report's text: what it is and holds, then every file through ReportScrub::Text.
 	inline std::string Assemble(const Facts& a_facts, const std::vector<Gathered>& a_parts, const ReportScrub::Known& a_known)
 	{
-		std::string out = std::format("F4Multiplayer v{} bug report, {} ({})\n", a_facts.version, a_facts.time, a_facts.why);  // the v: a friend's is scrubbed again as it arrives, and four numbers read as an address (Redact::Scrub)
+		std::string out = std::format("{} v{} bug report, {} ({})\n", ModIdentity::NAME, a_facts.version, a_facts.time, a_facts.why);  // the v: a friend's is scrubbed again as it arrives, and four numbers read as an address (Redact::Scrub)
 		out += a_facts.sent ? "Sent to the player who writes the bug report, with this player's yes. This is all that was sent.\n" :
-		                      "Attach this one file to your bug report: https://github.com/Jolley71717/F4Multiplayer/issues/new?template=bug_report.yml\n";
+		                      std::format("Attach this one file to your bug report. {}\n", ModIdentity::BUG_REPORT);
 		out += "Taken out of every file below: the Steam names of you, the players and the friends this game saw this launch, and "
 		       "any name an older build of the mod logged; Steam IDs (as ~ aliases: the same account has the same alias all through "
 		       "this file); the last part of IP addresses; e-mail addresses; your Windows user name, computer name and user folder "

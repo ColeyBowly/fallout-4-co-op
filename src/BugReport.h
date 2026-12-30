@@ -50,6 +50,12 @@ namespace BugReport
 	// moment is refused: "busy").
 	Result Write(Why a_why);
 
+	// The last automatic report this launch can offer in the menu.
+	std::string ReadyFile();
+
+	enum class Destination { kFolder, kForm };
+	void Open(Destination a_destination);
+
 	// Friends' logs in one bug report (net/FriendReports.h). Ours for a_player's report: made and scrubbed now and saved
 	// next to the log; a_text is then exactly what the file holds, and stays empty when it couldn't be written. Says so in
 	// the log alone. Main thread.

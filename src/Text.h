@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModIdentity.h"
 #include <algorithm>
 #include <cstdint>
 #include <cctype>
@@ -23,7 +24,7 @@
 // a language file (Data/F4SE/Plugins/F4Multiplayer/lang/<code>.txt, "key = text" lines) replaces the texts it has, and
 // a key it lacks shows the English, so a missing or half-done file never blanks a message.
 //
-// A text holds named placeholders, {player}, {n}, {place}: Format fills them in from the arguments. One the
+// {product} is always the display name. Other named placeholders, {player}, {n}, {place}: Format fills them in from the arguments. One the
 // arguments lack stays in the text as written ("{player}"), so a typo in a translation shows up where it is read
 // rather than as a gap. In a file, "\n" is a line break and "\\" a backslash.
 //
@@ -115,6 +116,11 @@ namespace Text
 				if (close != std::string_view::npos && close > i + 1 &&
 					std::ranges::all_of(a_template.substr(i + 1, close - i - 1), detail::IsNameChar)) {
 					const auto name = a_template.substr(i + 1, close - i - 1);
+					if (name == "product") {
+						out += ModIdentity::NAME;
+						i = close;
+						continue;
+					}
 					const auto arg = std::ranges::find_if(a_args, [&](const Arg& a_arg) { return a_arg.name == name; });
 					if (arg != a_args.end()) {
 						out += arg->value;
@@ -347,7 +353,7 @@ namespace Text
 		};
 		for (const auto& [english, key] : WHOLE) {
 			if (a_reason == english) {
-				return get(key);
+				return Expand(get(key), {});
 			}
 		}
 		// A server from 0.24.0 on names both versions and who updates (VersionCheck::Refusal).

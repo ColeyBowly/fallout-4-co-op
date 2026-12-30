@@ -18,4 +18,4 @@ Everyone in a session needs 0.44.x, so update together. A 0.43 game and a 0.44 g
 - **Taking from a container at home could cost a friend one of their own items there.** It could happen while shared storage was off, when you both kept the same kind of item there.
 - **Two players taking the last item in a shared container could end up with two of it, or with one missing.**
 
-[Code signing policy](https://github.com/Jolley71717/F4Multiplayer#code-signing-policy)
+These notes describe the original [F4Multiplayer by Jolley71717](https://github.com/Jolley71717/F4Multiplayer) (GPL-3.0). [Report Sole Survivors bugs here](https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=bug_report.yml).

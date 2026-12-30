@@ -291,6 +291,20 @@ TEST("report bundle: the newest crash or hang report wants a bug report until on
 	CHECK(!ReportBundle::IsCrashLoggerLog("crash-2026-11-02-10-00-00.dmp"));
 }
 
+TEST("report bundle: show an existing freeze report once on restart, never a missing file or another path")
+{
+	TempFolder folder;
+	const std::string file = "F4Multiplayer-report-2026-11-28_10-00-00.txt";
+	ReportBundle::RememberHang(folder.path, file);
+	CHECK(ReportBundle::TakeHang(folder.path).empty());
+	folder.Put(file, "report");
+	ReportBundle::RememberHang(folder.path, file);
+	CHECK(ReportBundle::TakeHang(folder.path) == file);
+	CHECK(ReportBundle::TakeHang(folder.path).empty());
+	ReportBundle::RememberHang(folder.path, "../" + file);
+	CHECK(ReportBundle::TakeHang(folder.path).empty());
+}
+
 TEST("report bundle: a crash only a crash logger caught wants a bug report, and an old crash log does not")
 {
 	TempFolder folder;
@@ -415,8 +429,8 @@ TEST("report bundle: the report is one scrubbed text file, written whole, and on
 	CHECK(written.path == folder.path / "F4Multiplayer-report-2026-11-29_10-15-00.txt");
 
 	const auto text = ReadFile(written.path);
-	CHECK(text.starts_with("F4Multiplayer v0.24.0 bug report, 2026-11-29 10:15:00 (asked for in the menu)\n"));
-	CHECK(text.find("https://github.com/Jolley71717/F4Multiplayer/issues/new?template=bug_report.yml") != std::string::npos);
+	CHECK(text.starts_with("Sole Survivors v0.24.0 bug report, 2026-11-29 10:15:00 (asked for in the menu)\n"));
+	CHECK(text.find("https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=bug_report.yml") != std::string::npos);
 	CHECK(text.find("  this launch's plugin log: F4Multiplayer.log (") != std::string::npos);
 	CHECK(text.find("  the previous launch's plugin log: none\n") != std::string::npos);
 	CHECK(text.find("  the mod's newest crash report: none\n") != std::string::npos);
@@ -456,6 +470,8 @@ TEST("report bundle: the release zip holds the report script, and the guide and 
 	CHECK(package.find("Copy-Item (Join-Path $root 'dist\\F4Multiplayer-report.ps1') (Join-Path $stage 'F4Multiplayer')") != std::string::npos);
 	const auto script = SourceTree::Read(*root / "dist" / "F4Multiplayer-report.ps1");
 	REQUIRE(!script.empty());
+	CHECK(script.find(ModIdentity::BUG_REPORT) != std::string::npos);
+	CHECK(script.find("Jolley71717/F4Multiplayer/issues") == std::string::npos);
 	// Plain text a player can read (and Windows PowerShell 5.1 reads without a BOM): ASCII only.
 	CHECK(std::ranges::all_of(script, [](char a_c) { return static_cast<unsigned char>(a_c) < 0x80; }));
 	CHECK(script.find("Set-ExecutionPolicy") == std::string::npos);
@@ -467,6 +483,8 @@ TEST("report bundle: the release zip holds the report script, and the guide and 
 	const auto guide = SourceTree::Read(*root / "dist" / "INSTALL.md");
 	CHECK(guide.find("F4Multiplayer-report.ps1") != std::string::npos);
 	CHECK(guide.find("Write a bug report") != std::string::npos);
+	CHECK(guide.find(ModIdentity::BUG_REPORT) != std::string::npos);
+	CHECK(guide.find("Jolley71717/F4Multiplayer/issues/new") == std::string::npos);
 	CHECK(guide.find("ExecutionPolicy") == std::string::npos);
 	const auto form = SourceTree::Read(*root / ".github" / "ISSUE_TEMPLATE" / "bug_report.yml");
 	CHECK(form.find("F4Multiplayer-report-") != std::string::npos);

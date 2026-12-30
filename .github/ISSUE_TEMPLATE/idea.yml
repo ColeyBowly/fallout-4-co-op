@@ -1,4 +1,4 @@
-name: Idea
+name: Sole Survivors idea
 description: Something you want the mod to do, or do differently
 title: "[Idea] "
 labels: ["idea"]
@@ -6,10 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Ideas are welcome. Have a look at [the roadmap](https://github.com/Jolley71717/F4Multiplayer/blob/main/docs/ROADMAP.md)
-        and the "What is shared" and "Known limitations" sections of
-        [INSTALL](https://github.com/Jolley71717/F4Multiplayer/blob/main/dist/INSTALL.md) first;
-        some things are already planned or already a setting in `F4Multiplayer.ini`.
+        Before suggesting a change, check the [Sole Survivors guide](https://github.com/ColeyBowly/fallout-4-co-op/blob/coop/dist/INSTALL.md)
+        for existing settings and known limitations.
 
         Please keep Steam names and ids out of the text.
   - type: textarea

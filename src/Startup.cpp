@@ -1,3 +1,4 @@
+#include "ModIdentity.h"
 #include "Startup.h"
 
 #include "EngineCheck.h"
@@ -131,7 +132,7 @@ namespace Startup
 		void Show(const StartupCheck::Facts& a_facts, StartupCheck::Problem a_problem)
 		{
 			const auto message = StartupCheck::Message(a_facts, a_problem);
-			const auto title = Text::Get("startup.title");
+			const auto title = Text::Format("startup.title", {});
 			MessageBoxW(nullptr, Wide(message).c_str(), Wide(title).c_str(), MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
 		}
 
@@ -149,7 +150,7 @@ namespace Startup
 				return;
 			}
 			const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-			out << std::format("F4Multiplayer {} ({:%F %T} UTC)\n", Text::OwnVersion(), now);
+			out << std::format("{} {} ({:%F %T} UTC)\n", ModIdentity::NAME, Text::OwnVersion(), now);
 			for (const auto& line : StartupCheck::Lines(a_facts)) {
 				out << (line.warn ? "[W] " : "[I] ") << line.text << '\n';
 			}

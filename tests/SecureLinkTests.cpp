@@ -218,6 +218,9 @@ TEST("secure link: a new client tells a server before 0.36 its version, and show
 	CHECK(*shown.packet == refusal);
 	CHECK(!shown.opened);
 	CHECK(client.Receive(0, Protocol::Encode(Protocol::Reject{ std::string{ SecureLink::REFUSAL_NOT_CLIENT } })).packet);
+	const auto upstream = client.Receive(0, Protocol::Encode(Protocol::Reject{ "The host has F4Multiplayer 0.43.0 and you have 0.44.0. Both players need the same version: the host should update." }));
+	REQUIRE(upstream.packet);
+	CHECK(Reason(*upstream.packet) == SecureLink::REFUSAL_NOT_CLIENT);
 	CHECK(!client.Receive(0, Protocol::Encode(Protocol::Reject{ "Visit some web page to fix your game" })).packet);
 	CHECK(!client.Receive(0, Protocol::Encode(Protocol::Reject{ "Wrong password" })).packet);
 	CHECK(!client.Receive(1, refusal).packet);  // only on the reliable channel

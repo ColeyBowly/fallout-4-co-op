@@ -1,3 +1,4 @@
+#include "ModIdentity.h"
 #include "game/Clipboard.h"
 #include "game/Trades.h"
 #include "game/UiPages.h"
@@ -47,7 +48,7 @@ namespace UiPages
 	namespace
 	{
 		constexpr std::size_t MAX_BUTTONS = 4;  // what MessageMenuManager::Create takes
-		constexpr auto        HEADER = "F4Multiplayer";
+		constexpr auto        HEADER = ModIdentity::NAME;
 
 		// A button and what it does. The action runs on the main thread in Frame, after the box has
 		// closed; an empty action just closes the menu.
@@ -445,7 +446,7 @@ namespace UiPages
 		// What the main page says, to redraw it when that changes.
 		std::string MainPageNow()
 		{
-			auto now = StatusBody();
+			auto now = StatusBody() + "\n" + BugReport::ReadyFile();
 			for (const auto& row : PanelPlayersList()) {
 				now += "\n" + row;
 			}
@@ -1097,18 +1098,37 @@ namespace UiPages
 			Show(ReleaseNotes(), { { Text::Get("menu.back"), ShowAbout } });
 		}
 
-		// The About page's "Write a bug report": written now (a few files, scrubbed: quick) and said in a dialog over the
-		// page, with the HUD's note for after the menu closes.
-		void WriteBugReport()
+		std::string FriendReportBody();
+
+		void ShowReport(const std::string& a_file, bool a_friends, void (*a_back)())
 		{
-			const auto result = BugReport::Write(BugReport::Why::kAsked);
-			const auto back = [] {
+			std::vector<Button> rows{ { Text::Get("menu.back"), a_back } };
+			if (a_file.empty()) {
+				rows.push_back({ Text::Get("menu.close"), a_back });
+				ShowDialog(Text::Get("menu.bug_report"), Text::Get("menu.report_failed_text"), std::move(rows));
+				return;
+			}
+			const auto open = [a_file, a_friends, a_back](BugReport::Destination a_where) {
+				BugReport::Open(a_where);
 				nextPage.keepRow = true;
-				ShowAbout();
+				ShowReport(a_file, a_friends, a_back);
 			};
-			ShowDialog(Text::Get(result.written ? "menu.report_written" : "menu.bug_report"),
-				result.written ? Text::Format("menu.report_written_text", { { "file", result.file } }) : Text::Get("menu.report_failed_text"),
-				{ { Text::Get("menu.back"), back }, { Text::Get("menu.close"), back } });
+			rows.push_back({ Text::Get("menu.report_folder"), [open] { open(BugReport::Destination::kFolder); } });
+			if (!ModIdentity::BUG_REPORT.empty()) {
+				rows.push_back({ Text::Get("menu.report_page"), [open] { open(BugReport::Destination::kForm); } });
+			}
+			const auto title = Text::Get(a_friends ? "menu.report_friends_title" : "menu.report_written");
+			const auto body = a_friends ? FriendReportBody() : Text::Format("menu.report_written_text", { { "file", a_file } });
+			Show(title + "\n\n" + body + "\n\n" + Text::Get("menu.report_privacy"), std::move(rows));
+			if (a_friends) {
+				reportShowing = true;
+				reportBody = body;
+			}
+		}
+
+		void WriteBugReport(void (*a_back)())
+		{
+			ShowReport(BugReport::Write(BugReport::Why::kAsked).file, false, a_back);
 		}
 
 		// A bug report with friends' logs (net/FriendReports.h): how each friend's goes, a line each.
@@ -1155,25 +1175,13 @@ namespace UiPages
 
 		void ShowFriendReport()
 		{
-			const auto body = FriendReportBody();
-			nextPage.title = Clean(Text::Get("menu.report_friends_title"));
-			Show(body, { { Text::Get("menu.back"), ShowAbout } });
-			reportShowing = true;
-			reportBody = body;
+			ShowReport(FriendReports::OurFile(), true, ShowAbout);
 		}
 
 		// The About page's "Write one with friends' logs": ours is written now, and the others are asked in their own games.
 		void AskFriendReports()
 		{
-			if (FriendReports::Ask(Session::LocalId()).file.empty()) {
-				const auto back = [] {
-					nextPage.keepRow = true;
-					ShowAbout();
-				};
-				ShowDialog(Text::Get("menu.bug_report"), Text::Get("menu.report_failed_text"), { { Text::Get("menu.back"), back }, { Text::Get("menu.close"), back } });
-				return;
-			}
-			ShowFriendReport();
+			ShowReport(FriendReports::Ask(Session::LocalId()).file, true, ShowAbout);
 		}
 
 		// A friend asks for our log: the question, answered only by a press on this very page. Back is no answer.
@@ -1219,12 +1227,16 @@ namespace UiPages
 			if (body.empty()) {
 				body = Text::Get("menu.about_missing");
 			}
+			body = std::format("{}  v{}\n{}\n{}\n\n{}", ModIdentity::NAME, Text::OwnVersion(), ModIdentity::PROJECT, ModIdentity::CREDIT, body);
+			if (!ModIdentity::NEXUS.empty()) {
+				body += "\n" + std::string{ ModIdentity::NEXUS };
+			}
 			nextPage.framed = true;
 			std::vector<Button> rows{ { Text::Get("menu.back"), ShowMain } };
 			if (inPanel && !ReleaseNotes().empty()) {
 				rows.push_back({ Text::Get("menu.release_notes"), ShowReleaseNotes });
 			}
-			rows.push_back({ Text::Get("menu.bug_report"), WriteBugReport, Text::Get("menu.bug_report_hint") });
+			rows.push_back({ Text::Get("menu.bug_report"), [] { WriteBugReport(ShowAbout); }, Text::Get("menu.bug_report_hint") });
 			// The developer HUD, a tool for testing and bug reports rather than for play, so here and not in Settings. F11
 			// flips it too.
 			const bool hud = Config::Get().developerHud;
@@ -1296,6 +1308,10 @@ namespace UiPages
 									   } });
 				}
 			}
+			if (const auto file = BugReport::ReadyFile(); !file.empty()) {
+				entries.push_back({ Text::Get("menu.report_ready"), [file] { ShowReport(file, false, ShowMain); } });
+			}
+			entries.push_back({ Text::Get("menu.bug_report"), [] { WriteBugReport(ShowMain); }, Text::Get("menu.bug_report_hint") });
 			entries.push_back({ Text::Get("menu.settings"), [] { ShowSettings(0); } });
 			if (inPanel) {
 				entries.push_back({ Text::Get("menu.keybinds"), [] { ShowKeybinds(-1, {}); } });

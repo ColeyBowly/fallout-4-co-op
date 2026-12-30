@@ -1,22 +1,21 @@
 # Contributing
 
-F4Multiplayer is a co-op mod for Fallout 4: an F4SE plugin (a native C++23 DLL loaded into the
+Sole Survivors is a co-op mod for Fallout 4: an F4SE plugin (a native C++23 DLL loaded into the
 game) plus a session server that runs inside the host's game or standalone. Bug reports, ideas and
 pull requests are all welcome. This page says how to build, test and submit a change, and the few
 rules that keep the project safe to publish.
 
 ## Where things go
 
-- **A bug:** [open a bug report](https://github.com/Jolley71717/F4Multiplayer/issues/new?template=bug_report.yml).
+- **A bug:** [open a bug report](https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=bug_report.yml).
   The form asks for what the maintainer needs to reproduce it (version, host or joiner, transport,
-  mod list, steps, the plugin log, a crash log).
-- **An idea:** [open an idea](https://github.com/Jolley71717/F4Multiplayer/issues/new?template=idea.yml).
-- **A question or help getting a session going:** the
-  [Nexus page's posts](https://www.nexusmods.com/fallout4/mods/109812?tab=posts).
+  mod list, steps and the file from F1 > Write a bug report).
+- **An idea:** [open an idea](https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=idea.yml).
+- **A question or help getting a session going:** see the [setup guide](dist/INSTALL.md).
 - **Writing:** the Nexus page's text is [dist/NEXUS.md](dist/NEXUS.md), and the README, INSTALL.md and docs/SYNCED.md
   are plain Markdown too. Rewrites that make them shorter or clearer are welcome as a pull request, and so are
   translations of the mod's text ([dist/lang](dist/lang)).
-- **A change:** a pull request against `main`. Say what it does, how you tested it, and whether it
+- **A change:** a pull request against `coop`. Say what it does, how you tested it, and whether it
   touches the protocol (the template asks). Small, focused pull requests get looked at faster.
 
 The maintainer reviews every issue and pull request.
@@ -34,8 +33,8 @@ You need Visual Studio 2022 (the "Desktop development with C++" workload), Git a
 lives in `lib/commonlibf4` and has submodules of its own, so `--recurse-submodules` matters.
 
 ```bat
-git clone --recurse-submodules https://github.com/Jolley71717/F4Multiplayer
-cd F4Multiplayer
+git clone --recurse-submodules https://github.com/ColeyBowly/fallout-4-co-op
+cd fallout-4-co-op
 xmake config -m releasedbg
 xmake build
 ```

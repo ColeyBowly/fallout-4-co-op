@@ -34,7 +34,7 @@ namespace
 	// The head of a crash report as CrashReport::WriteReport writes it.
 	std::string Report(std::string_view a_version, std::string_view a_session)
 	{
-		return std::string{ "F4Multiplayer " } + std::string{ a_version } + " crash report, 2026-12-04 10:00:00\n"
+		return std::string{ "Sole Survivors " } + std::string{ a_version } + " crash report, 2026-12-04 10:00:00\n"
 			"The game crashed: EXCEPTION_ACCESS_VIOLATION (0xC0000005) at F4Multiplayer.dll+0x1234, on thread 1 (the main thread).\n"
 			"The game was in play or a menu; the session: " + std::string{ a_session } + "; the plugin had been loaded for 60 s.\n";
 	}
@@ -130,7 +130,7 @@ TEST("host start: versions and crash reports' heads are read")
 	CHECK(!none->hosting);
 	CHECK(!none->joined);
 	CHECK(!HostStart::ReadHead("crash-2026-12-04.log from a crash logger\n"));
-	CHECK(!HostStart::ReadHead("F4Multiplayer 0.29.0.0 hang report, 2026-12-04 10:00:00\n"));
+	CHECK(!HostStart::ReadHead("Sole Survivors 0.29.0.0 hang report, 2026-12-04 10:00:00\n"));
 }
 
 TEST("host start: at launch, bHost goes off after a start that never got going, and only then")
@@ -173,7 +173,7 @@ TEST("host start: the last launch's crash report is the newest one, written as t
 	std::filesystem::last_write_time(folder.path / "F4Multiplayer-crash-2026-12-04_08-00-00.txt", previous + std::chrono::seconds{ 1 });
 	const auto found = HostStart::LastLaunchCrash(folder.path, "F4Multiplayer.log");
 	REQUIRE(found);
-	CHECK(found->starts_with("F4Multiplayer 0.29.0.0 crash report"));
+	CHECK(found->starts_with("Sole Survivors 0.29.0.0 crash report"));
 
 	// A report from a launch long before the last one is not the last launch's.
 	std::filesystem::last_write_time(folder.path / "F4Multiplayer-crash-2026-12-04_08-00-00.txt", previous - std::chrono::hours{ 5 });

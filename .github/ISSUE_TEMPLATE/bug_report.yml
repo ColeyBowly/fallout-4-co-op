@@ -1,4 +1,4 @@
-name: Bug report
+name: Sole Survivors bug report
 description: Something crashes, desyncs or does not work in a session
 title: "[Bug] "
 labels: ["bug"]
@@ -6,27 +6,26 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the report. One bug per issue, please.
+        Use this form for Sole Survivors. One bug per issue, please.
 
         **Attach one file: the bug report.** It is `F4Multiplayer-report-<date>_<time>.txt` in
         `Documents\My Games\Fallout4\F4SE`, next to `F4Multiplayer.log`. It holds the logs of this
         launch and the one before, the mod's newest crash and hang reports and a crash logger's newest
         crash log, with Steam names, Steam ids, IP addresses and your Windows user name taken out.
-        - In the game: F1 > *About* > *Write a bug report* (a note on screen names the file).
-        - After a crash the mod writes one by itself at the next start; after a hang, right away.
+        - In the game: F1 > *Write a bug report* > *Open report folder*. Review the file before attaching it.
+        - After a crash or freeze, use F1 > *View saved bug report* on the next launch.
         - If the game won't start: right-click `F4Multiplayer-report.ps1` in the mod's `F4Multiplayer`
           folder > *Run with PowerShell* (if Windows says it is blocked: right-click it > *Properties* >
           *Unblock*). The script can't know your friends' Steam names: check the file for them.
 
-        It is plain text: open it in Notepad and read it before you post. Issues on GitHub are visible
-        to everyone and stay in the history even after editing. Never attach a `.dmp` file here: it
-        holds your user name, so it only goes to the maintainer privately.
+        Open the report in Notepad and check it before posting. Issues may become public, and edits
+        remain in the history. Never attach a `.dmp` file. It can contain personal data.
   - type: input
     id: version
     attributes:
       label: Plugin version
       description: The first line of `Documents\My Games\Fallout4\F4SE\F4Multiplayer.log` (the bug report file has it in its own first line too).
-      placeholder: "F4Multiplayer 0.8.5"
+      placeholder: "Sole Survivors v0.44.0"
     validations:
       required: true
   - type: dropdown
@@ -82,7 +81,7 @@ body:
     attributes:
       label: Bug report file
       description: >-
-        Drag in the newest `F4Multiplayer-report-<date>_<time>.txt` from `Documents\My Games\Fallout4\F4SE` (F1 > About > Write a bug report makes one; after a crash or a hang the mod writes one by itself; for a game that won't start, run `F4Multiplayer-report.ps1` from the mod's `F4Multiplayer` folder). From both games if you can. Attach the file itself: links to download, file-sharing or paste sites won't be opened. With a version older than the one with the menu's Write a bug report, attach `F4Multiplayer.log` (and `F4Multiplayer.1.log` if the game was restarted since) and check it for names first.
+        Drag in the newest `F4Multiplayer-report-<date>_<time>.txt` from `Documents\My Games\Fallout4\F4SE` (F1 > Write a bug report makes one; after a crash or a hang the mod writes one by itself; for a game that won't start, run `F4Multiplayer-report.ps1` from the mod's `F4Multiplayer` folder). From both games if you can. Attach the file itself: links to download, file-sharing or paste sites won't be opened.
     validations:
       required: false
   - type: checkboxes

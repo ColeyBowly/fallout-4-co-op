@@ -24,7 +24,9 @@
 // All values are little-endian. Every packet starts with a one-byte MessageType.
 namespace Protocol
 {
-	inline constexpr std::uint32_t MAGIC = 0x504D3446;  // "F4MP"
+	// Distinguish the fork before decoding any session fields. Steam and direct connections both send Hello.
+	inline constexpr std::uint32_t MAGIC = 0x504D5353;  // "SSMP"
+	inline constexpr std::uint32_t UPSTREAM_MAGIC = 0x504D3446;  // "F4MP"
 	// 47: the next release's branches together, each of which took a number of its own for its test builds: 36 the
 	// session's plugin table (load-order-ids), 37 items given by dropping them (give-items), 38 power wires on workshop
 	// items (settlement-sync), 39 LooksMenu skins and overlays on the face (looksmenu-faces), 40 damage over time

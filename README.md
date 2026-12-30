@@ -1,25 +1,14 @@
-﻿# F4Multiplayer
+﻿# Sole Survivors
 
-Multiplayer mod for Fallout 4, built as an F4SE plugin using [CommonLibF4](https://github.com/Jolley71717/commonlibf4) (our fork of [Dear-Modding-FO4's](https://github.com/Dear-Modding-FO4/CommonLibF4), itself from [libxse's](https://github.com/libxse/commonlibf4)).
+Sole Survivors is a fork of [F4Multiplayer](https://github.com/Jolley71717/F4Multiplayer) by Jolley71717, licensed under GPL-3.0-or-later with the [Modding and Linking exceptions](EXCEPTIONS).
+
+Install only one mod at a time. Both use the same filenames. Players need the same mod to join.
+
+Multiplayer mod for Fallout 4, built as an F4SE plugin using [CommonLibF4](https://github.com/Jolley71717/commonlibf4) (the upstream maintainer's fork of [Dear-Modding-FO4's](https://github.com/Dear-Modding-FO4/CommonLibF4), itself from [libxse's](https://github.com/libxse/commonlibf4)).
 
 **Status:** alpha. Four players (or more, if the host allows it) share one world, over Steam, or by a typed address on a LAN or VPN. Each player keeps their own save. Friends see each other with their own face, gear and name. NPC AI is shared between games, and enemies can fight any player. Deaths, loot, pickups, doors, locks and side quests are synced, and so is the main story unless the host gives each player their own. See [INSTALL](dist/INSTALL.md) to play and [DESIGN](docs/DESIGN.md) for how it works.
 
-## How it's made
-
-AI writes most of the code. Claude Code, Anthropic's coding agent, does the programming, and I run it the way I'd run any software project after more than 10 years as a software engineer. I decide what gets built, review the work and play it.
-
-That doesn't mean it's thrown together. Every change goes through the same steps:
-
-- A bug gets reproduced first, in two real copies of Fallout 4 playing together on two PCs.
-- The fix goes on its own branch and pull request, and GitHub builds and tests it.
-- About 4,000 automated tests run on every build. They include the real server with simulated players, and the loot rules run against a simulated game.
-- Every pull request gets a separate code review before it merges, and any new commit means a new review.
-- The same in-game test runs again to prove the fix. The test players walk, fight and open doors with real inputs. Nobody gets teleported to make a test pass.
-- Releases go out as a test build first and have to pass a scripted run of the whole mod on both PCs, about 300 checks. Bigger releases have to pass it twice in a row.
-
-All of it is public here: the code, every change and its review in the pull requests, and a [design document](docs/DESIGN.md) that explains how each part syncs and why. Over 700 changes have gone through this so far. If something breaks, the [bug form](https://github.com/Jolley71717/F4Multiplayer/issues/new/choose) is the quickest way to get it fixed. The Nexus page carries the same section.
-
-**Berry Mentats.** Boost your Intelligence and see what's really alive inside your game. [Berry Mentats](https://github.com/Jolley71717/BerryMentats) is an F4SE plugin for mod authors that lets you watch the game's own code run and see what it's really doing. It grew out of the engine trace our in-game tests use, and it's free on [Nexus Mods](https://www.nexusmods.com/fallout4/mods/112580). You don't need it to play F4Multiplayer.
+[Report issues with Sole Survivors here](https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=bug_report.yml). The repository is private until release.
 
 ## Playing together
 
@@ -32,19 +21,6 @@ All of it is public here: the code, every change and its review in the pull requ
 - [New characters and alternate starts](dist/INSTALL.md#new-characters-and-alternate-starts): the Vault 111 opening
   is played alone; alternate-start mods are untried.
 - Friends may have other mods, or the same ones in another order: what comes from a mod only one player has is left out in the other games. The F1 menu's *Compare mods* page names the mods that differ.
-
-Newest: 0.17 lets you build, run and defend settlements together and shares about 80% of the game's quests with the host's *More quests* switch on; 0.17.1 is its fix release. Notes for each version are in [dist](dist) (`RELEASE-<version>.md`).
-
-## Next release
-
-How far along each feature and fix for the next release is. Click the picture for the full tracker, with a page for each item.
-
-<a href="https://jolley71717.github.io/F4Multiplayer/">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://jolley71717.github.io/F4Multiplayer/tracker-dark.svg">
-    <img alt="Next release progress: how many items are at each step from queued to shipped" src="https://jolley71717.github.io/F4Multiplayer/tracker-light.svg" width="840">
-  </picture>
-</a>
 
 ## Requirements
 
@@ -79,8 +55,8 @@ Other mods:
 Needs Visual Studio 2022 (Desktop development with C++), Git, and [xmake](https://xmake.io) 3.0+.
 
 ```bat
-git clone --recurse-submodules https://github.com/Jolley71717/F4Multiplayer
-cd F4Multiplayer
+git clone --recurse-submodules https://github.com/ColeyBowly/fallout-4-co-op
+cd fallout-4-co-op
 xmake config -m releasedbg
 xmake build
 ```
@@ -106,9 +82,8 @@ build\windows\x64\releasedbg\F4MPTests.exe
 
 ## Bugs, ideas and pull requests
 
-- Something broke: [report a bug](https://github.com/Jolley71717/F4Multiplayer/issues/new?template=bug_report.yml). The form asks for the version, host or joiner, how you were connected, your mod list, the steps, and the plugin log (`Documents\My Games\Fallout4\F4SE\F4Multiplayer.log`) plus, if the game crashed, the mod's own `F4Multiplayer-crash-<date>_<time>.txt` from the same folder and, if you have a crash logger such as Addictol or Buffout 4, its crash log too (with a logger the mod's report may not be written). The plugin log leaves names, Steam ids and addresses out; older builds' logs, crash logs and screenshots may not, so check those before attaching. Attach the files themselves: links to download, file-sharing or paste sites won't be opened.
-- Something you want: [propose an idea](https://github.com/Jolley71717/F4Multiplayer/issues/new?template=idea.yml).
-- Help getting a session going: the [Nexus page's posts](https://www.nexusmods.com/fallout4/mods/109812?tab=posts).
+- Choose **Write a bug report** in the F1 menu. Check the saved text, then attach it to the [Sole Survivors bug form](https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=bug_report.yml). Never post a memory dump.
+- [Propose an idea](https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=idea.yml) or see the [setup guide](dist/INSTALL.md).
 - A change: see [CONTRIBUTING.md](CONTRIBUTING.md) for building, tests, style, the protocol version rule and the no-personal-data rule. The maintainer reviews every pull request.
 
 ## Roadmap
@@ -128,30 +103,8 @@ report is a file you attach yourself, and the mod takes names, Steam IDs, addres
 first. A friend you play with can ask for yours to go with theirs. It is sent only if you pick *Send* when asked, each
 time, with the same things taken out first, through the session to that friend alone.
 
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
-
-The Windows files in a release (`F4Multiplayer.dll`, and `F4MPServer.exe` in the GitHub zip) are built by this
-repository's GitHub Actions from the tagged source, and only those builds are signed. Signing starts with the first
-release after SignPath accepts the project.
-
-- Committers and reviewers: [Jolley71717](https://github.com/Jolley71717). Every change, from anyone, goes through a
-  reviewed pull request, and an outside pull request is also vetted before it is built.
-- Approvers: [Jolley71717](https://github.com/Jolley71717). Each signing request is approved by hand.
-
-Privacy: see [Privacy](#privacy). Uninstalling: see [INSTALL.md](dist/INSTALL.md#uninstalling).
-
-## Supporters
-
-This project is free and always will be. If you'd like to help keep it going, you can sponsor it on [GitHub Sponsors](https://github.com/sponsors/Jolley71717) or donate through [PayPal](https://www.paypal.com/donate/?hosted_button_id=BY3XE6ENUHJLG). Thank you.
-
-Sponsors at $3 a month or more can have their name listed here.
-
-No one yet. Yours could be the first name here.
-
 ## License
 
 GPL-3.0-or-later with the Modding and Linking exceptions; see [LICENSE](LICENSE) and [EXCEPTIONS](EXCEPTIONS).
 
-Fallout 4 is a trademark of Bethesda Softworks LLC. F4Multiplayer is a free fan-made mod, not affiliated with or endorsed by Bethesda Softworks or ZeniMax Media.
+Fallout 4 is a trademark of Bethesda Softworks LLC. Sole Survivors is a free fan-made mod, not affiliated with or endorsed by Bethesda Softworks or ZeniMax Media.
