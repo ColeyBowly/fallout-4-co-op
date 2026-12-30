@@ -55,5 +55,11 @@ What was changed and decided in this project, newest first. Local only: nothing 
   Codsworth's real conversation outside Vault 111, run before the controller was added). Not tested: two real games, a real controller, other mods' dialogue menus.
 - Limits: a mod that replaces the dialogue menu may stop friends seeing the answers.
 
+### Test package for two real games
+- `tools/package.ps1` makes `dist/out/F4Multiplayer-0.44.0.zip` (not uploaded). Installed from the zip, the build passed the smoke lane
+  7/7 on one PC. The privacy scan now allows two exact phrases that hold Cole's user name by chance.
+- `bDevChannel` is off again in Cole's game.
+
 ### Next
-1. The Vault 111 opening together.
+1. Cole and a friend play the test package: nothing here has run with two real games yet.
+2. The Vault 111 opening together. Friends already see each other there; roaches and doors are each player's own.
