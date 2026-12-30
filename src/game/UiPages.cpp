@@ -31,6 +31,11 @@
 #include "game/Together.h"
 #include "game/UiChatEntry.h"
 #include "LocalAddress.h"
+#include "GameCheck.h"
+#include "Startup.h"
+#include "VersionCheck.h"
+#include "game/UiMainMenuEntry.h"
+#include "net/RoomLink.h"
 #include "net/Session.h"
 #include "Platform.h"
 #include "steam/Steam.h"
@@ -172,6 +177,8 @@ namespace UiPages
 		}
 
 		bool mainShowing = false;  // the main page is the one showing
+		bool                         roomShowing = false;  // the party's page is (net/RoomLink.h)
+		std::pair<std::uint32_t, bool> roomDrawn{};        // RoomLink::Serial and whether Steam's lobby was open, as it was drawn
 		bool buildersShowing = false;  // the page of who may build is the one showing, in the panel (Host controls)
 		std::uint32_t buildersDrawn = 0;  // Session::BuildersSerial as it was drawn
 		int listeningFor = -1;     // the Keybinds row waiting for its key
@@ -191,6 +198,7 @@ namespace UiPages
 		{
 			auto page = std::exchange(nextPage, {});
 			mainShowing = false;  // ShowMainPage says so after this
+			roomShowing = false;  // ShowRoom says so after this
 			buildersShowing = false;  // ShowBuilders says so after this
 			listeningFor = -1;    // ShowKeybinds says so after this
 			voiceShowing = false; // ShowGroup says so after this
@@ -421,7 +429,7 @@ namespace UiPages
 		{
 			std::vector<std::string> rows;
 			if (Session::GetStatus().link != Session::Status::Link::kJoined) {
-				return rows;
+				return RoomLink::Lines();  // those we started with from the main menu, while everyone loads or plays the beginning
 			}
 			rows = Party::PanelPlayers();
 			if (rows.empty()) {
@@ -1253,6 +1261,227 @@ namespace UiPages
 			Show(body, std::move(rows));
 		}
 
+		// --- The party in the main menu (net/RoomLink.h).
+
+		bool AtMainMenu()
+		{
+			return UiMainMenuEntry::MainMenuThere() && !Session::GetStatus().inWorld;
+		}
+
+		std::string PickName(PartyRoom::Pick a_pick, const std::string& a_name, std::uint32_t a_level)
+		{
+			switch (a_pick) {
+			case PartyRoom::Pick::kSave:
+				return Text::Format("room.pick_save", { { "name", a_name.empty() ? Text::Get("room.unnamed") : a_name }, { "level", a_level } });
+			case PartyRoom::Pick::kNew:
+				return Text::Get("room.pick_new");
+			default:
+				return Text::Get("room.pick_none");
+			}
+		}
+
+		void ShowRoom();
+
+		// Who our player plays: a new character, or one of theirs, from its newest save.
+		void ShowCharacters(std::size_t a_page)
+		{
+			std::vector<Button> entries;
+			entries.push_back({ Text::Get("room.pick_new"), [] {
+								   RoomLink::Choose({ .pick = PartyRoom::Pick::kNew });
+								   ShowRoom();
+							   },
+				Text::Get("room.pick_new_hint") });
+			for (const auto& save : RoomLink::Characters()) {
+				Button row{ PickName(PartyRoom::Pick::kSave, save.name, save.level), [save] {
+							   RoomLink::Choose({ .pick = PartyRoom::Pick::kSave, .save = save });
+							   ShowRoom();
+						   },
+					Text::Get("room.pick_save_hint") };
+				row.value = save.place;
+				entries.push_back(std::move(row));
+			}
+			ShowPaged(Text::Get("room.pick_text"), std::move(entries), a_page, ShowCharacters, { Text::Get("menu.back"), ShowRoom });
+		}
+
+		// The host's: where the party's new characters start.
+		void ShowOpening()
+		{
+			std::vector<Button> entries;
+			for (const auto& [opening, name, what] : { std::tuple{ PartyRoom::Opening::kFull, "room.opening_full", "room.opening_full_hint" }, std::tuple{ PartyRoom::Opening::kVault, "room.opening_vault", "room.opening_vault_hint" } }) {
+				entries.push_back({ Text::Get(name), [opening] {
+									   RoomLink::SetOpening(opening);
+									   ShowRoom();
+								   },
+					Text::Get(what) });
+			}
+			ShowPaged(Text::Get("room.opening_text"), std::move(entries), 0, [](std::size_t) { ShowOpening(); }, { Text::Get("menu.back"), ShowRoom });
+		}
+
+		void ShowRemoval(std::size_t a_page)
+		{
+			std::vector<Button> entries;
+			for (const auto& member : RoomLink::Look().list.members) {
+				if (member.id != 0) {
+					entries.push_back({ member.name, [id = member.id] {
+										   RoomLink::Remove(id);
+										   ShowRoom();
+									   } });
+				}
+			}
+			ShowPaged(Text::Get("room.remove_text"), std::move(entries), a_page, ShowRemoval, { Text::Get("menu.back"), ShowRoom });
+		}
+
+		std::string RoomText(const RoomLink::View& a_view)
+		{
+			using State = PartyRoom::Guest::State;
+			const auto name = a_view.hostName.empty() ? Text::Get("room.your_friend") : a_view.hostName;
+			const bool picked = a_view.choice.pick != PartyRoom::Pick::kNone;
+			if (a_view.role == RoomLink::Role::kHost) {
+				return Text::Get(picked ? "room.host_ready" : "room.host_text");
+			}
+			switch (a_view.state) {
+			case State::kConnecting:
+				return Text::Format("room.connecting", { { "player", name } });
+			case State::kWaiting:
+				return Text::Get("room.waiting");
+			case State::kIn:
+				return Text::Format(a_view.list.started ? "room.started" : picked ? "room.guest_ready" : "room.guest_text", { { "player", name } });
+			case State::kPlaying:
+				return Text::Format("room.playing", { { "player", name } });
+			case State::kOver:
+				return Text::Format(a_view.noAnswer ? "room.no_answer" : "room.over", { { "player", name } });
+			case State::kRefused:
+				break;
+			}
+			switch (a_view.refusal) {
+			case PartyRoom::Refusal::kVersion:
+				return a_view.detail.empty() ? Text::Get("room.refused_version") : Text::Reject(VersionCheck::Refusal(VersionCheck::Compare(a_view.detail, VersionCheck::OWN) == VersionCheck::Verdict::kHostOlder, a_view.detail, VersionCheck::OWN));
+			case PartyRoom::Refusal::kGame:
+				return Text::Reject(GameCheck::Refusal(a_view.detail, StartupCheck::Name(Startup::GetGameVersion())));
+			case PartyRoom::Refusal::kFull:
+				return Text::Get("reject.full");
+			case PartyRoom::Refusal::kBanned:
+				return Text::Get("reject.banned");
+			case PartyRoom::Refusal::kRemoved:
+				return Text::Get("room.refused_removed");
+			default:
+				return Text::Get("reject.join_refused");
+			}
+		}
+
+		// "your friend" can begin the line.
+		std::string RoomBody(const RoomLink::View& a_view)
+		{
+			auto text = RoomText(a_view);
+			if (!text.empty() && text.front() >= 'a' && text.front() <= 'z' && a_view.hostName.empty()) {
+				text.front() -= 'a' - 'A';
+			}
+			return text;
+		}
+
+		void StartParty()
+		{
+			if (const auto why = RoomLink::Start(); !why.empty()) {
+				nextPage.keepRow = true;
+				ShowRoom();
+				Popup(why);
+			}
+		}
+
+		void OpenParty()
+		{
+			if (const auto why = RoomLink::Open(); !why.empty()) {
+				Popup(why);
+				return;
+			}
+			ShowRoom();
+		}
+
+		void ShowRoom()
+		{
+			using State = PartyRoom::Guest::State;
+			const auto view = RoomLink::Look();
+			if (view.role == RoomLink::Role::kNone) {
+				ShowMain();
+				return;
+			}
+			const auto drawn = std::pair{ RoomLink::Serial(), Steam::LobbyOpen() };
+			const bool host = view.role == RoomLink::Role::kHost;
+			const bool over = !host && (view.state == State::kRefused || view.state == State::kOver);
+			const auto leave = [] {
+				RoomLink::Leave();
+				ShowMain();
+			};
+			std::vector<Button> entries;
+			for (const auto& joiner : view.waiting) {
+				entries.push_back({ Text::Format("room.let_in", { { "player", joiner.name } }), [id = joiner.id] {
+									   RoomLink::Answer(id, true);
+									   ShowRoom();
+								   } });
+				entries.push_back({ Text::Format("room.turn_away", { { "player", joiner.name } }), [id = joiner.id] {
+									   RoomLink::Answer(id, false);
+									   ShowRoom();
+								   } });
+			}
+			if (host || view.state == State::kIn || view.state == State::kPlaying) {
+				Button who{ Text::Get("room.who"), [] { ShowCharacters(0); } };
+				who.value = view.choice.pick == PartyRoom::Pick::kSave && !view.choice.save.name.empty() ? view.choice.save.name : PickName(view.choice.pick, view.choice.save.name, view.choice.save.level);
+				if (!inPanel) {
+					who.label += ": " + who.value;
+				}
+				entries.push_back(std::move(who));
+			}
+			if (host) {
+				const bool vault = view.list.opening == PartyRoom::Opening::kVault;
+				Button     where{ Text::Get("room.opening"), ShowOpening };
+				where.value = Text::Get(vault ? "room.opening_vault" : "room.opening_full");
+				if (!inPanel) {
+					where.label += ": " + where.value;
+				}
+				entries.push_back(std::move(where));
+				if (drawn.second) {
+					entries.push_back({ Text::Get("menu.invite"), [] {
+										   Steam::OpenInviteDialog();
+										   nextPage.keepRow = true;
+										   ShowRoom();
+									   } });
+				}
+			}
+			if (host || view.state == State::kPlaying || view.list.started) {
+				Button go{ Text::Get(host ? "room.start" : "room.join_now"), StartParty };
+				go.dimmed = !view.mayStart;
+				if (go.dimmed) {
+					go.action = [] {
+						nextPage.keepRow = true;
+						ShowRoom();
+					};
+				}
+				entries.push_back(std::move(go));
+			}
+			if (host && view.list.members.size() > 1) {
+				entries.push_back({ Text::Get("room.remove"), [] { ShowRemoval(0); } });
+			}
+			if (!over) {
+				entries.push_back({ Text::Get(host ? "room.close" : "room.leave"), leave });
+			}
+			// The list takes the pane the rows' hints would be in, so the rows have none.
+			if (inPanel) {
+				for (const auto& member : view.list.members) {
+					nextPage.players.push_back(Clean(Text::Format("room.member", { { "player", member.name }, { "what", PickName(member.me.pick, member.me.character, member.me.level) } })));
+				}
+			}
+			auto body = RoomBody(view);
+			if (!inPanel) {
+				for (const auto& member : view.list.members) {
+					body += "\n" + Text::Format("room.member", { { "player", member.name }, { "what", PickName(member.me.pick, member.me.character, member.me.level) } });
+				}
+			}
+			// The way back closes the menu and keeps the party; from one that is over, it leaves it.
+			ShowPaged(body, std::move(entries), 0, [](std::size_t) { ShowRoom(); }, over ? Button{ Text::Get("menu.back"), leave } : Button{ Text::Get("menu.close"), {} });
+			roomShowing = true;
+			roomDrawn = drawn;
+		}
+
 		// The main page in the panel stays true: redrawn when what it says changes (the second it's seen, not at once).
 		std::size_t       mainPage = 0;
 		std::string       mainStatus;
@@ -1260,6 +1489,10 @@ namespace UiPages
 
 		void ShowMainPage(std::size_t a_page)
 		{
+			if (const auto party = RoomLink::Look(); party.role != RoomLink::Role::kNone && !party.left) {
+				ShowRoom();
+				return;
+			}
 			const auto          status = Session::GetStatus();
 			const auto          said = StatusBody();
 			const auto          body = notice.empty() ? said : std::exchange(notice, {}) + "\n" + said;
@@ -1297,7 +1530,12 @@ namespace UiPages
 				entries.push_back({ Text::Get("menu.leave"), [] { Session::Leave(); ShowMain(); } });
 				entries.push_back({ Text::Get("menu.join_other"), [] { RequestJoin(0); } });
 			} else {
-				entries.push_back({ Text::Get("menu.host"), Host });
+				// At the main menu nobody can host yet: friends gather in a party first.
+				if (AtMainMenu()) {
+					entries.push_back({ Text::Get("room.open"), OpenParty, Text::Get("room.open_hint") });
+				} else {
+					entries.push_back({ Text::Get("menu.host"), Host });
+				}
 				entries.push_back({ Text::Get("menu.join"), [] { RequestJoin(0); } });
 			}
 			if (status.link == Session::Status::Link::kJoined) {
@@ -1343,6 +1581,11 @@ namespace UiPages
 		// Joins an address (a typed one, or a recent one). The HUD and the menu say it masked.
 		void JoinByAddress(const std::string& a_address)
 		{
+			if (AtMainMenu()) {
+				RoomLink::Join(a_address);
+				ShowRoom();
+				return;
+			}
 			switch (Session::JoinAddress(a_address)) {
 			case Session::JoinError::kHosting:
 				Popup(Text::Format("session.hosting_cant_join", { { "key", UiKeyNames::Display(Config::Get().keyMenu) } }));
@@ -1427,6 +1670,11 @@ namespace UiPages
 					}
 					entries.push_back({ host.name, [host] {
 										   Steam::Join(host.lobby);
+										   if (AtMainMenu()) {
+											   // Steam's answer brings the party's page (Session::HandleSteamJoin).
+											   Show(Text::Format("menu.joining_host", { { "player", host.name } }), { { Text::Get("menu.back"), ShowMain } });
+											   return;
+										   }
 										   Hud::Notify(Text::Format("menu.joining_host", { { "player", host.name } }));
 									   } });
 				}
@@ -1451,6 +1699,11 @@ namespace UiPages
 					body += "\n" + Text::Format("menu.ini_address", { { "address", shown } });
 				}
 				entries.push_back({ Text::Format("menu.join_address", { { "address", shown } }), [address = settings.serverAddress, shown] {
+									   if (AtMainMenu()) {
+										   RoomLink::Join(address);
+										   ShowRoom();
+										   return;
+									   }
 									   Session::ConnectTo(address);
 									   Hud::Notify(Text::Format("menu.connecting_hud", { { "address", shown } }));
 								   } });
@@ -1928,6 +2181,15 @@ namespace UiPages
 		UiPanel::OpenCentered();
 	}
 
+	void OpenAtParty()
+	{
+		if (inPanel && UiPanel::Showing()) {
+			ShowRoom();
+		} else {
+			UiMainMenuEntry::OpenPanel();
+		}
+	}
+
 	void OpenInPanel()
 	{
 		inPanel = true;
@@ -2223,6 +2485,10 @@ namespace UiPages
 			if (inPanel && buildersShowing && !pendingHost && Session::BuildersSerial() != buildersDrawn) {
 				nextPage.keepRow = true;
 				ShowBuilders(0);  // someone joined or left, or our server's word came late
+			}
+			if (inPanel && roomShowing && roomDrawn != std::pair{ RoomLink::Serial(), Steam::LobbyOpen() }) {
+				nextPage.keepRow = true;
+				ShowRoom();
 			}
 			if (inPanel && mainShowing && !pendingJoin && !pendingHost && Clock::now() >= nextMainCheck) {
 				nextMainCheck = Clock::now() + 1s;

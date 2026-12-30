@@ -7,6 +7,8 @@
 #include "steam/OldLibrary.h"
 #include "net/RelayRule.h"
 
+extern "C" __declspec(dllimport) char* __stdcall GetCommandLineA();  // kernel32: Windows.h clashes with CommonLibF4's own
+
 namespace Steam
 {
 	namespace
@@ -137,7 +139,7 @@ namespace Steam
 		std::string          lastUnavailable;  // why Steam isn't up, as last logged
 
 		// A friend's invite or Join Game came while we host: refused (see JoinLobby), and the session tells the player.
-		bool refusedWhileHosting = false;
+		std::optional<SteamId> refusedWhileHosting;
 
 		// Whether Steam's overlay is in the game (nullopt: this Steam library can't say).
 		std::optional<bool> Overlay()
@@ -274,7 +276,7 @@ namespace Steam
 			}
 			if (hosting) {
 				Note("can't join another game while hosting (Stop hosting first)");
-				refusedWhileHosting = true;  // the player is told (Session), not only the log
+				refusedWhileHosting = a_lobby;  // the player is told (Session), not only the log
 				return;
 			}
 			joining.Asked(a_lobby, Clock::now());
@@ -437,15 +439,21 @@ namespace Steam
 		// The lobby a rich presence "connect" string (see AdvertiseLobby) points at, if it's one of ours.
 		std::optional<SteamId> LobbyFromConnect(std::string_view a_connect)
 		{
-			constexpr auto PREFIX = "+f4mp_lobby "sv;
-			const auto     start = a_connect.find(PREFIX);
-			if (start == std::string_view::npos) {
-				return std::nullopt;
+			const auto id = LobbyRules::NumberAfter(a_connect, "+f4mp_lobby ");
+			return id && IsLobbyId(*id) ? id : std::nullopt;
+		}
+
+		// An invite accepted with the game closed: Steam starts it with the lobby on its command line, "+connect_lobby <id>" for an
+		// invite and our own rich presence for Join Game.
+		std::optional<SteamId> LobbyFromLaunch()
+		{
+			const char* const      text = ::GetCommandLineA();
+			const std::string_view line = text ? text : "";
+			if (const auto ours = LobbyFromConnect(line)) {
+				return ours;
 			}
-			std::uint64_t id = 0;
-			const auto    digits = a_connect.substr(start + PREFIX.size());
-			std::from_chars(digits.data(), digits.data() + digits.size(), id);
-			return IsLobbyId(id) ? std::optional{ id } : std::nullopt;
+			const auto id = LobbyRules::NumberAfter(line, "+connect_lobby ");
+			return id && IsLobbyId(*id) ? id : std::nullopt;
 		}
 
 		void Handle(const ConnectRequested& a_event)
@@ -564,6 +572,10 @@ namespace Steam
 			}
 			api->InitRelayNetworkAccess(api->utils);
 			setUp = true;
+			if (const auto asked = LobbyFromLaunch()) {
+				Note("started from an invite");
+				JoinLobby(*asked);
+			}
 			BugReport::Note(PersonaName(), BugReport::Name::kOwn);  // taken out of the bug report (old logs named it)
 			const auto overlay = Overlay();
 			REX::INFO("Steam: ready ({}); app {}, overlay {}{}", Redact::Alias(LocalId()), api->steamUtils ? api->GetAppID(api->steamUtils) : 0,
@@ -628,9 +640,9 @@ namespace Steam
 		return Available() ? std::string{} : !offFor.empty() ? offFor : SteamApi::Unavailable();
 	}
 
-	bool TakeRefusedJoin()
+	std::optional<SteamApi::SteamId> TakeRefusedJoin()
 	{
-		return std::exchange(refusedWhileHosting, false);
+		return std::exchange(refusedWhileHosting, std::nullopt);
 	}
 
 	bool TakeFailedJoin()
@@ -679,14 +691,19 @@ namespace Steam
 
 	void StartHosting(std::size_t a_maxPlayers, bool a_forceRelay)
 	{
-		hosting = true;
-		hostingRelay.Start(a_forceRelay);
+		const bool already = std::exchange(hosting, true);
+		if (!already || a_forceRelay) {
+			hostingRelay.Start(a_forceRelay);
+		}
 		if (a_forceRelay && Available()) {
 			for (const auto user : std::set{ direct }) {
 				CloseDirect(user);
 			}
 		}
 		maxMembers = static_cast<int>(std::clamp<std::size_t>(a_maxPlayers, 2, 250));
+		if (already) {
+			return;
+		}
 		nextLobbyAttempt = {};
 		if (Available() && lobby) {
 			// We were in someone else's lobby.

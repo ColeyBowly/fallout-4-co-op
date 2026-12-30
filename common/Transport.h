@@ -14,6 +14,10 @@ using PeerId = std::uint32_t;
 // go every second). A link failure is noticed no sooner than this after the last packet (Encounters::CONTACT_GRACE).
 inline constexpr auto STEAM_TIMEOUT = std::chrono::seconds(20);
 
+// ServerTransport::Source of a connection from this machine that isn't the host's own game: a joiner by address like any other
+// (a tunnel's end, say), whose real address nobody knows.
+inline constexpr std::uint64_t LOOPBACK_SOURCE = 0x4C4F4F504241434Bull;
+
 struct TransportEvent
 {
 	enum class Type

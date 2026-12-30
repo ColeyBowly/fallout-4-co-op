@@ -28,6 +28,7 @@
 #include "TogetherBook.h"
 #include "GroupBook.h"
 #include "RewardBook.h"
+#include "PartyRoom.h"
 #include "WaitingBuilds.h"
 #include "WorkshopPace.h"
 #include "ObjectMovers.h"
@@ -246,12 +247,6 @@ namespace
 	constexpr std::size_t MAX_WORLD_SCRAPS = 20000;    // pieces of the world scrapped, remembered apart from what's built
 	// Connections that haven't said Hello by then are dropped (they hold a slot).
 	constexpr auto HELLO_TIMEOUT = std::chrono::seconds(5);
-	// The source (ServerTransport::Source) every connection from this machine but the host's own game is given at its hello:
-	// one that a tunnel or port relay on this machine forwards from somewhere else (its real address unknown), or another
-	// game or bot here. A joiner by address like any other, so the password challenge, the wrong-password waits, the host's
-	// approval and a ban by address hold for all of them together. Never 0 (that is no source), and no salted address's
-	// value in practice.
-	constexpr std::uint64_t LOOPBACK_SOURCE = 0x4C4F4F504241434Bull;
 	// New plugins one joiner other than the host's own game may add to a session's plugin table that has some already
 	// (FormIds::Extend): a friend's own mods fit, made-up names can't use up the places later joiners need.
 	constexpr std::size_t MAX_PLUGINS_ADDED = 64;
@@ -2825,8 +2820,10 @@ void Server::Run()
 				return;
 			}
 		}
+		// The host's yes in the party in the main menu stands for the password too, so that never travels to them.
+		const bool letIn = !removed.contains(hello->identity) && std::ranges::find(options.letIn, PartyRoom::Known{ hello->identity, a_player.source }) != options.letIn.end();
 		// The host's own game holds the password: it is never asked for it.
-		if (local) {
+		if (local || letIn) {
 			a_player.passwordOk = true;
 		}
 		if (!local && !password.empty() && !a_player.passwordOk) {
@@ -2911,7 +2908,7 @@ void Server::Run()
 		}
 		// A joiner by address waits for the host to let them in: the host's own game has to be there to ask. Anyone who was in
 		// this run (and wasn't kicked) is let back in without asking again.
-		if (options.approveJoins && !local && a_player.source != 0 && !inSession && !a_player.approved) {
+		if (options.approveJoins && !local && a_player.source != 0 && !inSession && !a_player.approved && !letIn) {
 			const bool hostIn = std::ranges::any_of(players, [](const auto& a_entry) { return a_entry.second.welcomed && a_entry.second.local; });
 			const auto waiting = std::ranges::count_if(players, [](const auto& a_entry) { return a_entry.second.awaiting; });
 			if (!hostIn) {
@@ -9090,6 +9087,13 @@ void Server::Run()
 			return;
 		}
 		const auto type = Protocol::PeekType(a_data).value_or(MessageType{});
+		// A friend at the main menu looks for a party (common/PartyRoom.h): the host plays already, so they pick who they play and
+		// join the session from there.
+		if (type == PartyRoom::TYPE && !a_player.welcomed) {
+			send(a_player.key, PartyRoom::Encode(PartyRoom::Kind::kPlaying), true);
+			disconnect(a_player);
+			return;
+		}
 		// Not in the session yet: only a hello is read (common/WelcomeGate.h). The rest is dropped unread; a count of what a
 		// game wouldn't send then is logged once a minute at most.
 		if (!a_player.welcomed && !WelcomeGate::ServerReads(type)) {

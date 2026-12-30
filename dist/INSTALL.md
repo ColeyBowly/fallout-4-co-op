@@ -434,7 +434,17 @@ mod's developers and bug reports: leave them alone unless you are asked to chang
 
 If your Steam status hides what you play ("private" game details), friends can't see you in a game: invite them from the overlay instead of waiting for Join Game, or set your game details to visible for friends while hosting.
 
-1. Everyone starts the game **with F4SE** and loads a save.
+**From the main menu (the easy way).** Everyone starts the game **with F4SE** and stays at the main menu.
+
+1. One of you opens *Multiplayer*, *Play together*, and invites the others: *Invite friends* there, or Shift+Tab, right-click a
+   friend, **Invite to Game**. Friends can also right-click the host and pick **Join Game**.
+2. Each picks who they play: one of their characters, or a new one. For new characters the host picks where they start: before
+   the bombs, or in Vault 111.
+3. The host presses *Start for everyone*. You all load in at once, and the session opens by itself when the host is in the world.
+
+**With a game already loaded.**
+
+1. The host presses F1, *Host a session*; the others load a save.
 2. The host invites friends: open the Steam overlay (Shift+Tab), go to Friends, right-click a
    friend and pick **Invite to Game**. The friend accepts the invite in their Steam overlay.
 
@@ -444,7 +454,7 @@ If your Steam status hides what you play ("private" game details), friends can't
 4. Players appear to each other when they are in the same interior, or near each other outside
    (within about 100 meters). See [How friends appear](#how-friends-appear).
 
-Accept invites and use Join Game **while the game is already running with F4SE**. If Steam starts
+Accept invites and use Join Game **while the game is already running with F4SE** (at the main menu is fine). If Steam starts
 Fallout 4 for you from an invite, it starts without F4SE and the mod doesn't load: close it, start
 the game with F4SE, then join again.
 
@@ -780,8 +790,10 @@ What carries over:
 
 ## New characters and alternate starts
 
-To start the game together, each of you picks New Game. The pre-war part and waking up in the cryo pod are scenes for one
-player, so you each play them alone. Once out of the pod, one of you hosts and the others join. With two or more of you
+To start the game together, use *Play together* in the main menu and pick *New character*. The part before the bombs and waking
+up in the cryo pod are scenes for one player, so each of you plays them in your own game, all at the same time, and you see how
+far the others are. The host can also have everyone start *in Vault 111*: you make your character and go straight to the pod.
+You meet as the pods open. With two or more of you
 in Vault 111 you escape it together: the same radroaches, doors, containers, damage and kill XP, and you can revive each other.
 Each of you takes your own Pip-Boy, pistol and whatever else lies about, sees your own scenes and rides the lift up when you like. A door that a
 scene opens (the overseer's, the big vault door) opens for each of you by your own doing.

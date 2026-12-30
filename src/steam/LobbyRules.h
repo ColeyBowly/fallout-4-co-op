@@ -1,11 +1,15 @@
 #pragma once
 
-#include <chrono>
 #include "GameCheck.h"
+
+#include <charconv>
+#include <chrono>
 
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <optional>
+#include <system_error>
 #include <utility>
 
 // What becomes of a Steam lobby our player asked for, made or joined. Free of Steam and of the game, so the tests run all of it;
@@ -40,6 +44,19 @@ namespace LobbyRules
 	{
 		const auto game = GameCheck::Said(a_mark);
 		return game && *game == a_ours;
+	}
+
+	// The number that follows a_key in a command line or a rich presence string. None: no such key, or no number after it.
+	[[nodiscard]] inline std::optional<std::uint64_t> NumberAfter(std::string_view a_text, std::string_view a_key)
+	{
+		const auto at = a_text.find(a_key);
+		if (at == std::string_view::npos) {
+			return std::nullopt;
+		}
+		const auto    digits = a_text.substr(at + a_key.size());
+		std::uint64_t value = 0;
+		const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
+		return error == std::errc{} && end != digits.data() ? std::optional{ value } : std::nullopt;
 	}
 
 	// The lobby our player asked to join, until Steam answers. Steam turns down one that is gone, full or closed, and may not

@@ -1119,6 +1119,59 @@ TEST("text: every English key is unique and gives the literal the mod showed bef
 		{ "menu.unit_percent", { { "n", 30 } }, "30%" },
 		{ "menu.unit_meters", { { "n", 60 } }, "60 m" },
 		{ "menu.unit_times", { { "n", "1.5" } }, "x1.5" },
+		{ "room.open", {}, "Play together" },
+		{ "room.open_hint", {}, "Gather your friends in a party, pick who you play, and load in at the same time." },
+		{ "room.your_friend", {}, "your friend" },
+		{ "room.unnamed", {}, "(no name yet)" },
+		{ "room.pick_save", { { "level", 12 }, { "name", "Nora" } }, "Nora, level 12" },
+		{ "room.pick_new", {}, "New character" },
+		{ "room.pick_none", {}, "not picked yet" },
+		{ "room.pick_new_hint", {}, "Starts a new game." },
+		{ "room.pick_save_hint", {}, "Loads this character's newest save." },
+		{ "room.pick_text", {}, "Who do you want to play?" },
+		{ "room.who", {}, "You play" },
+		{ "room.host_text", {}, "Your party. Invite friends and pick who you play, then start for everyone." },
+		{ "room.host_ready", {}, "Your party. Start once everyone has picked." },
+		{ "room.guest_text", { { "player", "Sam" } }, "Sam's party. Pick who you play." },
+		{ "room.guest_ready", { { "player", "Sam" } }, "Sam's party. You load in when Sam starts." },
+		{ "room.started", { { "player", "Sam" } }, "Sam has started. Pick who you play and join." },
+		{ "room.playing", { { "player", "Sam" } }, "Sam is playing already. Pick who you play and join." },
+		{ "room.connecting", { { "player", "Sam" } }, "Connecting to Sam..." },
+		{ "room.waiting", {}, "Waiting for the host to let you in." },
+		{ "room.no_answer", { { "player", "Sam" } }, "No answer from Sam. Their game may be closed, or the address or port may be wrong." },
+		{ "room.over", { { "player", "Sam" } }, "Sam's party is over." },
+		{ "room.over_hud", {}, "Multiplayer: the host closed the party, so you're playing on your own." },
+		{ "room.refused_version", {}, "The host has another version of the mod. Everyone needs the same one." },
+		{ "room.refused_removed", {}, "The host removed you from the party." },
+		{ "room.let_in", { { "player", "Sam" } }, "Let Sam in" },
+		{ "room.turn_away", { { "player", "Sam" } }, "Turn Sam away" },
+		{ "room.opening", {}, "New characters" },
+		{ "room.opening_text", {}, "Where do new characters start?" },
+		{ "room.opening_full", {}, "Before the bombs" },
+		{ "room.opening_vault", {}, "In Vault 111" },
+		{ "room.opening_full_hint", {}, "The game's own beginning. Everyone plays it at the same time in their own game, and you meet as the pods open." },
+		{ "room.opening_vault_hint", {}, "Make your character at the mirror, then go straight to the pod. You meet as the pods open." },
+		{ "room.start", {}, "Start for everyone" },
+		{ "room.join_now", {}, "Join now" },
+		{ "room.remove", {}, "Remove someone" },
+		{ "room.remove_text", {}, "Who should leave the party?" },
+		{ "room.close", {}, "Close the party" },
+		{ "room.leave", {}, "Leave the party" },
+		{ "room.member", { { "player", "Sam" }, { "what", "loading" } }, "Sam: loading" },
+		{ "room.stage_menu", {}, "picking a character" },
+		{ "room.stage_loading", {}, "loading" },
+		{ "room.stage_before", {}, "before the bombs" },
+		{ "room.stage_pod", {}, "in Vault 111, on the way to the pod" },
+		{ "room.stage_woke", {}, "out of the pod" },
+		{ "room.stage_world", {}, "in the world" },
+		{ "room.news_pod", { { "player", "Sam" } }, "Sam has reached Vault 111" },
+		{ "room.news_woke", { { "player", "Sam" } }, "Sam is out of the pod" },
+		{ "room.news_world", { { "player", "Sam" } }, "Sam is in the world" },
+		{ "room.first_out", { { "player", "Sam" } }, "You're out first. Wait for Sam: you share the vault once they're out too." },
+		{ "room.err_not_menu", {}, "A party opens from the main menu." },
+		{ "room.err_pick", {}, "Pick who you play first." },
+		{ "room.err_load", {}, "That save can't be loaded from here. Load it with the game's own Load." },
+		{ "room.err_new_game", {}, "A new game can't be started from here with this version of the game. Press New in the main menu; the party goes on." },
 	};
 
 	English english;
@@ -1227,10 +1280,10 @@ TEST("text: every language file holds only the mod's keys, with the placeholders
 		// And it is translated: a text with words that is still the English was copied, not translated (the workshop's
 		// texts once shipped in English in eleven languages). The keys a language may well keep as they are: key names
 		// most keyboards print in English, the main menu's entry (as the game's own MULTIPLAYER-like entries), ping,
-		// Pip-Boy and the "Multiplayer:" of a server's notice.
+		// Pip-Boy, "in Vault 111" (German too) and the "Multiplayer:" of a server's notice.
 		if (file.stem() != "en" && file.stem() != "en-gb") {
 			for (const auto& [key, translated] : table) {
-				static const std::set<std::string_view> KEPT = { "mainmenu.entry", "menu.hc_password_button", "menu.kb_ping", "party.ping_info", "party.tag_pipboy", "session.notice" };
+				static const std::set<std::string_view> KEPT = { "mainmenu.entry", "menu.hc_password_button", "menu.kb_ping", "party.ping_info", "party.tag_pipboy", "room.opening_vault", "session.notice" };
 				if (key.starts_with("key.") || KEPT.contains(key)) {
 					continue;
 				}

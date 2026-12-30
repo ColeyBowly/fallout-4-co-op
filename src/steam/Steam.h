@@ -21,8 +21,8 @@ namespace Steam
 	// Why not, for the log ("" when it is).
 	[[nodiscard]] std::string Unavailable();
 
-	// A friend's invite or Join Game came while we host, and was turned down (we can't be in two sessions). Once.
-	[[nodiscard]] bool TakeRefusedJoin();
+	// A friend's invite or Join Game came while we host, and was turned down (we can't be in two sessions): the lobby. Once.
+	[[nodiscard]] std::optional<SteamApi::SteamId> TakeRefusedJoin();
 
 	// The lobby the player asked to join couldn't be entered: it is gone, full or closed, or Steam didn't answer. Returned once.
 	[[nodiscard]] bool TakeFailedJoin();
@@ -41,6 +41,7 @@ namespace Steam
 	// Hosting keeps a friends-only lobby open, so friends can join from the Steam overlay or friends
 	// list, and accepts connections from its members and from Steam friends.
 	// a_forceRelay: bForceSteamRelay (net/RelayRule.h).
+	// Hosting already (a party in the main menu, whose session starts now): the lobby stays, and its members with it.
 	void StartHosting(std::size_t a_maxPlayers, bool a_forceRelay);
 	void StopHosting();
 

@@ -9,6 +9,7 @@
 #include "DevChannel.h"
 #include "Log.h"
 #include "net/Identity.h"
+#include "net/RoomLink.h"
 #include "net/Session.h"
 #include "Protocol.h"
 #include "RunMap.h"
@@ -82,6 +83,7 @@
 #include "game/Companions.h"
 #include "game/SettlementAttacks.h"
 #include "game/SettlementGoals.h"
+#include "game/NewGame.h"
 #include "game/NpcNaming.h"
 #include "game/NpcSync.h"
 #include "game/OpenMenus.h"
@@ -5444,21 +5446,22 @@ namespace DevCommands
 			return "error: usage: steam [invite | join <id> | friends | refresh | selftest send|recv]";
 		}
 
-		// newgame: New Game from the main menu, as its button and the "are you sure" after it start it. The menu's
-		// queueStartNewGame, which its next frame takes (1.11.240: its frame, +106FA20, reads this+295 at +106FE88).
-		std::string StartNewGame(std::string_view)
+		// newgame [vault]: New Game from the main menu, as its button and the "are you sure" after it start it. vault: straight to
+		// the vault after the mirror, as a party's host can choose (game/NewGame.h).
+		std::string StartNewGame(std::string_view a_args)
 		{
-			constexpr std::size_t QUEUE_START_NEW_GAME = 0x295;
-			if (REX::FModule::GetExecutingModule().GetFileVersion() != REL::Version{ 1, 11, 240, 0 }) {
-				return "error: only known on 1.11.240";
+			const auto why = NewGame::Start(a_args == "vault");
+			return why.empty() ? "starting" : "error: " + why;
+		}
+
+		// room [join <ip[:port]>]: the party in the main menu (net/RoomLink.h). Its pages are mpmenu's.
+		std::string RoomCommand(std::string_view a_args)
+		{
+			if (a_args.starts_with("join ")) {
+				RoomLink::Join(std::string{ a_args.substr(5) });
+				::UiPages::OpenAtParty();
 			}
-			const auto ui = RE::UI::GetSingleton();
-			const auto menu = ui ? ui->GetMenu("MainMenu"sv) : nullptr;
-			if (!menu) {
-				return "error: not at the main menu";
-			}
-			reinterpret_cast<std::uint8_t*>(menu.get())[QUEUE_START_NEW_GAME] = 1;
-			return "starting";
+			return RoomLink::Describe();
 		}
 
 		// mpmenu [open | close | panel | box | press <buttonIndex> | type <text> | mouse <x> <y> [click]]: the multiplayer menu, driven without the keyboard. type is for the password page. open is
@@ -6801,6 +6804,7 @@ namespace DevCommands
 			Entry{ "menu", Menu },
 			Entry{ "mpmenu", MpMenu },
 			Entry{ "newgame", StartNewGame },
+			Entry{ "room", RoomCommand },
 			Entry{ "mods", Mods },
 			Entry{ "hostctl", HostCtl },
 			Entry{ "god", God },

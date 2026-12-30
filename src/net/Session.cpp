@@ -92,6 +92,8 @@
 #include "game/WentBack.h"
 #include "game/WorldClock.h"
 #include "game/NpcSync.h"
+#include "game/UiMainMenuEntry.h"
+#include "game/UiPages.h"
 #include "game/Perf.h"
 #include "game/OpenMenus.h"
 #include "game/QuestRewards.h"
@@ -136,6 +138,7 @@
 #include "net/NetClient.h"
 #include "net/PlayerHitRules.h"
 #include "net/Refusals.h"
+#include "net/RoomLink.h"
 #include "net/SessionSteps.h"
 #include "steam/Steam.h"
 #include "steam/SteamTransport.h"
@@ -530,7 +533,8 @@ namespace Session
 		// or waiting to try again.
 		CharacterBinding::Link LinkNow()
 		{
-			return { Config::Get().host, hostedServer != nullptr, !hostedServer && !serverAddress.empty() };
+			// A party started in the main menu hosts as bHost does, and one we came to wins over bHost.
+			return { (Config::Get().host && !RoomLink::Guesting()) || RoomLink::HostsWhenIn(), hostedServer != nullptr, !hostedServer && !serverAddress.empty() };
 		}
 
 		std::uint32_t hitsTaken = 0;
@@ -811,8 +815,12 @@ namespace Session
 		// for the host's password.
 		std::string AnswerPassword()
 		{
-			if (hostedServer || client != &udpClient) {
+			if (hostedServer) {
 				return Config::Get().password;
+			}
+			if (client != &udpClient) {
+				const auto given = joinPassword.For(serverAddress);  // by the host, in the party in the main menu
+				return given.empty() ? Config::Get().password : given;
 			}
 			return joinPassword.For(serverAddress);
 		}
@@ -2048,9 +2056,20 @@ namespace Session
 		// A Steam invite or "Join Game" was accepted.
 		void HandleSteamJoin()
 		{
-			// A friend's invite accepted (or Join Game) while we host: Steam turned it down, and only the log said so.
-			if (Steam::TakeRefusedJoin()) {
-				Notify("session.hosting_cant_join", { { "key", UiKeyNames::Display(Config::Get().keyMenu) } });
+			// Neither in the world nor at the main menu: the game is starting or loading, and the answer can wait.
+			const bool menu = !InGame() && UiMainMenuEntry::MainMenuThere();
+			if (!menu && !InGame()) {
+				return;
+			}
+			// A friend's invite accepted (or Join Game) while we host: Steam turned it down, and only the log said so. A party of
+			// our own that nobody has come to is no reason to stay out of a friend's.
+			if (const auto refused = Steam::TakeRefusedJoin()) {
+				if (const auto party = RoomLink::Look(); menu && party.role == RoomLink::Role::kHost && party.list.members.size() == 1 && !party.left) {
+					RoomLink::Leave();
+					Steam::Join(*refused);
+				} else {
+					Notify("session.hosting_cant_join", { { "key", UiKeyNames::Display(Config::Get().keyMenu) } });
+				}
 			}
 			if (Steam::TakeFailedJoin()) {
 				Notify("session.cant_enter");
@@ -2061,6 +2080,12 @@ namespace Session
 			}
 			if (hostedServer) {
 				Notify("session.hosting_cant_join", { { "key", UiKeyNames::Display(Config::Get().keyMenu) } });
+				return;
+			}
+			// At the main menu: to their party, or, when they play already, to picking who we play there.
+			if (menu) {
+				RoomLink::Join(SteamTransport::FormatAddress(*target));
+				UiPages::OpenAtParty();
 				return;
 			}
 			// bHost waiting for our world: the hosting would take us back from the friend's game.
@@ -2407,6 +2432,10 @@ namespace Session
 			questsQuestion.Ask(Clock::now());
 			return {};
 		}
+		// The party in the main menu let go of the port before this was asked for (Frame); by any other way here it does now.
+		while (!RoomLink::MakeWay()) {
+			std::this_thread::sleep_for(std::chrono::milliseconds{ 10 });
+		}
 		// From here a crash is a crash while hosting starts: the marker says so to the next launch until our game is in.
 		DoHostSteps(hostStart.Starting(a_remember));
 		hostedServer = std::make_unique<Server>([](std::string_view a_line) {
@@ -2419,6 +2448,7 @@ namespace Session
 		options.password = settings.password;
 		options.allowedAddresses = settings.allowedAddresses;
 		options.approveJoins = true;  // a joiner by address waits for our word; Steam friends are not asked about
+		options.letIn = RoomLink::LetIns();  // but those we let into the party
 		// With Steam, friends never connect over UDP, so only our own game may (no firewall prompt).
 		options.udpLoopbackOnly = steamMode;
 		options.hostIdentity = OurIdentity();  // our Hello says this: the server knows our connection as the host's
@@ -2491,6 +2521,9 @@ namespace Session
 
 	void StopHosting(bool a_byPlayer)
 	{
+		if (a_byPlayer) {
+			RoomLink::Forget();  // nor does the party in the main menu make us host again
+		}
 		// The start is over without a crash; by the player, a menu Host not yet remembered is not remembered now.
 		DoHostSteps(hostStart.Ended(a_byPlayer));
 		DropBackQuestion();
@@ -2550,6 +2583,7 @@ namespace Session
 		if (hostedServer) {
 			return;  // the host leaves by stopping
 		}
+		RoomLink::Forget();
 		if (welcomed && !going && !Storage::Leave()) {
 			const auto now = Clock::now();
 			going = Going{ now + GOING_TOLD_AFTER, now + GOING_WITHIN };
@@ -2671,7 +2705,7 @@ namespace Session
 		status.rejectReason = refusals.Last();
 		status.retrySoon = refusals.RetrySoon();
 		status.inWorld = InGame();
-		status.hostWaiting = !hostedServer && Config::Get().host;
+		status.hostWaiting = !hostedServer && LinkNow().wantHost;
 		status.localId = welcomed ? localId : 0;
 		status.hostId = welcomed ? hostId : 0;
 		status.heardAt = heardAt;
@@ -2719,6 +2753,7 @@ namespace Session
 			Steam::Frame();
 			HandleSteamJoin();
 		}
+		RoomLink::Frame();
 
 		// Our hits on copies the engine has told us of are booked before any packet of this frame is heard: a runner's
 		// health report heard first would heal a shot back whose event was not booked yet (CopyHealth::Book::Heard).
@@ -2853,7 +2888,7 @@ namespace Session
 				Notify("session.character_changed_host");
 				break;
 			case CharacterBinding::Step::kStartHosting:
-				if (now >= nextHostAttempt) {
+				if (now >= nextHostAttempt && RoomLink::MakeWay()) {
 					nextHostAttempt = now + RECONNECT_DELAY;
 					auto error = StartHosting();
 					if (!error.empty() && error != lastHostError) {
@@ -2867,7 +2902,7 @@ namespace Session
 			}
 		}
 
-		if (!serverAddress.empty() && client->GetStatus() == ClientConnection::Status::kDisconnected && now >= nextConnectAttempt && InGame()) {
+		if (!serverAddress.empty() && client->GetStatus() == ClientConnection::Status::kDisconnected && now >= nextConnectAttempt && InGame() && !RoomLink::HoldsConnection()) {
 			nextConnectAttempt = now + RECONNECT_DELAY;
 			CallGuardSetup::LookForHooks("connecting");  // a hook put on the network functions since the last look
 			if (const auto host = SteamTransport::ParseAddress(serverAddress); host != 0 && !Steam::Reach(host, Config::Get().forceSteamRelay)) {
@@ -3463,6 +3498,7 @@ namespace Session
 		// Only what must happen before the game is gone: the world is being torn down, so no stand-ins or HUD.
 		MenuBadges::AtExit();  // first: what the badge holds of the engine's is let go of without being freed
 		PlacingPreview::AtExit();  // the same of the pieces friends were placing
+		RoomLink::Shutdown();
 		client->Disconnect();
 		const bool hosting = hostedServer != nullptr;
 		if (hostedServer) {
@@ -3638,10 +3674,25 @@ namespace Session
 		if (Config::Get().host) {
 			return JoinError::kHostWaits;
 		}
+		RoomLink::Forget();
 		Steam::Leave();
 		SwitchServer(std::move(a_address));
 		joiningTyped = true;
 		return JoinError::kNone;
+	}
+
+	void JoinFromParty(std::string a_address, std::string a_password)
+	{
+		if (hostedServer) {
+			return;
+		}
+		SwitchServer(std::move(a_address));
+		joinPassword.Set(std::move(a_password), serverAddress);
+	}
+
+	std::uint64_t OurPlayerId()
+	{
+		return OurIdentity();
 	}
 
 	void RetryNow()

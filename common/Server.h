@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Protocol.h"
+#include "PartyRoom.h"
 #include "SessionBack.h"
 #include "Transport.h"
 
@@ -46,6 +47,10 @@ public:
 		// Steam friends, the host's own game and anyone returning to the session are never asked about. Off on a
 		// dedicated server, which has no host.
 		bool approveJoins = false;
+
+		// Those the host let into the party in the main menu (common/PartyRoom.h), by their game's identity and the address they came
+		// from: they are not asked about again. One the host kicks here is asked about like anyone else.
+		std::vector<PartyRoom::Known> letIn;
 
 		// Accept UDP connections only from this machine (the host's own game), e.g. when friends
 		// connect through Steam instead.

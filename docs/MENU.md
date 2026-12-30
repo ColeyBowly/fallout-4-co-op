@@ -32,7 +32,8 @@ depend on the state:
 
 | State | Buttons |
 |---|---|
-| Not in a session | Host a session, Join a friend, Settings, Close |
+| Not in a session, at the main menu | Play together, Join a friend, Settings, Close |
+| Not in a session, in the world | Host a session, Join a friend, Settings, Close |
 | Joining or joined | Leave, Join someone else, Settings, Close |
 | Hosting | Invite friends (Steam lobby open), Host controls, Stop hosting, Settings, Close (with More) |
 
@@ -56,6 +57,20 @@ depend on the state:
   the plugins only one of you has; plugins the host lets differ count only where they move another
   plugin's form IDs, so a join they alone differ in has none). With it the
   main page has more buttons than a box holds, so they turn over with *More*.
+
+**Play together** (the main menu's party; `src/net/RoomLink.cpp`, `common/PartyRoom.h`). Opens a party and, with Steam, its
+lobby, so *Invite to Game* and *Join Game* in Steam's overlay work before anyone has loaded a save. The page lists who
+is in it and what each has picked.
+
+- *You play* lists your characters (each one's newest save, read from the save files' headers) and *New character*.
+- The host has *Invite friends*, *New characters* (*Before the bombs* or *In Vault 111*), *Remove someone*, *Start for
+  everyone* and *Close the party*. Somebody who came by address waits for *Let ... in* first, as in a session.
+- *Start for everyone* loads everyone who has picked, at the same moment. Whoever hadn't picked gets *Join now*. While they load
+  and play the opening, a HUD line says how far each friend is.
+- The host's session opens by itself once their game is in the world (a new character: out of the pod), and the party's guests
+  join it without being asked again. `bHost` is neither needed nor written.
+- Accepting an invite, *Join Game* or *Join by address* at the main menu leads to the friend's party. If they are playing
+  already, the page asks who you play and *Join now* loads that character and joins.
 
 **Host controls** (hosting only). The first lines say whether the session is open or locked, the
 password (as your ini has it) or that there is none, and how many players are banned. Buttons:

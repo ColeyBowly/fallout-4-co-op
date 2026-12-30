@@ -870,3 +870,34 @@ TEST("join guard: a joiner adds at most so many new plugins to a session's table
 	CHECK(f.LoggedSoon("the session's plugin table has 65 plugins (64 new)"));
 	CHECK(f.LoggedSoon("brought 64 new plugins, as many as a joiner may add"));
 }
+
+TEST("join approval: one the host let into the party in the main menu isn't asked about again, until kicked")
+{
+	auto options = Options("hunter2", true);  // nor for the password, which the host's yes stands for
+	options.letIn = { { 0xB0B, REMOTE_A } };
+	Fixture f{ options };
+	JoinHost(f);
+	f.fake->SetSource(2, REMOTE_A);
+	CHECK(f.Join(2, RemoteHello("Bob", 0xB0B)).has_value());
+	// The same identity from elsewhere, or somebody else from there: like anyone else.
+	f.fake->SetSource(3, REMOTE_B);
+	f.fake->Connect(3);
+	f.fake->Deliver(3, Protocol::Encode(RemoteHello("Eve", 0xB0B)));
+	CHECK(f.fake->WaitFor(3, Type(MT::kChallenge)).has_value());
+	f.fake->SetSource(4, REMOTE_A);
+	f.fake->Connect(4);
+	f.fake->Deliver(4, Protocol::Encode(RemoteHello("Kim", 0xC1C)));
+	CHECK(f.fake->WaitFor(4, Type(MT::kChallenge)).has_value());
+}
+
+TEST("room: a friend at the main menu who asks a session's server for a party hears that the host plays")
+{
+	Fixture f{ Options("", true) };
+	JoinHost(f);
+	f.fake->SetSource(2, REMOTE_A);
+	f.fake->Connect(2);
+	f.fake->Deliver(2, PartyRoom::Encode(PartyRoom::Hello{}));
+	const auto packet = f.fake->WaitFor(2, static_cast<std::uint16_t>(PartyRoom::TYPE));
+	REQUIRE(packet);
+	CHECK(PartyRoom::Decode(*packet)->kind == PartyRoom::Kind::kPlaying);
+}

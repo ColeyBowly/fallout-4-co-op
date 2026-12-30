@@ -115,6 +115,28 @@ What was changed and decided in this project, newest first. Local only: nothing 
   nothing it uses.
 - A test read two bytes past a text (`AutoSaveRulesTests.cpp`, from the original mod); fixed. Found with MSVC's address checker.
 
+### Play together: a party in the main menu
+- **Friends now gather at the main menu and load in at the same moment.** *Multiplayer*, *Play together* opens a party; friends come by
+  Steam's *Invite to Game* or *Join Game*, or by address. Each picks a character or a new one, the host presses *Start for everyone*, and the
+  session opens by itself. Nobody has to press Host or is asked twice.
+- Decided: **no spectating and no other beginning.** The opening locks one player's camera and controls, so a second player could only watch.
+  Everyone plays it in their own game at the same time, sees how far the others are, and meets as the pods open.
+- Decided: the host can instead start new characters **in Vault 111**: face at the mirror, the game's own name and SPECIAL form, then the pod.
+- Decided: a party doesn't switch `bHost` on. Starting one tonight doesn't make tomorrow's game host.
+- Decided: a guest who goes back to the main menu stays in a session they were in, as anyone else who joined does.
+- The session's server can't open before the host is in the world, so the party has a small link of its own that closes as the server opens.
+- Tested in two real games, joined by address:
+  - Two saved characters: both in one session 6 s after *Start for everyone*.
+  - Two new ones *in Vault 111*: mirror, form, pod and waking in both; the friend was in 4 s after the host stepped out, and the vault was shared.
+  - Leaving, being removed, being turned away, the host closing the party, a friend who hadn't picked when the host started, coming to a host
+    who plays already, and the host back at the main menu.
+- 26 new unit tests.
+- Not tested: **Steam's side of it** (invites, *Join Game*; one Steam account here), typing a name in the form, *Before the bombs* played
+  through, more than two players.
+- Known limits: an invite accepted while the game is closed starts Steam's own launcher, not F4SE. On game versions other than 1.11.240 a new
+  character needs New pressed by hand; the party goes on.
+- The 53 new texts are translated into 12 languages by Claude; a native speaker should check them before release.
+
 ### Next
 1. A session with a friend over Steam.
 2. Walk the vault from pod to lift with two players.

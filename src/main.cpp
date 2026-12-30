@@ -49,6 +49,7 @@
 #include "game/PatrolSleep.h"
 #include "game/PlacePick.h"
 #include "game/Perf.h"
+#include "game/NewGame.h"
 #include "game/UiPages.h"
 #include "game/MenuWatch.h"
 #include "game/OpenMenus.h"
@@ -684,6 +685,7 @@ namespace
 		switch (a_msg->type) {
 		case F4SE::MessagingInterface::kGameDataReady:
 			FastLoad::Install();  // checks bFastLoading itself, per loading screen
+			NewGame::Install();
 			OpenMenus::Install();  // which menus are open, for everything that asks: the UI itself is never asked
 			if (Config::Get().devChannel) {
 				MenuWatch::Install();  // for the stress loop's menu checks (the menus dev command)
@@ -1027,6 +1029,7 @@ namespace
 			EngineTrace::Frame();  // the engine trace's line while it records, and its players filter's list (dev and rig only)
 			InertShots::Frame();  // inert shots that are stale or in a cell no longer attached are ended
 			PERF_SCOPE("Menu");
+			NewGame::Frame();
 			UiPages::Frame();  // after Session: a button's action sees this frame's connection state
 			BugReport::Frame();  // once, after start-up: an earlier launch's crash or hang that has no bug report yet
 		}

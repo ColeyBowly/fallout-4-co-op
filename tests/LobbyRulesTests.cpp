@@ -80,3 +80,14 @@ TEST("lobby rules: a lobby is somebody else's only when Steam names an owner who
 	CHECK(!LobbyRules::SomebodyElses(1, 1));
 	CHECK(!LobbyRules::SomebodyElses(0, 1));
 }
+
+TEST("lobby rules: the lobby of an invite the game was started from is read off its command line")
+{
+	using LobbyRules::NumberAfter;
+	CHECK(NumberAfter("\"C:\\Fallout 4\\Fallout4.exe\" +connect_lobby 109775241057374913", "+connect_lobby ") == 109775241057374913ull);
+	CHECK(NumberAfter("Fallout4.exe +f4mp_lobby 12 -x", "+f4mp_lobby ") == 12ull);
+	CHECK(!NumberAfter("Fallout4.exe", "+connect_lobby ").has_value());
+	CHECK(!NumberAfter("Fallout4.exe +connect_lobby ", "+connect_lobby ").has_value());
+	CHECK(!NumberAfter("Fallout4.exe +connect_lobby x", "+connect_lobby ").has_value());
+	CHECK(!NumberAfter("+connect_lobby 99999999999999999999999", "+connect_lobby ").has_value());
+}

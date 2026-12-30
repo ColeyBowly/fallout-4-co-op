@@ -5036,6 +5036,22 @@ What a player in the opening picks up off the floor is not reported (`MatchPicku
 With no friend in the vault it stays the player's own as before: somebody new who joins a session long under way
 gets it whole, not emptied by those before them.
 
+**The main menu's party (common/PartyRoom.h, src/net/RoomLink.cpp, src/game/SaveList.h, src/game/NewGame.cpp).** A session's
+server opens only once its host is in the world, because its first arrival decides the session. So friends gather over a link of
+its own (message type 0x5353, a version number of its own, on the same transport and port), which the host closes as the
+server opens (`RoomLink::MakeWay`, kOpen). `PartyRoom::Host` and `Guest` are the rules without a game or a network; `RoomLink`
+gives them both. A guest that comes to a running session is answered kPlaying by the session's server and picks a
+character. A guest's own `Session` connection waits while its host's world isn't open (`HoldsConnection`). Whom the host let
+in by address needs no second yes (`Server::Options::letIn`, by source address and identity).
+
+A character is loaded with the console's `load <file>`, a new one by the main menu's own New Game (its handler is known
+on 1.11.240 only; other versions are asked to press New). *In Vault 111* (`NewGame::Start(true)`): the player makes their
+face at the mirror, names and SPECIALs are asked for, then `PrewarVault111` and MQ101's own quickstart stages 620 and 720 carry them to the
+pod. Stage 720 with the face editor still open crashes the game, so each step waits for the menu before it to have closed.
+
+There is no spectating of the opening. Its scenes lock one player's camera, controls and AI packages, so a second player
+in them would have to be shut out of nearly all of it; everyone playing it at once and meeting at the pods costs nobody anything.
+
 A new character with no name yet counts as the opening too, wherever it is (`Story::Opening::kUnnamed`; log
 `Story: in the opening (a new character with no name yet)`). The game gives a character its ID
 (`BGSSaveLoadManager::currentPlayerID`) when its name is confirmed; until then a new game still has the last

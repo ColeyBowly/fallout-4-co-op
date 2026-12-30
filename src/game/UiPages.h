@@ -32,6 +32,9 @@ namespace UiPages
 	// Shows the main page in the multiplayer menu of our own (MPMenu), which shows every page from then on until it closes.
 	void OpenInPanel();
 
+	// A friend's invite was accepted at the main menu: the party's page, in the panel beside the menu.
+	void OpenAtParty();
+
 	// From the panel's movie, on any thread: row a_row of page a_serial was pressed (rows leave out the page's way back).
 	void PanelPress(std::uint32_t a_serial, std::uint32_t a_row);
 
