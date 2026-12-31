@@ -25,7 +25,7 @@ body:
     attributes:
       label: Plugin version
       description: The first line of `Documents\My Games\Fallout4\F4SE\F4Multiplayer.log` (the bug report file has it in its own first line too).
-      placeholder: "Sole Survivors v0.44.0"
+      placeholder: "Sole Survivors v0.45.0"
     validations:
       required: true
   - type: dropdown
