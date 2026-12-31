@@ -456,12 +456,14 @@ TEST("quest filter: Curie's and MacCready's quests, filed under no type, are the
 		CHECK((std::pair{ before.file, before.quest } < std::pair{ it->file, it->quest }));
 	}
 	CHECK(QuestFilter::IsCompanionQuest(0, 0x16454E));  // COMCurieQuest
+	CHECK(!QuestFilter::MayBeCompanionQuest(0x1666C5));  // Cait: shared by type
 	CHECK(QuestFilter::IsCompanionQuest(0, 0x027411));  // COMMacCreadyQuest
 	CHECK(!QuestFilter::IsCompanionQuest(1, 0x16454E));  // the same id in another file
 	CHECK(!QuestFilter::IsCompanionQuest(0, 0x1666C5));  // COMCaitQuest: a side quest by its type already
 	CHECK(!QuestFilter::IsCompanionQuest(0, 0x0229FE));  // MS07c, Nick's: the same
 	CHECK(!QuestFilter::IsCompanionQuest(0, 0x0BBD98));  // COMNick: the companion's own dialogue and affinity quest, never shared
 	for (const auto& quest : QuestFilter::COMPANION_QUESTS) {
+		CHECK(QuestFilter::MayBeCompanionQuest(quest.quest));
 		CHECK(!QuestFilter::IsSafe(quest.file, quest.quest));
 		CHECK(!QuestFilter::IsSilent(quest.file, quest.quest));
 		CHECK(!QuestFilter::IsPerGame(quest.file, quest.quest));

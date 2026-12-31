@@ -311,7 +311,16 @@ namespace RadiantRules
 	// Whether some radiant has this form ID in some file: a cheap test before the quest's file is looked up.
 	inline bool MayBeRadiant(std::uint32_t a_quest)
 	{
-		return std::ranges::any_of(RADIANTS, [&](const Entry& a_entry) { return a_entry.quest == a_quest; });
+		// The stage poll asks for every untyped or misc quest. Reject most misses with
+		// one byte from the compiled rules. A collision still checks the full local ID.
+		static constexpr auto possible = [] {
+			std::array<bool, 1024> ids{};
+			for (const auto& row : RADIANTS) {
+				ids[row.quest % ids.size()] = true;
+			}
+			return ids;
+		}();
+		return possible[a_quest % possible.size()] && std::ranges::contains(RADIANTS, a_quest, &Entry::quest);
 	}
 
 	// OfferOf, LeavesCounted and Replaces(std::uint32_t, ...) below are keyed by a quest's runtime form ID, as RadiantSync

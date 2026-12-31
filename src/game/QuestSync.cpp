@@ -37,6 +37,7 @@
 #include "game/Downed.h"
 #include "game/Papyrus.h"
 #include "game/Party.h"
+#include "game/Perf.h"
 #include "game/Puppets.h"
 #include "game/QuestChildren.h"
 #include "game/QuestFilter.h"
@@ -960,8 +961,12 @@ namespace QuestSync
 		// MacCready's): with either sQuests, the story shared or not. Its kEach stages are set here by their EACH acts.
 		bool IsCompanion(const RE::TESQuest* a_quest)
 		{
+			const auto local = a_quest->GetFormID() & 0x00FFFFFF;
+			if (!QuestFilter::MayBeCompanionQuest(local)) {
+				return false;
+			}
 			const auto file = Official::IsOfficialForm(a_quest) ? FileOf(a_quest) : std::nullopt;
-			return file && QuestFilter::IsCompanionQuest(static_cast<std::uint8_t>(*file), a_quest->GetFormID() & 0x00FFFFFF);
+			return file && QuestFilter::IsCompanionQuest(static_cast<std::uint8_t>(*file), local);
 		}
 
 		// A stage ScriptDoors shares by itself, with either sQuests (DN142's 50, BoSEnable's 15): never reported as a
@@ -4712,6 +4717,7 @@ namespace QuestSync
 			return;
 		}
 		nextPoll = now + POLL_INTERVAL;
+		PERF_SCOPE("QuestPoll");
 		inSession = a_inSession;
 		hosting = a_hosting;
 
@@ -4978,6 +4984,7 @@ namespace QuestSync
 			PlacedScenes::Frame(a_inSession);   // a town's scene over placed NPCs (Diamond City's accusation), run by one game
 		}
 
+		PERF_SCOPE("QuestStages");
 		unstarted.Expire(now);
 		for (const auto quest : AllQuests()) {
 			if (!quest || !Watched(quest)) {

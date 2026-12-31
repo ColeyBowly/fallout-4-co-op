@@ -599,6 +599,13 @@ namespace QuestFilter
 		{ 0, 0x16454E },  // COMCurieQuest
 	};
 
+	// The poll reaches this for nearly every unshared quest. Only these local IDs need
+	// their source file checked. The same ID in another file still has to pass IsCompanionQuest.
+	inline bool MayBeCompanionQuest(std::uint32_t a_local)
+	{
+		return std::ranges::contains(COMPANION_QUESTS, a_local, &Local::quest);
+	}
+
 	inline bool IsCompanionQuest(std::uint8_t a_file, std::uint32_t a_quest)
 	{
 		return std::ranges::binary_search(COMPANION_QUESTS, std::pair{ a_file, a_quest }, {}, [](const Local& a_local) { return std::pair{ a_local.file, a_local.quest }; });

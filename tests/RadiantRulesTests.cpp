@@ -2029,6 +2029,9 @@ TEST("radiants: the add-ons' radiants are named by their file and form ID there,
 	// A radiant is looked up by form ID before its file (RadiantSync::EntryOf): every entry is found that way.
 	for (const auto& entry : RADIANTS) {
 		CHECK(MayBeRadiant(entry.quest));
+		// Same low bits as a listed ID, but the full ID decides.
+		const auto other = entry.quest ^ 0x800000u;
+		CHECK(MayBeRadiant(other) == std::ranges::contains(RADIANTS, other, &Entry::quest));
 	}
 	CHECK(!MayBeRadiant(0x000001));
 }

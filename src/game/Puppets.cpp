@@ -23,8 +23,10 @@
 #include "game/MotionDrive.h"
 #include "game/MoveSync.h"
 #include "game/PackageRelease.h"
+#include "game/Perf.h"
 #include "game/PressPast.h"
 #include "game/PuppetCombat.h"
+#include "game/PuppetRefresh.h"
 #include "game/Papyrus.h"
 #include "game/RealTime.h"
 #include "game/Rides.h"
@@ -68,9 +70,6 @@ namespace Puppets
 		// TESObjectREFR::ApplyMovementDelta(float, const NiPoint3A&, const NiPoint3&), Actor's override in the same vtable
 		// (RE/T/TESObjectREFR.h): how the engine's movement controller walks an actor (StandInMove.h).
 		constexpr std::size_t APPLY_MOVEMENT_INDEX = 0xAD;
-
-		// The engine periodically re-evaluates AI packages, so the idle package is re-applied.
-		constexpr auto IDLE_REFRESH = 2s;
 
 		// What the engine's Speed and Direction channels read from an actor's process (GraphChannels.h).
 		struct Channels
@@ -2996,7 +2995,7 @@ namespace Puppets
 			.kind = a_kind,
 			.formId = a_actor->GetFormID(),
 			.originalFlags = originalFlags,
-			.nextIdleRefresh = std::chrono::steady_clock::now() + IDLE_REFRESH,
+			.nextIdleRefresh = std::chrono::steady_clock::now() + PuppetRefresh::INTERVAL,
 		});
 		puppetCount = puppets.size();
 	}
@@ -3999,22 +3998,28 @@ namespace Puppets
 
 	void Tick()
 	{
-		const auto now = std::chrono::steady_clock::now();
-
+		PuppetRefresh::Batch batch{ std::chrono::steady_clock::now() };
 		std::vector<std::pair<const RE::Actor*, std::uint32_t>> due;
 		{
+			PERF_SCOPE("PuppetSelect");
 			std::scoped_lock l{ lock };
 			for (auto& [actor, puppet] : puppets) {
 				// Not while its own AI runs (a climb into or out of power armor): a new package mid-climb can
 				// break off the furniture use the AI is in the middle of. It gets one as soon as that is over.
 				// Nor while it is held for furniture (Hold): a new package can make the engine take it out of its seat.
-				if (now >= puppet.nextIdleRefresh && now >= puppet.aiUntil && !puppet.held) {
-					puppet.nextIdleRefresh = now + IDLE_REFRESH;
+				if (batch.Take(puppet.nextIdleRefresh, puppet.aiUntil, puppet.held, puppet.kind == Kind::kNpc)) {
+					if (due.empty()) {
+						due.reserve(PuppetRefresh::PER_FRAME);  // one allocation for a normal batch, none on quiet frames
+					}
 					due.emplace_back(actor, puppet.formId);
 				}
 			}
 		}
 
+		if (due.empty()) {
+			return;
+		}
+		PERF_SCOPE("PuppetRefresh");
 		// The owners (RemotePlayers, NpcSync) unregister actors the game deleted, but only on their
 		// next update; never touch an actor that may already be gone.
 		for (const auto& [actor, formId] : due) {
