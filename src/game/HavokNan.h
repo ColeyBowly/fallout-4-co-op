@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game/FrameScan.h"
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -442,4 +444,25 @@ namespace HavokNan
 	// BAD_LIMIT of the ones it finds bad.
 	inline constexpr std::size_t REF_LIMIT = 16384;
 	inline constexpr std::size_t BAD_LIMIT = 64;
+
+	// One look across as many frames as it takes. A new cut needn't wait for a root look to finish.
+	// Count only the cuts seen at the start: a cut behind the cursor still calls for another deep look.
+	struct Look
+	{
+		Scan             scan = Scan::kNone;
+		std::uint64_t    count = 0;
+		FrameScan::Cells cells;
+		std::size_t      refs = 0, bad = 0, reset = 0;
+
+		bool Start(Scan a_due, std::uint64_t a_count)
+		{
+			if (a_due == Scan::kNone || scan == Scan::kDeep || scan == a_due) {
+				return false;
+			}
+			*this = { a_due, a_count };
+			return true;
+		}
+
+		[[nodiscard]] bool Full() const { return refs >= REF_LIMIT || bad >= BAD_LIMIT; }
+	};
 }

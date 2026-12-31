@@ -8,6 +8,9 @@
 // goes with the menu, and the marks with the page. See FriendMapPlace.h for the sums, docs/DESIGN.md (Map).
 namespace FriendMap
 {
+	// Drop both the last map and any unfinished read before the new world's first frame.
+	void OnGameLoaded();
+
 	// Main thread, each frame after RemotePlayers::Update: where each friend goes, while the Pip-Boy is up.
 	void Frame();
 

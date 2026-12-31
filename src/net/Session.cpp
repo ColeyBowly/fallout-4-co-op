@@ -3564,6 +3564,7 @@ namespace Session
 	void OnGameLoaded(bool a_newGame)
 	{
 		// What we knew about the world described the game before the load.
+		FriendMap::OnGameLoaded();
 		WorldSync::Reset();
 		worldOut.Clear();  // what our world did while the link was down (sent before the load if we were in): of the world before it
 		QuestSync::Rebaseline();

@@ -266,6 +266,23 @@ namespace FriendMapPlace
 		[[nodiscard]] std::size_t Count() const { return count; }
 		[[nodiscard]] std::size_t Interiors() const { return from.size(); }
 
+		// After replacement only: let go of the old table a few interiors at a time. Each
+		// has a vector and a map entry to free. True when there is nothing left to free.
+		bool Discard(std::size_t a_limit)
+		{
+			while (a_limit && !exits.empty()) {
+				exits.erase(exits.begin());
+				--a_limit;
+			}
+			while (a_limit && !from.empty()) {
+				const auto it = from.begin();
+				count -= it->second.size();
+				from.erase(it);
+				--a_limit;
+			}
+			return from.empty() && exits.empty();
+		}
+
 	private:
 		[[nodiscard]] std::optional<Spot> Search(std::uint32_t a_cell) const
 		{
@@ -299,6 +316,29 @@ namespace FriendMapPlace
 		mutable std::unordered_map<std::uint32_t, std::optional<Spot>>        exits;
 		std::size_t                                                           count = 0;
 	};
+
+	// A table still being read is different from a sealed interior. Until it is ready neither a
+	// location marker nor the world last visited outside can tell us which map the exit belongs on.
+	struct Way
+	{
+		bool                ready = false;
+		std::optional<Spot> out;
+
+		[[nodiscard]] std::uint32_t World(std::uint32_t a_lastOutside) const
+		{
+			return out ? out->worldspace : ready ? a_lastOutside : 0;
+		}
+	};
+
+	template <class Location>
+	Way WayOut(const Doors* a_doors, std::uint32_t a_cell, Location&& a_location)
+	{
+		if (!a_doors) {
+			return {};
+		}
+		const auto out = a_doors->ExteriorOf(a_cell);
+		return { true, out ? out : a_location(a_cell) };
+	}
 
 	// ---- our own arrow stays readable ---------------------------------------------------------------------------------------
 	//

@@ -1,6 +1,7 @@
 #include "game/FriendMap.h"
 
 #include "game/FriendMapPlace.h"
+#include "game/FrameScan.h"
 
 #include "Config.h"
 #include "game/Compass.h"
@@ -126,15 +127,17 @@ namespace FriendMap
 
 		// Interiors' ways out (main thread), from the interiors' doors the game holds: read when first wanted, and again
 		// (not more often than READ_AGAIN) when an interior is asked for whose doors are not among them.
-		FriendMapPlace::Doors doors;
-		bool                  doorsRead = false;
-		constexpr auto        READ_AGAIN = std::chrono::seconds(30);
+		FriendMapPlace::Doors    doors;
+		std::atomic<std::size_t> doorCount{ 0 };  // Describe can run on the channel's thread
+		FrameScan::Times         doorReadUs;
+		bool                     doorsRead = false;
+		constexpr auto           READ_AGAIN = std::chrono::seconds(30);
 		std::chrono::steady_clock::time_point lastRead;
 		std::uint32_t                         reads = 0;
 		// What the last read went through (dev: friendmap doors).
 		struct DoorScan
 		{
-			std::uint32_t refs = 0;        // references the game holds
+			std::uint32_t refs = 0;        // shareable references the game holds
 			std::uint32_t interior = 0;    // ...in an interior
 			std::uint32_t teleports = 0;   // ...that are doors with a way through
 			std::uint32_t unresolved = 0;  // ...whose far door the game does not hold
@@ -143,7 +146,16 @@ namespace FriendMap
 			std::uint32_t noWorld = 0;     // ...to an exterior cell with no worldspace
 		};
 		DoorScan lastScan;
-		std::uint32_t         lastOutside = 0;  // the worldspace we were last outside in (an interior with no way out)
+		struct DoorRead
+		{
+			FrameScan::Forms             forms;
+			FriendMapPlace::Doors        table;
+			DoorScan                     scan;
+			FrameScan::Clock::time_point began = FrameScan::Clock::now();
+		};
+		std::optional<DoorRead> reading;
+		std::optional<FriendMapPlace::Doors> discarded;
+		std::uint32_t           lastOutside = 0;  // the worldspace we were last outside in (an interior with no way out)
 
 		double NumberOf(const GValue& a_value, double a_default = 0.0)
 		{
@@ -205,50 +217,56 @@ namespace FriendMap
 			return cell ? cell : a_ref.GetSaveParentCell();
 		}
 
-		// Every interior door with a way through it whose far door the game holds (read again when an interior is wanted
-		// that is not among them: a mod's door placed at run time).
-		void ReadDoors()
+		// Each batch takes the near doors under the forms lock, then resolves the far handles
+		// after letting it go. No iterator, form or handle is carried into the next frame.
+		FrameScan::Step ReadBatch(DoorRead& a_read, FrameScan::Budget* a_budget)
 		{
-			doorsRead = true;
-			lastRead = std::chrono::steady_clock::now();
-			++reads;
-			doors = {};
-			DoorScan scan;
-			// Each door with the door it leads to, whose own cell says where that is (looked up after the forms' lock).
-			std::vector<std::pair<FriendMapPlace::Door, RE::ObjectRefHandle>> found;
+			std::array<std::pair<FriendMapPlace::Door, RE::ObjectRefHandle>, 8> found{};
+			std::size_t n = 0;
+			auto& scan = a_read.scan;
+			FrameScan::Step step;
 			{
 				const auto& [map, lock] = RE::TESForm::GetAllForms();
 				RE::BSAutoReadLock l{ lock };
 				if (!map) {
-					return;
+					return FrameScan::Step::kRestart;
 				}
-				for (const auto& [id, form] : *map) {
-					const auto ref = form ? form->As<RE::TESObjectREFR>() : nullptr;
+				step = a_read.forms.Read(*map, [&](std::uint32_t a_id, RE::TESForm* a_form) {
+					// Never follow a created form's map entry (SaveGuard's broken entries).
+					if (!Protocol::IsShareableRef(a_id)) {
+						return true;
+					}
+					const auto ref = a_form ? a_form->As<RE::TESObjectREFR>() : nullptr;
 					if (!ref) {
-						continue;
+						return true;
 					}
 					++scan.refs;
+					if (ref->IsDeleted() || !ref->extraList) {
+						return true;
+					}
 					const auto cell = CellOf(*ref);
-					if (!cell || !cell->IsInterior() || !ref->extraList || !Protocol::IsShareableRef(id)) {
-						continue;
+					if (!cell || !cell->IsInterior()) {
+						return true;
 					}
 					++scan.interior;
 					const auto teleport = ref->extraList->GetByType<RE::ExtraTeleport>();
 					const auto data = teleport ? teleport->teleportData : nullptr;
 					if (!data) {
-						continue;
+						return true;
 					}
 					++scan.teleports;
 					if (!data->linkedDoor) {
 						++scan.unresolved;
-						continue;
+						return true;
 					}
-					found.emplace_back(FriendMapPlace::Door{ cell->GetFormID(), 0, 0, { data->position.x, data->position.y } }, data->linkedDoor);
-				}
+					found[n++] = { FriendMapPlace::Door{ cell->GetFormID(), 0, 0, { data->position.x, data->position.y } }, data->linkedDoor };
+					return n < found.size();
+				}, [&] { return !a_budget || a_budget->Take(FrameScan::Clock::now()); });
 			}
-			for (auto& [door, handle] : found) {
+			for (std::size_t i = 0; i < n; ++i) {
+				auto& [door, handle] = found[i];
 				const auto linked = handle.get();
-				const auto there = linked ? CellOf(*linked) : nullptr;
+				const auto there = linked && !linked->IsDeleted() ? CellOf(*linked) : nullptr;
 				if (!there) {
 					++scan.unresolved;
 					continue;
@@ -261,12 +279,49 @@ namespace FriendMap
 				} else {
 					++scan.noWorld;
 				}
-				doors.Add(door);
+				a_read.table.Add(door);
 			}
-			lastScan = scan;
-			const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - lastRead);
-			REX::INFO("FriendMap: {} interior doors in {} interiors, read in {} ms (read {}: {} references, {} in interiors, {} doors, {} unresolved, {} to an interior, {} out, {} out with no worldspace)",
-				doors.Count(), doors.Interiors(), took.count(), reads, scan.refs, scan.interior, scan.teleports, scan.unresolved, scan.toInterior, scan.toExterior, scan.noWorld);
+			return step;
+		}
+
+		// One budget for all friends and our own arrow. Publish only the complete table, in map
+		// order (the first of two equally short ways out wins). Only the dev probe reads in one go.
+		void ReadDoors(FrameScan::Budget* a_budget)
+		{
+			while (!a_budget || a_budget->Take(FrameScan::Clock::now())) {
+				// Don't charge the frame that found the last door for freeing a whole table.
+				if (discarded) {
+					if (discarded->Discard(16)) {
+						discarded.reset();
+					}
+					continue;
+				}
+				if (!reading) {
+					return;
+				}
+				const auto step = ReadBatch(*reading, a_budget);
+				if (step == FrameScan::Step::kRestart) {
+					discarded.emplace(std::move(reading->table));
+					reading.emplace();
+					return;
+				}
+				if (step == FrameScan::Step::kMore) {
+					continue;
+				}
+				discarded.emplace(std::move(doors));
+				doors = std::move(reading->table);
+				doorCount = doors.Count();
+				doorsRead = true;
+				lastRead = FrameScan::Clock::now();
+				lastScan = reading->scan;
+				const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(lastRead - reading->began);
+				reading.reset();
+				++reads;
+				const auto& scan = lastScan;
+				REX::INFO("FriendMap: {} interior doors in {} interiors, {} ms elapsed (read {}: {} shareable references, {} in interiors, {} doors, {} unresolved, {} to an interior, {} out, {} out with no worldspace)",
+					doors.Count(), doors.Interiors(), took.count(), reads, scan.refs, scan.interior, scan.teleports, scan.unresolved, scan.toInterior, scan.toExterior, scan.noWorld);
+				return;
+			}
 		}
 
 		// The way out by the interior's location: the world location marker of its location, or of the nearest location
@@ -288,22 +343,15 @@ namespace FriendMap
 			return std::nullopt;
 		}
 
-		std::optional<FriendMapPlace::Spot> DoorWayOut(std::uint32_t a_cell)
+		// Keep known doors while refreshing a missing interior. An unknown one waits for
+		// the read before falling back to its location or (for our own map) lastOutside.
+		FriendMapPlace::Way WayOut(std::uint32_t a_cell)
 		{
-			if (!doorsRead || (!doors.Knows(a_cell) && std::chrono::steady_clock::now() - lastRead >= READ_AGAIN)) {
-				ReadDoors();
+			const bool pending = !doorsRead || (!doors.Knows(a_cell) && FrameScan::Clock::now() - lastRead >= READ_AGAIN);
+			if (pending && !reading) {
+				reading.emplace();
 			}
-			return doors.ExteriorOf(a_cell);
-		}
-
-		// The way out of an interior: through its doors (the door outside, as the game shows the player), else by its
-		// location's marker.
-		std::optional<FriendMapPlace::Spot> WayOut(std::uint32_t a_cell)
-		{
-			if (auto out = DoorWayOut(a_cell)) {
-				return out;
-			}
-			return LocationWayOut(a_cell);
+			return FriendMapPlace::WayOut(pending ? nullptr : &doors, a_cell, LocationWayOut);
 		}
 
 		// The friends to draw, and in a_self where the page draws our own arrow: on the local map where we stand, on the world
@@ -327,8 +375,7 @@ namespace FriendMap
 			std::optional<std::uint32_t> ourWorld;
 			const auto                   world = [&]() {
                 if (!ourWorld) {
-                    const auto out = inside ? WayOut(ourCell) : std::nullopt;
-                    ourWorld = out ? out->worldspace : lastOutside;
+                    ourWorld = inside ? WayOut(ourCell).World(lastOutside) : lastOutside;
                 }
                 return *ourWorld;
 			};
@@ -341,7 +388,7 @@ namespace FriendMap
 				if (state.cell != 0) {
 					target.inside = true;
 					target.local = { inside && state.cell == ourCell, { state.x, state.y } };
-					if (const auto out = WayOut(state.cell); out && out->worldspace != 0 && out->worldspace == world()) {
+					if (const auto out = WayOut(state.cell).out; out && out->worldspace != 0 && out->worldspace == world()) {
 						target.world = { true, out->at };
 					}
 				} else if (state.worldspace != 0) {
@@ -359,7 +406,7 @@ namespace FriendMap
 				a_self.local = { true, here };
 				if (!inside) {
 					a_self.world = { true, here };
-				} else if (const auto out = WayOut(ourCell); out && out->worldspace != 0 && out->worldspace == world()) {
+				} else if (const auto out = WayOut(ourCell).out; out && out->worldspace != 0 && out->worldspace == world()) {
 					a_self.world = { true, out->at };
 					a_self.inside = true;
 				}
@@ -787,19 +834,36 @@ namespace FriendMap
 		}
 	}
 
+	void OnGameLoaded()
+	{
+		reading.reset();
+		discarded.reset();
+		doors = {};
+		doorCount = 0;
+		doorsRead = false;
+		lastOutside = 0;
+		updateQueued = false;
+	}
+
 	void Frame()
 	{
 		if (Hud::LoadingScreenUp() || !Hud::IsSettled()) {
 			return;
 		}
 		HookPipboy();
+		if (reading || discarded) {
+			const auto start = FrameScan::Clock::now();
+			FrameScan::Budget budget{ start };
+			ReadDoors(&budget);
+			doorReadUs.Note(start, FrameScan::Clock::now());
+		}
 		if (!OpenMenus::Open(OpenMenus::Menu::kPipboy)) {
 			return;
 		}
 		Target self;
 		auto   targets = Config::Get().friendsOnMap ? FindTargets(self) : std::vector<Target>{};
-		if (targets.empty() && shownNow.load() == 0) {
-			return;  // nobody to show and nothing showing: the Pip-Boy is not touched
+		if (targets.empty() && shownNow.load() == 0 && !updateQueued.load()) {
+			return;  // nothing showing or queued (a queued mark may now be waiting for its door)
 		}
 		{
 			std::scoped_lock l{ targetsLock };
@@ -845,7 +909,11 @@ namespace FriendMap
 		} else if (const auto player = RE::PlayerCharacter::GetSingleton(); player && player->GetParentCell()) {
 			cellId = player->GetParentCell()->GetFormID();
 		}
-		ReadDoors();  // afresh: what the game holds now
+		reading.emplace();
+		ReadDoors(nullptr);  // afresh: what the game holds now
+		if (reading) {
+			return "doors: forms changed during the read, retrying";
+		}
 		const auto& s = lastScan;
 		std::string out = std::format("doors: reads={} table={} interiors={} refs={} inInteriors={} teleports={} unresolved={} toInterior={} toExterior={} noWorld={} | cell={:08X} known={}",
 			reads, doors.Count(), doors.Interiors(), s.refs, s.interior, s.teleports, s.unresolved, s.toInterior, s.toExterior, s.noWorld, cellId, doors.Knows(cellId));
@@ -867,8 +935,14 @@ namespace FriendMap
 			RE::BSAutoReadLock l{ lock };
 			if (map && cell) {
 				for (const auto& [id, form] : *map) {
+					if (here.size() >= 12) {
+						break;
+					}
+					if (!Protocol::IsShareableRef(id)) {
+						continue;
+					}
 					const auto ref = form ? form->As<RE::TESObjectREFR>() : nullptr;
-					if (!ref || CellOf(*ref) != cell || !ref->extraList || here.size() >= 12) {
+					if (!ref || ref->IsDeleted() || CellOf(*ref) != cell || !ref->extraList) {
 						continue;
 					}
 					const auto teleport = ref->extraList->GetByType<RE::ExtraTeleport>();
@@ -894,7 +968,7 @@ namespace FriendMap
 
 	std::string Describe()
 	{
-		return std::format("friendmap: map={} shown={} made={} updates={} advances={} fitFailures={} noPage={} doors={} arrowRaises={}", mapUp.load() < 0 ? "none" : mapUp.load() == 0 ? "world" : "local", shownNow.load(), made.load(), updates.load(), advances.load(),
-			fitFailures.load(), noPage.load(), doors.Count(), arrowRaises.load());
+		return std::format("friendmap: map={} shown={} made={} updates={} advances={} fitFailures={} noPage={} doors={} arrowRaises={} doorReadUs={}/{}", mapUp.load() < 0 ? "none" : mapUp.load() == 0 ? "world" : "local", shownNow.load(), made.load(), updates.load(), advances.load(),
+			fitFailures.load(), noPage.load(), doorCount.load(), arrowRaises.load(), doorReadUs.last.load(), doorReadUs.most.load());
 	}
 }

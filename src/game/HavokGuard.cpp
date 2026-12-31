@@ -44,6 +44,7 @@ namespace HavokGuard
 		// The main thread's state (Frame, scan, poison, and the save's and load's work, which runs while frames are held).
 		HavokNan::Cleanup cleanup;
 		HavokNan::Looks   plan;
+		HavokNan::Look    looking;
 		std::uint32_t     space = 0;     // where the player is: the interior cell, or the worldspace
 		std::uint64_t     seenDeep = 0;  // the count at the last deep look, for the log
 
@@ -51,9 +52,8 @@ namespace HavokGuard
 		// another given its runtime id since.
 		std::unordered_map<std::uint32_t, RE::ObjectRefHandle> held;
 
-		// Kept between looks so a look allocates nothing as it goes (their room stays).
-		std::vector<RE::NiPointer<RE::TESObjectREFR>> candidates;
-		std::vector<const RE::NiAVObject*>            walk;
+		// Keep the room for the next tree, never the nodes.
+		std::vector<const RE::NiAVObject*> walk;
 
 		// For status, from the channel's thread.
 		std::mutex  lastLock;
@@ -61,6 +61,7 @@ namespace HavokGuard
 		std::atomic<std::uint64_t> looks{ 0 }, deepLooks{ 0 }, put{ 0 }, pendingNow{ 0 };
 		std::atomic<int>           deepTries{ 0 };
 		std::atomic<bool>          gaveUp{ false };
+		FrameScan::Times           lookUs;
 
 		bool Finite(const RE::NiTransform& a_transform)
 		{
@@ -139,72 +140,102 @@ namespace HavokGuard
 			return Hud::LoadingScreenUp();
 		}
 
-		struct Result
+		void Inspect(RE::TESObjectREFR* a_ref, HavokNan::Look& a_look)
 		{
-			std::size_t refs = 0;   // loaded references looked at
-			std::size_t bad = 0;    // found with a transform or place not finite
-			std::size_t reset = 0;  // of those, reset
-		};
+			if (!a_ref || a_ref->IsDeleted() || a_ref->IsDisabled()) {
+				return;
+			}
+			++a_look.refs;
+			const auto root = a_ref->Get3D();
+			const bool placeFinite = PlaceFinite(a_ref);
+			const auto node = root ? BadNode(root, a_look.scan == HavokNan::Scan::kDeep) : nullptr;
+			walk.clear();  // a hit or NODE_LIMIT can leave nodes on the stack
+			if (!node && placeFinite) {
+				return;
+			}
+			++a_look.bad;
+			const HavokNan::Found found{ .refId = a_ref->GetFormID(), .kept = HavokNan::KeptBecause(TraitsOf(a_ref)), .placeFinite = placeFinite };
+			const auto            action = cleanup.Decide(found, Clock::now());
+			if (action == HavokNan::Action::kNone) {
+				return;
+			}
+			const auto text = Describe(a_ref, node) + (placeFinite ? "" : ", its place not finite") + (found.kept ? std::format(" ({})", found.kept) : "");
+			REX::WARN("Havok NaN: {} has a transform that is not finite: {}", text, HavokNan::Name(action));
+			if (action == HavokNan::Action::kReset) {
+				held[found.refId] = a_ref->GetHandle();
+				EffectTasks::Retire(a_ref);  // an actor's effects go with its AI process (EffectTask.h)
+				OurActs::Note(found.refId, OurActs::By::kHavokGuard, OurActs::Act::kDisabled);
+				a_ref->Disable();  // at once (the console's `disable` is queued: a save could come before it, and keep it)
+				++a_look.reset;
+				++put;
+			}
+			std::scoped_lock l{ lastLock };
+			lastFound = std::format("{}: {}", text, HavokNan::Name(action));
+		}
 
-		// One look at the loaded references.
-		Result Look(bool a_deep, Clock::time_point a_now)
+		// CommonLib's TES::ForEachReference order: the interior or the attached grid (x, then y), then
+		// the sky cell even indoors. Look up the slot anew each batch: streaming can replace a cell.
+		// As in DoorShare::Walk, a reference moved behind the cursor waits for the next pass.
+		RE::TESObjectCELL* CellAt(RE::TES* a_tes, std::size_t a_slot, std::size_t a_sky)
+		{
+			if (a_slot == a_sky) {
+				return a_tes->worldSpace ? a_tes->worldSpace->GetSkyCell() : nullptr;
+			}
+			if (a_tes->interiorCell) {
+				return a_tes->interiorCell;
+			}
+			const auto grid = a_tes->gridCells;
+			if (!grid || !grid->dimension || a_slot / grid->dimension >= grid->dimension) {
+				return nullptr;
+			}
+			const auto x = static_cast<std::uint32_t>(a_slot / grid->dimension);
+			const auto y = static_cast<std::uint32_t>(a_slot % grid->dimension);
+			const auto entry = grid->Get(x, y);
+			const auto cell = entry ? entry->cell : nullptr;
+			return cell && cell->IsAttached() ? cell : nullptr;
+		}
+
+		// True at the end of the look. Only take strong references under the cell's lock, in room
+		// made beforehand. No inspecting 3D, disabling, or dropping a pin under that lock. Unlike
+		// the handles kept for EnableAgain, none of the pins live even to the next batch.
+		bool Look(HavokNan::Look& a_look, FrameScan::Budget* a_budget)
 		{
 			const auto tes = RE::TES::GetSingleton();
 			if (!tes) {
-				return {};
+				return true;
 			}
-			++looks;
-			if (a_deep) {
-				++deepLooks;
-			}
-			// Each cell's references are walked under that cell's lock: there they are only taken (held, so none is
-			// freed under us) into room made beforehand, and they are looked at once every lock is let go. REF_LIMIT is
-			// for every cell together: once it is reached, each further cell stops at its first reference.
-			candidates.clear();
-			candidates.reserve(HavokNan::REF_LIMIT);
-			tes->ForEachReference([](RE::TESObjectREFR* a_ref) {
-				if (candidates.size() >= HavokNan::REF_LIMIT) {
-					return RE::BSContainer::ForEachResult::kStop;
+			const std::size_t side = !tes->interiorCell && tes->gridCells ? tes->gridCells->dimension : 0;
+			const std::size_t sky = tes->interiorCell ? 1 : side * side;
+			auto& cells = a_look.cells;
+			while (cells.slot <= sky && !a_look.Full()) {
+				if (a_budget && !a_budget->Take(Clock::now())) {
+					return false;
 				}
-				if (a_ref && !a_ref->IsDeleted() && !a_ref->IsDisabled()) {
-					candidates.emplace_back(a_ref);
-				}
-				return RE::BSContainer::ForEachResult::kContinue;
-			});
-			Result result{ .refs = candidates.size() };
-			for (const auto& ref : candidates) {
-				if (result.bad >= HavokNan::BAD_LIMIT) {
-					break;
-				}
-				const auto root = ref->Get3D();
-				const bool placeFinite = PlaceFinite(ref.get());
-				const auto node = root ? BadNode(root, a_deep) : nullptr;
-				if (!node && placeFinite) {
+				const auto cell = CellAt(tes, cells.slot, sky);
+				if (!cell) {
+					cells.Read(0, 0);
 					continue;
 				}
-				++result.bad;
-				const HavokNan::Found found{ .refId = ref->GetFormID(), .kept = HavokNan::KeptBecause(TraitsOf(ref.get())), .placeFinite = placeFinite };
-				const auto            action = cleanup.Decide(found, a_now);
-				if (action == HavokNan::Action::kNone) {
-					continue;
+				std::array<RE::NiPointer<RE::TESObjectREFR>, FrameScan::CELL_BATCH> batch{};
+				std::size_t total, size;
+				{
+					RE::BSAutoLock l{ cell->spinLock };
+					total = cell->references.size();
+					size = cells.Batch(cell->GetFormID(), total);
+					for (std::size_t i = 0; i < size; ++i) {
+						batch[i] = cell->references[static_cast<std::uint32_t>(cells.from + i)];
+					}
 				}
-				const auto text = Describe(ref.get(), node) + (placeFinite ? "" : ", its place not finite") + (found.kept ? std::format(" ({})", found.kept) : "");
-				REX::WARN("Havok NaN: {} has a transform that is not finite: {}", text, HavokNan::Name(action));
-				if (action == HavokNan::Action::kReset) {
-					held[found.refId] = ref->GetHandle();
-					EffectTasks::Retire(ref.get());  // an actor's effects go with its AI process (EffectTask.h)
-					OurActs::Note(found.refId, OurActs::By::kHavokGuard, OurActs::Act::kDisabled);
-					ref->Disable();  // at once (the console's `disable` is queued: a save could come before it, and keep it)
-					++result.reset;
-					++put;
+				std::size_t read = 0;
+				while (read < size && !a_look.Full()) {
+					if (read && a_budget && !a_budget->Take(Clock::now())) {
+						break;
+					}
+					Inspect(batch[read++].get(), a_look);
 				}
-				std::scoped_lock l{ lastLock };
-				lastFound = std::format("{}: {}", text, HavokNan::Name(action));
+				cells.Read(read, total);
 			}
-			candidates.clear();  // every reference let go
-			cleanup.Prune(a_now);
-			pendingNow = cleanup.Pending();
-			return result;
+			return true;
 		}
 
 		// Enables a reset reference again, when its handle still names that very reference and it is still off.
@@ -254,18 +285,25 @@ namespace HavokGuard
 				sites += counts[i] ? std::format(" {}", std::atomic_ref<std::uint32_t>{ *counts[i] }.load()) : " -"s;
 			}
 			std::scoped_lock l{ lastLock };
-			return std::format("detours={}/{} cut={} (per copy:{}) looks={} deep={} deepTries={}{} put-right={} pending={} last={}", installed.load(), counts.size(),
-				Counted(), sites, looks.load(), deepLooks.load(), deepTries.load(), gaveUp ? " (deep looks given up)" : "", put.load(), pendingNow.load(), lastFound);
+			return std::format("detours={}/{} cut={} (per copy:{}) looks={} deep={} deepTries={}{} put-right={} pending={} lookUs={}/{} last={}", installed.load(), counts.size(),
+				Counted(), sites, looks.load(), deepLooks.load(), deepTries.load(), gaveUp ? " (deep looks given up)" : "", put.load(), pendingNow.load(), lookUs.last.load(), lookUs.most.load(), lastFound);
 		}
 
-		// scan [deep]: one look now, as Frame does.
+		// scan [deep]: the dev command needs the whole answer now, apart from Frame's look.
 		std::string Scan(std::string_view a_args)
 		{
 			if (Loading()) {
 				return "error: a loading screen is up";
 			}
 			const bool deep = a_args != "roots";
-			const auto result = Look(deep, Clock::now());
+			HavokNan::Look result{ deep ? HavokNan::Scan::kDeep : HavokNan::Scan::kRoots };
+			Look(result, nullptr);
+			++looks;
+			if (deep) {
+				++deepLooks;
+			}
+			cleanup.Prune(Clock::now());
+			pendingNow = cleanup.Pending();
 			return std::format("{} bad reference(s) found in a {} look of {} ({} reset); {}", result.bad, deep ? "deep" : "root", result.refs, result.reset, Status());
 		}
 
@@ -409,30 +447,45 @@ namespace HavokGuard
 		const auto now = Clock::now();
 		EnableDue(now);
 		if (Loading()) {
+			looking = {};
 			return;
 		}
 		const auto count = Counted();
 		if (const auto here = PlayerSpace(); here != space) {
+			looking = {};
 			space = here;
 			plan.Rearm(count, now);  // another space: the cuts so far were of bodies loaded before it
 			seenDeep = count;
 		}
-		const auto scan = plan.Plan(count, now);
-		if (scan == HavokNan::Scan::kNone) {
+		looking.Start(plan.Plan(count, now), count);
+		if (looking.scan == HavokNan::Scan::kNone) {
 			return;
 		}
-		const bool deep = scan == HavokNan::Scan::kDeep;
-		const auto result = Look(deep, now);
-		const bool last = plan.Looked(scan, count, result.reset > 0, now);
+		const auto start = Clock::now();
+		FrameScan::Budget budget{ start };
+		const bool done = Look(looking, &budget);
+		if (done) {
+			cleanup.Prune(now);
+		}
+		pendingNow = cleanup.Pending();
+		lookUs.Note(start, Clock::now());
+		if (!done) {
+			return;
+		}
+		const auto result = looking;
+		looking = {};
+		++looks;
+		const bool last = plan.Looked(result.scan, result.count, result.reset > 0, now);
 		deepTries = plan.Tries();
 		gaveUp = plan.GaveUp();
-		if (!deep) {
+		if (result.scan != HavokNan::Scan::kDeep) {
 			return;
 		}
+		++deepLooks;
 		// One line a deep look; the looks back off while they put nothing right, and stop after a few (HavokNan::Looks).
 		REX::WARN("Havok NaN: {} NaN angle(s) cut in the constraint setup since the last look ({} in all); every node of {} loaded reference(s) looked at: {} not finite, {} reset",
-			count - seenDeep, count, result.refs, result.bad, result.reset);
-		seenDeep = count;
+			result.count - seenDeep, result.count, result.refs, result.bad, result.reset);
+		seenDeep = result.count;
 		if (last) {
 			REX::WARN("Havok NaN: {} looks in a row put nothing right; no more looks at every node until another space, a load, or the cuts start again after a pause",
 				HavokNan::Looks::DEEP_TRIES);
@@ -441,6 +494,7 @@ namespace HavokGuard
 
 	void BeforeSaveOrLoad()
 	{
+		looking = {};
 		// A reference reset a moment ago is enabled now, so the save has it as it was, and a load never finds it off.
 		for (const auto id : cleanup.TakeAll()) {
 			EnableAgain(id);
@@ -450,6 +504,7 @@ namespace HavokGuard
 
 	void OnGameLoaded()
 	{
+		looking = {};
 		// Every id now names the loaded game's reference, as its save has it: nothing from before is carried over.
 		cleanup.Forget();
 		held.clear();
