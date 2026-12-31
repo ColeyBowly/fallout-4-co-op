@@ -66,6 +66,9 @@ TEST("protocol: an NPC's seat round trip, and what is refused")
 	seat = IN_CHAIR;
 	seat.ref = 0xFF001111;  // one made in a game: no other has it
 	CHECK(refused({ 7, MARCY, seat }));
+	seat = IN_CHAIR;
+	seat.marker = Protocol::Seat::MARKERS;  // a place no furniture has
+	CHECK(refused({ 7, MARCY, seat }));
 	for (const float bad : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), 1.0e30f }) {
 		seat = IN_CHAIR;
 		seat.x = bad;
@@ -82,7 +85,7 @@ TEST("protocol: an NPC's seat round trip, and what is refused")
 	longer.push_back(0);
 	CHECK(!Protocol::DecodeNpcSeat(longer));
 	auto flag = whole;
-	flag[whole.size() - 21] = 2;  // before the seat's 20 bytes
+	flag[whole.size() - 22] = 2;  // before the seat's 21 bytes
 	CHECK(!Protocol::DecodeNpcSeat(flag));
 	flag = Protocol::Encode(Protocol::NpcSeat{ 7, MARCY, {} }, MT::kNpcSeat);
 	flag.back() = 2;  // neither a seat nor none
