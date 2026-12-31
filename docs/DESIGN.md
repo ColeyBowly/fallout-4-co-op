@@ -7733,7 +7733,8 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   to read it. The notice after a crash (`report.after_problem`) waits until the player is in the world and the UI has
   settled, and is held five seconds longer (`Hud::NotifyToRead`, src/game/NoticeHold.h, tested): its clip is stopped at
   the start of its fade-out part and played on, from inside the HUD's own update. Other notices wait behind it meanwhile.
-- Hotkeys: `GetAsyncKeyState`, only while the game window has focus and no menu or console is open.
+- Hotkeys: `GetAsyncKeyState`, only while the game window has focus and no menu or console is open. A thread of its own asks (`KeyReader.h`): one ask is a trip into Windows of about 0.04 ms,
+  and the 27 a frame asked for were 1 ms of every frame, up to 5 (measured 2026-12-31).
 - Menu (src/game/UiPages.cpp, F1): the engine's message box (`MessageMenuManager::Create`, four
   buttons, our `IMessageBoxCallback`) as a paged menu: host, join a Steam friend who advertises a
   lobby, who's here, and five settings written back to the ini (`common/IniFile.h`, one line

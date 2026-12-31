@@ -4,6 +4,7 @@
 #include "Platform.h"
 #include "game/GameKeys.h"
 #include "game/GameStop.h"
+#include "game/KeyReader.h"
 #include "game/KeyWatch.h"
 #include "game/OpenMenus.h"
 #include "game/PingKey.h"
@@ -15,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <thread>
 
 // user32/kernel32 (windows.h clashes with CommonLibF4's names).
 extern "C" {
@@ -123,16 +125,35 @@ namespace Hotkeys
 			return GameStop::Now() || OpenMenus::AnyOpen({ OpenMenus::Menu::kConsole, OpenMenus::Menu::kMultiplayer });
 		}
 
-		bool IsDown(std::uint32_t a_vk)
+		KeyReader keyReader;
+
+		int AskWindows(std::uint32_t a_vk) { return static_cast<unsigned short>(GetAsyncKeyState(static_cast<int>(a_vk))); }
+
+		// Reads the keys looked at below for as long as the game runs (KeyReader).
+		void StartReading()
 		{
-			return a_vk != 0 && a_vk < 256 && (GetAsyncKeyState(static_cast<int>(a_vk)) & 0x8000) != 0;
+			static std::once_flag once;
+			std::call_once(once, [] {
+				std::thread{ [] {
+					for (;;) {
+						keyReader.Pass(Clock::now(), AskWindows);
+						std::this_thread::sleep_for(GameFocus() == Focus::kOther ? KeyReader::EVERY_BEHIND : KeyReader::EVERY);
+					}
+				} }.detach();
+			});
 		}
 
-		// Whether it went down since this was last asked for it: a tap within one frame is never seen down. IsDown asks the
-		// same, so this comes first.
-		bool PressedSince(std::uint32_t a_vk)
+		bool IsDown(std::uint32_t a_vk)
 		{
-			return a_vk != 0 && a_vk < 256 && (GetAsyncKeyState(static_cast<int>(a_vk)) & 0x0001) != 0;
+			StartReading();
+			return keyReader.Down(a_vk, Clock::now(), AskWindows);
+		}
+
+		// Down now, and whether it went down since this was last asked for it: a tap within one frame is never seen down.
+		KeyReader::Key TakeKey(std::uint32_t a_vk)
+		{
+			StartReading();
+			return keyReader.Take(a_vk, Clock::now(), AskWindows);
 		}
 
 		// Why a hotkey that went down was not taken, for the log.
@@ -173,7 +194,7 @@ namespace Hotkeys
 
 		void WatchKeys(bool a_inPlay, bool a_hotkeyDown)
 		{
-			switch (keyWatch.Tick(Clock::now(), a_inPlay, a_hotkeyDown || AnyPlayKeyDown())) {
+			switch (keyWatch.Tick(Clock::now(), a_inPlay, a_hotkeyDown || (!keyWatch.Seen() && AnyPlayKeyDown()))) {
 			case KeyWatch::Event::kNothingSeen:
 				REX::WARN("Hotkeys: in {} s of play, not one key was seen down (W A S D, Space, E, the mouse buttons, the hotkeys): the key reads "
 						  "don't reach the mod here, so F1 and the other hotkeys do nothing{}. Unless you played with a controller all along",
@@ -204,8 +225,8 @@ namespace Hotkeys
 		bool anyHotkey = false;
 
 		// Whether the key went down now, and is ours to take.
-		const auto pressed = [&](Key& a_key, std::uint32_t a_vk, std::string_view a_name) {
-			const bool physical = IsDown(a_vk);
+		const auto pressed = [&](Key& a_key, std::uint32_t a_vk, bool a_down, std::string_view a_name) {
+			const bool physical = a_down;
 			const bool down = active && !chord && physical;
 			anyHotkey |= physical;
 			// Not while a box takes text: the key is then a letter of a line or a password.
@@ -227,7 +248,7 @@ namespace Hotkeys
 		};
 		// Fires when the key goes down.
 		const auto press = [&](Key& a_key, std::uint32_t a_vk, Action a_action, std::string_view a_name) {
-			if (pressed(a_key, a_vk, a_name)) {
+			if (pressed(a_key, a_vk, IsDown(a_vk), a_name)) {
 				actions.push_back(a_action);
 			}
 		};
@@ -235,8 +256,9 @@ namespace Hotkeys
 		press(list, settings.keyPlayerList, Action::kPlayerList, "player list");
 		// Ping: a tap, a second tap and a hold mean different things.
 		{
-			const bool since = PressedSince(settings.keyPing) && polls > 1;  // the first look has no last one
-			(void)pressed(ping, settings.keyPing, "ping");
+			const auto key = TakeKey(settings.keyPing);
+			const bool since = key.pressed && polls > 1;  // the first look has no last one
+			(void)pressed(ping, settings.keyPing, key.down, "ping");
 			if (const auto touch = pingTouch.Look(ping.physical, since, active && !chord, now)) {
 				actions.push_back(touch->again ? Action::kPingEnemy : touch->meaning == PingGestures::Meaning::kGoing ? Action::kPingGoing : Action::kPing);
 			}
@@ -244,8 +266,9 @@ namespace Hotkeys
 		press(where, settings.keyWhere, Action::kWhere, "where");
 		press(chat, settings.keyChat, Action::kChat, "chat");
 		{
-			const bool since = PressedSince(settings.keyTogether) && polls > 1;
-			(void)pressed(together, settings.keyTogether, "together");
+			const auto key = TakeKey(settings.keyTogether);
+			const bool since = key.pressed && polls > 1;
+			(void)pressed(together, settings.keyTogether, key.down, "together");
 			if (const auto touch = togetherTouch.Look(together.physical, since, active && !chord, now); touch && !touch->again) {
 				actions.push_back(touch->meaning == PingGestures::Meaning::kGoing ? Action::kTogetherList : Action::kTogether);
 			}

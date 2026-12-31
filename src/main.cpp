@@ -668,7 +668,7 @@ namespace
 		// Off, the window matters only while the gate is closed (see InputGate::Gate::Frame), or to the dev channel's pad.
 		const bool pad = VirtualPad::Plugged();
 		const bool front = (enabled || pad || inputGate.Now() != InputGate::Gate::State::kOpen) ? Hotkeys::GameInFront() : true;
-		const auto step = inputGate.Frame(enabled, front, front && enabled && MouseButtonDown());
+		const auto step = inputGate.Frame(enabled, front, front && enabled && inputGate.Now() != InputGate::Gate::State::kOpen && MouseButtonDown());  // asked of Windows (KeyReader.h): only when it matters
 		if (step.polling) {
 			input->pollingEnabled = *step.polling;
 		}

@@ -3207,9 +3207,11 @@ namespace Session
 		PERF_NEXT(perf, "PartyClock");
 		Party::Frame();
 		if (welcomed) {
+			PERF_SCOPE("WorldClock");
 			WorldClock::Frame();
 		}
 		if (welcomed && InGame()) {
+			PERF_SCOPE("Together");
 			Together::Frame(localId);
 		}
 		for (const auto& line : Chat::TakeOutgoing()) {
@@ -3228,6 +3230,7 @@ namespace Session
 			}
 		}
 		if (welcomed) {
+			PERF_SCOPE("Rides");
 			Rides::Frame();
 		}
 		for (auto& packet : Rides::TakeOutgoing()) {

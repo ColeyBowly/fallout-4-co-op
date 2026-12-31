@@ -1,5 +1,7 @@
 #include "game/Party.h"
 
+#include "game/Perf.h"
+
 #include "game/ArmorFrames.h"
 
 #include "game/ConsoleQueue.h"
@@ -1319,7 +1321,10 @@ namespace Party
 	void Frame()
 	{
 		const auto now = Clock::now();
-		HandleHotkeys();
+		{
+			PERF_SCOPE("Hotkeys");
+			HandleHotkeys();
+		}
 		FollowTravel(now);
 		FinishTeleport(now);
 		AutoSave::Frame();
@@ -1328,12 +1333,18 @@ namespace Party
 		TellPings();
 		HintAtPing(now);
 		// Not in the opening, where no friend could get there to help, but for one who escapes Vault 111 with us.
+		{
+		PERF_SCOPE("Downed");
 		Downed::Frame(localId != 0 && !RemotePlayers::List().empty() && !Story::WorldHeld());
+		}
 		if (localId == 0) {
 			GroupHits::Restore();  // out of a session (nothing when already the game's own)
 			return;
 		}
-		SendStatus(now);
+		{
+			PERF_SCOPE("Status");
+			SendStatus(now);
+		}
 		Heartbeat(now);
 		TrackXp(now);
 		// Group difficulty (the host's iGroupDifficulty): our player's hits take less off NPCs the more players are
