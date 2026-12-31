@@ -105,6 +105,10 @@ namespace Party
 	// Round trip to the server in milliseconds (0 = not measured yet).
 	[[nodiscard]] std::uint32_t RoundTripMs();
 
+	// Our player took an item from the world or a box, or pressed a door, a button or a plant: friends see them reach for it
+	// (ReachTell). Any thread.
+	void OnPlayerReached();
+
 	// A save was loaded.
 	void OnGameLoaded();
 

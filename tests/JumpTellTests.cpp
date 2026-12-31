@@ -151,3 +151,45 @@ TEST("jump tell: standing on the ground tells nothing, and nothing lands that wa
 	CHECK(g.Feed(true, 0.0f, 33ms) == Tell::kNone);
 	CHECK(g.Feed(false, 0.0f, 33ms) == Tell::kNone);
 }
+
+TEST("jump tell: a jump the graph refuses is told again while its friend is up, and counts as told once it is taken")
+{
+	JumpTell::Air air;
+	const auto    at = [](int a_ms) { return JumpTell::Clock::time_point{} + std::chrono::hours(1) + std::chrono::milliseconds(a_ms); };
+	CHECK(JumpTell::Next(air, false, false, false, 100.0f, at(0)) == JumpTell::Tell::kNone);
+	// The first state in the air is 20 units up already: the height is measured from where they stood.
+	CHECK(JumpTell::Next(air, false, true, false, 120.0f, at(33)) == JumpTell::Tell::kNone);
+	CHECK(JumpTell::Next(air, false, true, false, 135.0f, at(66)) == JumpTell::Tell::kStart);
+	bool told = JumpTell::Answer(air, JumpTell::Tell::kStart, false, false, at(66));
+	CHECK(!told);
+	CHECK(JumpTell::Next(air, told, true, false, 145.0f, at(99)) == JumpTell::Tell::kNone);  // not at every update
+	CHECK(JumpTell::Next(air, told, true, false, 160.0f, at(150)) == JumpTell::Tell::kStart);
+	told = JumpTell::Answer(air, JumpTell::Tell::kStart, told, true, at(150));
+	CHECK(told);
+	CHECK(JumpTell::Next(air, told, true, false, 160.0f, at(300)) == JumpTell::Tell::kNone);
+	CHECK(JumpTell::Next(air, told, false, false, 100.0f, at(600)) == JumpTell::Tell::kLand);
+	CHECK(!JumpTell::Answer(air, JumpTell::Tell::kLand, told, true, at(600)));
+}
+
+TEST("jump tell: a graph that refuses every time is let be, up and down")
+{
+	JumpTell::Air air;
+	const auto    at = [](int a_ms) { return JumpTell::Clock::time_point{} + std::chrono::hours(1) + std::chrono::milliseconds(a_ms); };
+	bool          told = false;
+	int           starts = 0, lands = 0;
+	for (int t = 0; t < 3000; t += 33) {
+		const auto tell = JumpTell::Next(air, told, true, true, 0.0f, at(t));
+		starts += tell == JumpTell::Tell::kStart;
+		told = JumpTell::Answer(air, tell, told, false, at(t));
+	}
+	CHECK(starts == JumpTell::MAX_TRIES);
+	CHECK(!told);
+	told = true;  // a jump taken, its landing refused: the graph is out of the jump by itself
+	for (int t = 3000; t < 6000; t += 33) {
+		const auto tell = JumpTell::Next(air, told, false, false, 0.0f, at(t));
+		lands += tell == JumpTell::Tell::kLand;
+		told = JumpTell::Answer(air, tell, told, false, at(t));
+	}
+	CHECK(lands == JumpTell::MAX_LAND_TRIES);
+	CHECK(!told);
+}

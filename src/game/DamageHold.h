@@ -47,6 +47,7 @@ namespace DamageHold
 		bool          letGo = false;       // ... and 0 because our game let it go lately (NpcSync::LetGoLately): the damage crossed our release
 		bool          loaded = false;      // loaded here with 3D, in a cell
 		bool          hasHealth = false;   // its maximum health is a finite number above 0 (Protocol::SharableMaximum)
+		bool          inTalk = false;      // our player is in a conversation with it, and the blow is a friend's own (no NPC's)
 	};
 
 	enum class Verdict : std::uint8_t
@@ -69,6 +70,7 @@ namespace DamageHold
 		kNotOurs,     // dropped: another game runs it, and takes it off there
 		kNoHealth,    // dropped: no maximum health to take a fraction of
 		kExpired,     // dropped: held for HOLD without a chance to apply it
+		kInTalk,      // dropped: our player talks to it. A friend's stray shot hurt the one talking and broke the talk off
 	};
 
 	struct Decision
@@ -107,6 +109,9 @@ namespace DamageHold
 		if (!a_facts.hasHealth) {
 			return { Verdict::kDrop, Why::kNoHealth };
 		}
+		if (a_facts.inTalk) {
+			return { Verdict::kDrop, Why::kInTalk };
+		}
 		return { Verdict::kApply, Why::kApplied };
 	}
 
@@ -133,6 +138,8 @@ namespace DamageHold
 			return "it has no health to take from";
 		case Why::kExpired:
 			return "held too long";
+		case Why::kInTalk:
+			return "our player is in a conversation with it";
 		}
 		return "?";
 	}
@@ -159,6 +166,8 @@ namespace DamageHold
 			return Out::kNotTheRunner;
 		case Why::kNoHealth:
 			return Out::kNoHealthThere;
+		case Why::kInTalk:
+			return Out::kInTalk;
 		}
 		return Out::kHeldTooLong;
 	}

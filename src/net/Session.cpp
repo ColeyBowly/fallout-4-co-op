@@ -918,7 +918,7 @@ namespace Session
 					StoryShare::SetLocalPlayer(localId);
 					EncounterRuns::SetLocalPlayer(localId);
 					Spawns::OnWelcome();  // a quest alias's creature waits for the session's list of the dead (the world state brings it)
-					WorldSync::OnWelcome(msg->friendlyFire, msg->rules.perPlayerLoot, msg->hostId);  // the host's loot rule, not our ini's
+					WorldSync::OnWelcome(msg->friendlyFire, msg->rules.perPlayerLoot, msg->hostId, CurrentCharacter());  // the host's loot rule, not our ini's
 					Drops::OnWelcome(msg->sessionId, msg->playerId);
 					Gifts::OnWelcome(msg->playerId, msg->rules.containerGifts);
 					Trades::OnWelcome(msg->playerId);
@@ -2061,7 +2061,7 @@ namespace Session
 			client->Poll();
 			OnDisconnected();
 			blastCasts.Clear();
-			WorldSync::OnSessionLeft();    // the last session's loot rule (bPerPlayerLoot) holds no more
+			WorldSync::OnSessionLeft();    // the last session's loot rule (bOwnLoot) holds no more
 			WorkshopSync::OnSessionLeft();  // nothing asked of the last session's host is asked again (a link failure alone keeps it)
 			QuestSync::OnServerChanged();  // what was kept for the last session isn't the next one's
 			Spawns::OnServerChanged();     // ... nor is the next session a rejoin of our encounter runs
@@ -3632,6 +3632,7 @@ namespace Session
 				}
 				SendOut(Protocol::Encode(a_request), true);
 				Drops::SendRecord();  // what the loaded world holds of the items given: the server makes the session agree
+				WorldSync::OnWorldKept();
 				REX::INFO("Session: save loaded; asking for the session's changes since #{}", a_request.containerFrom);
 			});
 		wentBackNotice.OnLoad(welcomed);

@@ -33,6 +33,7 @@ namespace NpcClaims
 	constexpr auto RETRY = std::chrono::seconds(3);
 	constexpr auto COMPANION_BACKOFF = std::chrono::seconds(15);
 	constexpr auto TAKEOVER_COOLDOWN = std::chrono::seconds(5);  // between takeover requests for the same NPC (the server's Options::takeoverCooldown)
+	constexpr auto ANSWER_WAIT = std::chrono::seconds(10);  // a takeover's answer is waited for so long: longer than a friend's word of their talk holds (TalkOwner::STALE)
 	constexpr auto HIT_KEEP_INTERVAL = std::chrono::seconds(2);  // between the claims our hits on one we run make
 
 	// What a hit asks for.
@@ -70,6 +71,7 @@ namespace NpcClaims
 				return {};
 			}
 			asked[a_id] = a_now;
+			awaited[a_id] = a_now;
 			Claimed(a_id, Reason::kInteract, a_now);
 			if (!Protocol::IsSpawnRef(a_id)) {
 				return { Hit::kTakeover };
@@ -81,6 +83,9 @@ namespace NpcClaims
 
 		// Whether a hit asked to take a_id over within TAKEOVER_COOLDOWN (it waits that out before anything asks again).
 		[[nodiscard]] bool TakeoverPending(std::uint32_t a_id) const { return asked.contains(a_id); }
+
+		// Whether we asked to take a_id over and the server has yet to say whose it is (ANSWER_WAIT at most).
+		[[nodiscard]] bool AwaitsAnswer(std::uint32_t a_id) const { return awaited.contains(a_id); }
 
 		// Whether a claim for this reason may go now.
 		[[nodiscard]] bool Due(std::uint32_t a_id, Reason a_reason, Clock::time_point a_now) const
@@ -135,6 +140,7 @@ namespace NpcClaims
 		// The server named the NPC's owner (0: nobody), in answer to a claim or to everyone.
 		void Answered(std::uint32_t a_id, std::uint32_t a_owner, std::uint32_t a_localId, Clock::time_point a_now)
 		{
+			awaited.erase(a_id);
 			const auto it = claims.find(a_id);
 			const bool companionClaim = it != claims.end() && it->second.reason == Reason::kCompanion;
 			if (it != claims.end()) {
@@ -160,6 +166,7 @@ namespace NpcClaims
 			std::erase_if(claims, [&](const auto& a_entry) { return a_now - a_entry.second.at >= RETRY; });
 			std::erase_if(refused, [&](const auto& a_entry) { return a_now - a_entry.second >= COMPANION_BACKOFF; });
 			std::erase_if(asked, [&](const auto& a_entry) { return a_now - a_entry.second >= TAKEOVER_COOLDOWN; });
+			std::erase_if(awaited, [&](const auto& a_entry) { return a_now - a_entry.second >= ANSWER_WAIT; });
 			std::erase_if(keeps, [&](const auto& a_entry) { return a_now - a_entry.second >= HIT_KEEP_INTERVAL; });
 		}
 
@@ -168,6 +175,7 @@ namespace NpcClaims
 			claims.clear();
 			refused.clear();
 			asked.clear();
+			awaited.clear();
 			keeps.clear();
 			foughtSpawns.clear();
 			asCompanion.clear();
@@ -188,6 +196,7 @@ namespace NpcClaims
 
 		std::unordered_map<std::uint32_t, Claim>             claims;        // awaiting an answer
 		std::unordered_map<std::uint32_t, Clock::time_point> refused;       // companion claims refused, and when
+		std::unordered_map<std::uint32_t, Clock::time_point> awaited;       // takeovers asked for that the server hasn't answered, and when
 		std::unordered_map<std::uint32_t, Clock::time_point> asked;         // NPCs others run our hits asked for, and when
 		std::unordered_map<std::uint32_t, Clock::time_point> keeps;         // NPCs we run, claimed again with our hit, and when
 		std::unordered_set<std::uint32_t>                    foughtSpawns;  // friends' spawns our hits noted us fighting

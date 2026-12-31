@@ -59,6 +59,9 @@ namespace NpcSync
 	// The NPC the player is talking to (0 = none).
 	[[nodiscard]] std::uint32_t TalkingTo();
 
+	// Whether a friend is in a conversation with our game's NPC a_refId, by their last status. Main thread.
+	bool FriendTalksTo(std::uint32_t a_refId);
+
 	// The NPC in our conversation when it is ours and the engine's own speaker (0: none): what our status tells friends
 	// (PlayerStatus::talkingTo). One conversation per NPC: whoever starts first owns it (TalkOwner).
 	[[nodiscard]] std::uint32_t TalkClaimed();

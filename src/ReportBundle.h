@@ -330,6 +330,7 @@ namespace ReportBundle
 		std::string time;     // "2026-11-04 07:04:37", local
 		std::string why;      // "asked for in the menu", "after a crash or a hang"
 		bool        sent = false;  // made for a friend's bug report, to be sent to them
+		std::string said;     // what the player typed about it, in the menu
 	};
 
 	struct Gathered
@@ -346,6 +347,9 @@ namespace ReportBundle
 		std::string out = std::format("{} v{} bug report, {} ({})\n", ModIdentity::NAME, a_facts.version, a_facts.time, a_facts.why);  // the v: a friend's is scrubbed again as it arrives, and four numbers read as an address (Redact::Scrub)
 		out += a_facts.sent ? "Sent to the player who writes the bug report, with this player's yes. This is all that was sent.\n" :
 		                      std::format("Attach this one file to your bug report. {}\n", ModIdentity::BUG_REPORT);
+		if (!a_facts.said.empty()) {
+			out += std::format("\nWhat happened, in the player's words: {}\n\n", ReportScrub::Line(a_facts.said, a_known));
+		}
 		out += "Taken out of every file below: the Steam names of you, the players and the friends this game saw this launch, and "
 		       "any name an older build of the mod logged; Steam IDs (as ~ aliases: the same account has the same alias all through "
 		       "this file); the last part of IP addresses; e-mail addresses; your Windows user name, computer name and user folder "

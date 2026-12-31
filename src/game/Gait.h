@@ -145,6 +145,15 @@ namespace Gait
 		return std::clamp(a_speed / a_clip, MIN_PLAYBACK, MAX_PLAYBACK);
 	}
 
+	// The speed a stand-in's clips play for: the pace its body is drawn going (a_drawn: the glide's, already eased), so its
+	// feet stay where they land. The smoothed report ramps up with its friend's own and then lags it by TAU more: a second
+	// into a run the legs played at 0.85 of the pace, 2.5 steps a second where the friend took 3.2, and the feet slid (a
+	// friend "running on ice", the first real session). a_drawn below STANDING, or none known (below 0): the smoothed one.
+	constexpr float Legs(float a_smoothed, float a_drawn)
+	{
+		return a_drawn >= STANDING ? a_drawn : a_smoothed;
+	}
+
 	// The weapon-away graph's event, and the value of its sync variable, which picks the state a moveStart
 	// enters. A jog has no event (null): the sync variable, set first, enters it at a start, and a change
 	// into the jog while moving waits for the next start. "Jog" was a guess that nothing names (not the

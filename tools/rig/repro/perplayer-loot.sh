@@ -1,5 +1,5 @@
 #!/bin/bash
-# perplayer-loot.sh [phases]: the host's per-player loot rule (bPerPlayerLoot, 0.25.0) on the two-game rig. With it on, a container no
+# perplayer-loot.sh [phases]: the host's per-player loot rule (bOwnLoot, 0.25.0) on the two-game rig. With it on, a container no
 # game keeps for the session and nobody built holds its own loot in each game (a take or a put stays in the player's own game); with
 # it off it is shared as before. Shared storage's containers and the containers a player built stay shared. The rule is the host's,
 # in the welcome: a joiner's own switch is never used. <phases> (PHASES, the default "off on flip other") picks which parts run.

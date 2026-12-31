@@ -122,7 +122,7 @@ TEST("settings rows: the host's rules are on Session options and a player's own 
 	for (const auto& row : UiSettingsRows::ROWS) {
 		CHECK(UiSettingsRows::Count(row.page) <= 10);
 	}
-	const auto loot = RowOf("bPerPlayerLoot");
+	const auto loot = RowOf("bOwnLoot");
 	REQUIRE(loot);
 	CHECK(UiSettingsRows::IsHost(loot->page));
 	// The way to the rules and what the page says of them have their words.
@@ -187,7 +187,7 @@ TEST("settings rows: every setting in the settings file is in the menu or on the
 	// The ones the issue asked for are in it: every session rule the host's ini sends is a row of Session options.
 	for (const auto key : { "bRevive", "iBleedOutSeconds", "fReviveSeconds", "iReviveHealth", "iMaxRevives", "iReviveWindowMinutes", "iReviveCooldownSeconds",
 			 "bReviveOutOfCombat", "bDownedCrawl", "bGroupRestart", "bTalkVotes", "bRealTimeVats", "bShareGuestBuilds", "bSharedStorage", "bSharedWorkshop", "bSharedWorkshopEdit",
-			 "bContainerGifts", "bSaveOnDown", "sNpcLevel", "sLegendaryDifficulty", "sQuests", "iCatchUpXp", "iGroupDifficulty", "bPerPlayerLoot", "sWhoBuilds" }) {
+			 "bContainerGifts", "bSaveOnDown", "sNpcLevel", "sLegendaryDifficulty", "sQuests", "iCatchUpXp", "iGroupDifficulty", "bOwnLoot", "sWhoBuilds" }) {
 		const auto row = RowOf(key);
 		CHECK(row && UiSettingsRows::IsHost(row->page));
 	}

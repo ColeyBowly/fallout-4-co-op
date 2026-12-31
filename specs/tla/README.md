@@ -528,7 +528,7 @@ session's pickups less its own (`Server.cpp:1318-1326`). `Budget` lets the serve
 1175-1188, `withinShare` 1221-1236, the table's size). `Pickers` limits who picks up (one player rules the race out, to
 see the other causes on their own). Invariants: at rest, an item someone carries is carried by nobody else and lies in
 no game (`NoDupeAtRest`), and one nobody carries still lies everywhere (`NoLossAtRest`). The per-player loot rule
-(`bPerPlayerLoot`), plants and quest items are left out.
+(`bOwnLoot`), plants and quest items are left out.
 
 ## LoosePickup: findings
 

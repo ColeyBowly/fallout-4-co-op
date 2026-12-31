@@ -21,7 +21,8 @@ namespace WorkPose
 	{
 	public:
 		// a_spot: where it stands in the game it is run by. It is kept right there meanwhile. a_now: seconds.
-		void Frame(RE::Actor* a_actor, const StandInWork::Files& a_files, bool a_ready, bool a_still, const RE::NiPoint3& a_spot, float a_now);
+		// a_free: nothing holds the one it is run by there, so walking on ends it (a reach, StandInWork::Facts::free).
+		void Frame(RE::Actor* a_actor, const StandInWork::Files& a_files, bool a_ready, bool a_still, const RE::NiPoint3& a_spot, float a_now, bool a_free = false);
 
 		// The figure is let go to its own AI: at once out of what plays. Only for one that is still there.
 		void End(RE::Actor* a_actor);

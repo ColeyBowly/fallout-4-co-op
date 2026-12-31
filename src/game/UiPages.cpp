@@ -4,6 +4,8 @@
 #include "game/UiPages.h"
 
 #include "BugReport.h"
+#include "ReportBundle.h"
+#include "ReportSend.h"
 #include "net/FriendReports.h"
 #include "Config.h"
 #include "game/Downed.h"
@@ -109,6 +111,8 @@ namespace UiPages
 		bool                keyWaiting = false;  // the same for the panel, asked for with the menu key
 		bool                updateAsked = false;  // the panel opens on the update's page
 		bool                chatAsked = false;  // the panel opens on the chat, not on the main page
+		bool                reportAsked = false;  // the panel opens on the page to report a bug
+		std::string         typedReport;  // what happened, as typed for a bug report; kept until one is written, never logged
 		std::chrono::steady_clock::time_point chatOpened{};
 		std::string         typedChat;  // kept when the box is closed without sending; never logged
 		std::optional<Together::Choices> togetherAsked;  // the panel opens on the list about this friend, not on the main page
@@ -121,7 +125,8 @@ namespace UiPages
 			kPassword,
 			kAddress,
 			kAllow,
-			kChat
+			kChat,
+			kReport
 		};
 		Typing              typing = Typing::kNone;
 		std::string         typedAddress;  // the address dialog's text so far: whole in its box, nowhere else, never logged
@@ -191,6 +196,11 @@ namespace UiPages
 		bool              reportShowing = false;
 		std::uint64_t     reportAskShowing = 0;
 		std::string       reportBody;
+		ReportShare::Asker::State reportCollecting{};
+		ReportSend::Stage reportStage = ReportSend::Stage::kNone;  // how its sending goes, as that page says it
+		// The page of a report being sent, drawn again as that goes on; none while another page shows.
+		std::function<void()> sendPage;
+		ReportSend::Stage     sendShowing = ReportSend::Stage::kNone;
 		Clock::time_point nextReportCheck{};
 		std::string       updateBody;  // the update's page as it was drawn, "" while another shows; redrawn as it changes
 		Clock::time_point nextUpdateCheck{};
@@ -210,6 +220,7 @@ namespace UiPages
 			updateBody.clear();   // ShowUpdate says so after this
 			reportShowing = false;  // ShowFriendReport says so after this
 			reportAskShowing = 0;   // ShowReportAsk says so after this
+			sendPage = {};          // ShowReport says so after this
 			// The panel: no limit on buttons, and the first, the page's way back (see ShowPaged), is Esc rather than a row.
 			if (inPanel) {
 				// A redraw of the same rows in place (the main page as a friend's distance changes) keeps the serial, so a
@@ -1112,6 +1123,45 @@ namespace UiPages
 		}
 
 		std::string FriendReportBody();
+		void (*reportBack)() = nullptr;  // where the page to report a bug was opened from
+		std::string reportSaid;           // what our player typed about it, for its post (ReportSend)
+
+		// Sends our report, and those of friends that came with it, to where the mod's maker reads them (ReportSend).
+		void SendReport(const std::string& a_file, bool a_friends)
+		{
+			const auto             status = Session::GetStatus();
+			const auto             player = RE::PlayerCharacter::GetSingleton();
+			const auto             location = player ? player->currentLocation : nullptr;
+			const auto             friends = RemotePlayers::List().size();
+			const std::string_view role = status.hosting ? "host" : status.link == Session::Status::Link::kJoined ? "guest" : "not in a session";
+			ReportPost::Report     report{ .said = reportSaid };
+			report.facts.emplace_back("Version", std::format("{}", F4SE::GetPluginVersion()));
+			report.facts.emplace_back("Player", friends != 0 ? std::format("{}, {} here", role, friends + 1) : std::string{ role });
+			report.facts.emplace_back("Place", !status.inWorld ? "main menu" : location && location->GetFullName() && *location->GetFullName() ? location->GetFullName() : "no named place");
+			std::vector<std::string> files{ a_file };
+			if (const auto stamp = ReportBundle::Stamp(a_file, ReportBundle::FILE_PREFIX); a_friends && stamp) {
+				for (const auto& entry : FriendReports::Ours().Friends()) {
+					if (entry.stage == ReportShare::Stage::kSaved) {
+						files.push_back(ReportBundle::FriendFile(*stamp, entry.id));
+					}
+				}
+			}
+			ReportSend::Send(std::move(report), std::move(files));
+		}
+
+		std::string SendingText()
+		{
+			switch (ReportSend::Now()) {
+			case ReportSend::Stage::kSending:
+				return Text::Get("report.post_sending");
+			case ReportSend::Stage::kSent:
+				return Text::Get("report.post_sent");
+			case ReportSend::Stage::kFailed:
+				return Text::Get("report.post_failed");
+			default:
+				return {};
+			}
+		}
 
 		void ShowReport(const std::string& a_file, bool a_friends, void (*a_back)())
 		{
@@ -1126,22 +1176,86 @@ namespace UiPages
 				nextPage.keepRow = true;
 				ShowReport(a_file, a_friends, a_back);
 			};
+			const auto sending = ReportSend::Now();
+			// With friends' logs it can go once every friend's is here or isn't coming: it goes once.
+			const auto collecting = FriendReports::Ours().Now();
+			const bool all = !a_friends || (collecting != ReportShare::Asker::State::kAsking && collecting != ReportShare::Asker::State::kOpen &&
+											   std::ranges::none_of(FriendReports::Ours().Friends(), [](const auto& a_friend) { return a_friend.stage == ReportShare::Stage::kReceived; }));
+			if (all && sending != ReportSend::Stage::kSending && sending != ReportSend::Stage::kSent && ReportSend::Can()) {
+				rows.push_back({ Text::Get("menu.report_send"), [a_file, a_friends, a_back] {
+									SendReport(a_file, a_friends);
+									ShowReport(a_file, a_friends, a_back);
+								} });
+			}
 			rows.push_back({ Text::Get("menu.report_folder"), [open] { open(BugReport::Destination::kFolder); } });
 			if (!ModIdentity::BUG_REPORT.empty()) {
 				rows.push_back({ Text::Get("menu.report_page"), [open] { open(BugReport::Destination::kForm); } });
 			}
 			const auto title = Text::Get(a_friends ? "menu.report_friends_title" : "menu.report_written");
-			const auto body = a_friends ? FriendReportBody() : Text::Format("menu.report_written_text", { { "file", a_file } });
+			auto       body = a_friends ? FriendReportBody() : Text::Format("menu.report_written_text", { { "file", a_file } });
+			if (const auto said = SendingText(); !said.empty()) {
+				body = said + "\n\n" + body;
+			}
 			Show(title + "\n\n" + body + "\n\n" + Text::Get("menu.report_privacy"), std::move(rows));
 			if (a_friends) {
 				reportShowing = true;
-				reportBody = body;
+				reportBody = FriendReportBody();
+				reportStage = sending;
+				reportCollecting = collecting;
+			} else if (sending == ReportSend::Stage::kSending) {
+				sendShowing = sending;
+				sendPage = [a_file, a_back] { ShowReport(a_file, false, a_back); };
 			}
+		}
+
+		void AskFriendReports();
+
+		// The page to report a bug from: what happened in the player's words, then the file, with friends' logs when they are here.
+		void ShowReportStart(void (*a_back)())
+		{
+			if (!inPanel) {
+				ShowReport(BugReport::Write(BugReport::Why::kAsked).file, false, a_back);  // a message box takes no typing
+				return;
+			}
+			reportBack = a_back;
+			ReportSend::Forget();
+			const auto say = [] {
+				auto typed = std::exchange(typedReport, {});
+				reportSaid = BugReport::Scrubbed(typed);  // the post's first lines, as the file has them
+				BugReport::Say(std::move(typed));
+			};
+			std::vector<Button> rows{ { Text::Get("menu.back"), a_back } };
+			if (ReportSend::Can()) {
+				rows.push_back({ Text::Get("menu.report_send"), [say] {
+									say();
+									const auto file = BugReport::Write(BugReport::Why::kAsked).file;
+									if (!file.empty()) {
+										SendReport(file, false);
+									}
+									ShowReport(file, false, reportBack);
+								} });
+			}
+			rows.push_back({ Text::Get("menu.report_write"), [say] {
+								say();
+								ShowReport(BugReport::Write(BugReport::Why::kAsked).file, false, reportBack);
+							} });
+			if (Session::GetStatus().link == Session::Status::Link::kJoined && !RemotePlayers::List().empty()) {
+				rows.push_back({ Text::Get("menu.report_friends"), [say] {
+									say();
+									AskFriendReports();
+								} });
+			}
+			nextPage.input = true;
+			nextPage.inputText = UiChatEntry::Tail(typedReport);
+			ShowDialog(Text::Get("menu.bug_report"), Text::Get("menu.report_say"), std::move(rows));
+			lastBody = {};  // not for the dev channel's report (Describe)
+			typing = Typing::kReport;
+			UiPanel::CaptureText(true);
 		}
 
 		void WriteBugReport(void (*a_back)())
 		{
-			ShowReport(BugReport::Write(BugReport::Why::kAsked).file, false, a_back);
+			ShowReportStart(a_back);
 		}
 
 		// A bug report with friends' logs (net/FriendReports.h): how each friend's goes, a line each.
@@ -1322,7 +1436,13 @@ namespace UiPages
 							},
 				Text::Get("menu.developer_hud_what") });
 			if (Session::GetStatus().link == Session::Status::Link::kJoined && !RemotePlayers::List().empty()) {
-				rows.push_back({ Text::Get("menu.report_friends"), AskFriendReports, Text::Get("menu.report_friends_hint") });
+				rows.push_back({ Text::Get("menu.report_friends"), [] {
+									// Nothing typed for this one: not what an earlier report was about.
+									reportSaid.clear();
+									ReportSend::Forget();
+									AskFriendReports();
+								},
+					Text::Get("menu.report_friends_hint") });
 			}
 			Show(body, std::move(rows));
 		}
@@ -2274,6 +2394,16 @@ namespace UiPages
 		}
 	}
 
+	void OpenAtReport()
+	{
+		if (inPanel && UiPanel::Showing()) {
+			ShowReportStart(ShowMain);
+		} else {
+			reportAsked = true;
+			UiMainMenuEntry::OpenPanel();
+		}
+	}
+
 	void OpenInPanel()
 	{
 		inPanel = true;
@@ -2284,6 +2414,11 @@ namespace UiPages
 		pendingHost.reset();
 		if (std::exchange(updateAsked, false)) {
 			ShowUpdate();
+			return;
+		}
+		if (std::exchange(reportAsked, false)) {
+			Show(Text::Get("menu.bug_report_hint"), { { Text::Get("menu.close"), {} } });  // a page first, as for the chat
+			ShowReportStart(ShowMain);
 			return;
 		}
 		if (std::exchange(chatAsked, false)) {
@@ -2354,6 +2489,13 @@ namespace UiPages
 			}
 			return;
 		}
+		if (typing == Typing::kReport) {
+			if (a_key == UiKeyNames::BACKSPACE ? UiChatEntry::Back(typedReport) : UiChatEntry::Add(typedReport, a_character)) {
+				nextPage.keepRow = true;
+				ShowReportStart(reportBack);
+			}
+			return;
+		}
 		if (typing == Typing::kAllow) {
 			if (a_key == UiKeyNames::BACKSPACE) {
 				if (typedAllow.empty()) {
@@ -2394,6 +2536,12 @@ namespace UiPages
 		if (typing == Typing::kChat) {
 			typedChat = ChatRules::Cleaned(typedChat + text);
 			static_cast<void>(DrawChat());
+			return;
+		}
+		if (typing == Typing::kReport) {
+			typedReport = ChatRules::Cleaned(typedReport + text);
+			nextPage.keepRow = true;
+			ShowReportStart(reportBack);
 			return;
 		}
 		if (typing == Typing::kAddress) {
@@ -2561,7 +2709,7 @@ namespace UiPages
 			}
 			if (inPanel && (reportShowing || reportAskShowing != 0) && Clock::now() >= nextReportCheck) {
 				nextReportCheck = Clock::now() + 500ms;
-				if (reportShowing && FriendReportBody() != reportBody) {
+				if (reportShowing && (FriendReportBody() != reportBody || ReportSend::Now() != reportStage || FriendReports::Ours().Now() != reportCollecting)) {
 					nextPage.keepRow = true;
 					ShowFriendReport();
 				} else if (reportAskShowing != 0) {
@@ -2569,6 +2717,10 @@ namespace UiPages
 						ShowReportAsk();  // over, or another's: never under the same buttons
 					}
 				}
+			}
+			if (inPanel && sendPage && ReportSend::Now() != sendShowing) {
+				nextPage.keepRow = true;
+				std::exchange(sendPage, {})();
 			}
 			if (inPanel && !updateBody.empty() && Clock::now() >= nextUpdateCheck) {
 				nextUpdateCheck = Clock::now() + 200ms;

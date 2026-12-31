@@ -22,6 +22,7 @@ namespace
 	{
 		Protocol::SessionRules rules;
 		rules.quests = Protocol::QuestRule::kStory;
+		rules.perPlayerLoot = true;  // 0.46.0
 		return rules;
 	}
 }
@@ -47,7 +48,7 @@ TEST("session rules: an ini with none of the keys hosts with the defaults, which
 	CHECK(!rules.saveOnDown);        // no autosave on going down, as in 0.9.2
 	CHECK(rules.sharedWorkshop);     // a friend's build at the host's settlement is the host's piece (0.17.0), unless the host turns it off
 	CHECK(rules.sharedWorkshopEdit); // ...and friends may scrap the host's pieces there, unless the host turns that off
-	CHECK(!rules.perPlayerLoot);     // the loot is the session's, as before bPerPlayerLoot
+	CHECK(rules.perPlayerLoot);      // everyone finds the full loot (0.46.0)
 }
 
 TEST("session rules: the host's bSharedWorkshopEdit is on by default and off by its key, and the welcome carries it")
@@ -121,11 +122,11 @@ TEST("session rules: the host's bSaveOnDown makes an autosave on going down part
 	CHECK(rules.saveOnDown);
 	CHECK(DownRules::Rules::From(rules).saveOnDown);
 	CHECK(HostRules::Describe(rules).find("saveOnDown=true") != std::string::npos);
-	CHECK(HostRules::Summary(rules) == "Host's rules: an autosave when you go down");
+	CHECK(HostRules::Summary(rules) == "Host's rules: an autosave when you go down, each player finds their own loot");
 	// With revives off nobody goes down: said alone, as before.
 	auto off = rules;
 	off.revive = false;
-	CHECK(HostRules::Summary(off) == "Host's rules: no revives, a lethal hit kills");
+	CHECK(HostRules::Summary(off) == "Host's rules: no revives, a lethal hit kills, each player finds their own loot");
 }
 
 TEST("session rules: crawling while down is off by default, and the host's bDownedCrawl turns it on for the downed rules")
@@ -348,10 +349,11 @@ TEST("session rules: a host whose settings file is from when More quests was off
 	CHECK(!HostRules::AsksForMoreQuests(settings));
 }
 
-TEST("session rules: bPerPlayerLoot is the host's rule: the host's ini sets it, the welcome carries it, and a joiner's own value never does")
+TEST("session rules: bOwnLoot is the host's rule: the host's ini sets it, the welcome carries it, and a joiner's own value never does")
 {
 	Config::Settings host;
-	CHECK(!host.perPlayerLoot);  // off unless the host says
+	CHECK(host.perPlayerLoot);  // everyone finds the full loot unless the host says otherwise
+	host.perPlayerLoot = false;
 	CHECK(HostRules::Describe(HostRules::FromSettings(host)).find("perPlayerLoot=false") != std::string::npos);
 	host.perPlayerLoot = true;
 	const auto rules = HostRules::FromSettings(host);
@@ -359,7 +361,7 @@ TEST("session rules: bPerPlayerLoot is the host's rule: the host's ini sets it, 
 	CHECK(HostRules::Describe(rules).find("perPlayerLoot=true") != std::string::npos);
 	// Only it moves: every other rule is still the default.
 	auto others = rules;
-	others.perPlayerLoot = false;
+	others.perPlayerLoot = true;
 	CHECK(others == KeylessRules());
 
 	// What every game in the session plays by is the welcome's (WorldSync::OnWelcome takes it from there), built from the

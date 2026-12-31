@@ -7,8 +7,10 @@
 #include <cstdint>
 #include <format>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #ifdef F4MP_TRACY
@@ -23,9 +25,12 @@ namespace Perf
 {
 	using Clock = std::chrono::steady_clock;
 
-	constexpr std::size_t MAX_ZONES = 32;
+	constexpr std::size_t MAX_ZONES = 64;  // about 40 are named
 	constexpr std::size_t FRAMES = 3600;                    // kept per part: a minute at 60 fps
 	constexpr auto        HITCH = std::chrono::milliseconds(100);  // as FrameStats counts one
+	// Our work in one frame from this up can be seen as a stutter (half a frame at 60 fps): it is said in the log, with the
+	// parts it went to, so a player's log or bug report tells it apart from the game's own.
+	constexpr auto SPIKE = std::chrono::milliseconds(8);
 
 	// Over the frames kept, in milliseconds.
 	struct Summary
@@ -69,11 +74,14 @@ namespace Perf
 			}
 		}
 
-		// A frame ended: a_ours is the whole of our work in it, a_interval the game's time since the frame before (zero
-		// for the first).
+		// A frame ended: a_ours is the whole of our work in it, a_interval the game's time from the frame before's start to
+		// this one's (zero for the first). So what made a long interval is the frame before's work, not this one's.
 		void EndFrame(Clock::duration a_ours, Clock::duration a_interval)
 		{
 			current[0] = a_ours;
+			if (a_ours >= SPIKE) {
+				spike = DescribeSpike();
+			}
 			const std::size_t slot = next % FRAMES;
 			for (std::size_t i = 0; i < MAX_ZONES; ++i) {
 				samples[i * FRAMES + slot] = Micros(current[i]);
@@ -82,12 +90,16 @@ namespace Perf
 			++next;
 			if (a_interval >= HITCH) {
 				++hitches;
-				if (a_ours * 2 >= a_interval) {
+				if (oursBefore * 2 >= a_interval) {
 					++oursInHitches;
 				}
 			}
+			oursBefore = a_ours;
 			worstEver = (std::max)(worstEver, a_ours);
 		}
+
+		// The last spike (SPIKE) not asked for yet, for the log: "12.3 ms in one frame: HavokGuard 9.8, Menu 1.1, Net 0.4".
+		std::optional<std::string> TakeSpike() { return std::exchange(spike, std::nullopt); }
 
 		Summary Of(std::size_t a_zone) const
 		{
@@ -128,10 +140,32 @@ namespace Perf
 			next = 0;
 			hitches = 0;
 			oursInHitches = 0;
+			oursBefore = {};
+			spike.reset();
 			worstEver = {};
 		}
 
 	private:
+		std::string DescribeSpike() const
+		{
+			auto out = std::format("{:.1f} ms in one frame", Ms(Micros(current[0])));
+			std::array<bool, MAX_ZONES> said{};
+			for (int n = 0; n < 3; ++n) {
+				std::size_t most = 0;
+				for (std::size_t i = 1; i < count; ++i) {
+					if (!said[i] && current[i] > (most ? current[most] : Clock::duration{})) {
+						most = i;
+					}
+				}
+				if (most == 0) {
+					break;
+				}
+				said[most] = true;
+				out += std::format("{} {} {:.1f}", n == 0 ? ":" : ",", names[most], Ms(Micros(current[most])));
+			}
+			return out;
+		}
+
 		static std::uint32_t Micros(Clock::duration a_time)
 		{
 			const auto us = std::chrono::duration_cast<std::chrono::microseconds>(a_time).count();
@@ -155,6 +189,8 @@ namespace Perf
 		std::size_t                                next = 0;  // frames ended since the last Reset
 		std::uint32_t                              hitches = 0;
 		std::uint32_t                              oursInHitches = 0;
+		Clock::duration                            oursBefore{};  // our work in the frame before
+		std::optional<std::string>                 spike;
 		Clock::duration                            worstEver{};
 	};
 

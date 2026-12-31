@@ -1004,7 +1004,7 @@ TEST("protocol: RefPickedUp carries its picker and where the item lay")
 		// No place: the ID, the picker and a byte saying so.
 		const RefPickedUp bare{ REF_B, 7 };
 		const auto        barePacket = Encode(bare, type);
-		CHECK(barePacket.size() == 1u + 4 + 4 + 1);
+		CHECK(barePacket.size() == 1u + 4 + 4 + 4 + 1);
 		const auto bareOut = DecodeRefPickedUp(barePacket);
 		REQUIRE(bareOut);
 		CHECK(*bareOut == bare);
@@ -1014,7 +1014,7 @@ TEST("protocol: RefPickedUp carries its picker and where the item lay")
 				 RefPickedUp{ REF_B, 9, true, 0x0001A2B3, 0, { -12.0f, 3.5f, -900.0f } } }) {
 			const auto packet = Encode(placed, type);
 			CHECK(PeekType(packet) == type);
-			CHECK(packet.size() == 1u + 4 + 4 + 1 + 4 + 4 + 12);
+			CHECK(packet.size() == 1u + 4 + 4 + 4 + 1 + 4 + 4 + 12);
 			const auto out = DecodeRefPickedUp(packet);
 			REQUIRE(out);
 			CHECK(*out == placed);
@@ -1033,7 +1033,7 @@ TEST("protocol: RefPickedUp carries its picker and where the item lay")
 	auto packet = Encode(RefPickedUp{ REF_A, 4, true, 0, 0x0000003C, { 1.0f, 2.0f, 3.0f } }, MT::kRefPickedUp);
 	// A place byte other than 0 or 1, a place cut short, or bytes after it.
 	auto badFlag = packet;
-	badFlag[1 + 4 + 4] = 2;
+	badFlag[1 + 4 + 4 + 4] = 2;
 	CHECK(!DecodeRefPickedUp(badFlag));
 	auto cut = packet;
 	cut.pop_back();
@@ -1357,7 +1357,7 @@ TEST("protocol: PlayerStatus round trips the downed, opening, light and power ar
 				const auto         packet = Encode(in, type);
 				// downed is bit 0, opening bit 1, the Pip-Boy light bit 2 and power armor bit 3 of the flags byte, then the
 				// frame base, the frame reference, the menu (protocol 48), and the difficulty and its multiplier (protocol 57).
-				CHECK(packet[packet.size() - 17] == ((downed ? 1 : 0) | (opening ? 2 : 0) | (light ? 4 : 0) | (armor ? 8 : 0)));
+				CHECK(packet[packet.size() - 18] == ((downed ? 1 : 0) | (opening ? 2 : 0) | (light ? 4 : 0) | (armor ? 8 : 0)));
 				const auto out = DecodePlayerStatus(packet);
 				REQUIRE(out);
 				CHECK(*out == in);
@@ -1381,8 +1381,19 @@ TEST("protocol: PlayerStatus reads only the flag bits it knows")
 	w.U8(NO_DIFFICULTY);  // protocol 57: the game's difficulty and its legendary chance multiplier
 	w.U16(0);
 	w.U32(0);  // protocol 86: no talk partner
+	auto reach = w;
+	w.U8(0);  // 0.46.0: reaching for nothing
 	const auto out = DecodePlayerStatus(w.Data());
 	REQUIRE(out);
+	CHECK(!out->reaching);
+	reach.U8(1);
+	const auto reaches = DecodePlayerStatus(reach.Data());
+	REQUIRE(reaches);
+	CHECK(reaches->reaching);
+	CHECK(DecodePlayerStatus(Encode(*reaches, MT::kPlayerStatus)) == reaches);
+	auto bytes = Encode(*reaches, MT::kPlayerStatus);
+	bytes.back() = 2;
+	CHECK(!DecodePlayerStatus(bytes));
 	CHECK(!out->downed);
 	CHECK(out->opening);
 	CHECK(out->powerArmor);  // bit 3 is power armor now
@@ -1396,7 +1407,7 @@ TEST("protocol: PlayerStatus carries the kind of menu the player is in, and refu
 			in.light = true;
 			in.menu = menu;
 			const auto packet = Encode(in, type);
-			CHECK(packet[packet.size() - 8] == menu);  // after the seat, before the difficulty, its multiplier (protocol 57) and the talk partner (86)
+			CHECK(packet[packet.size() - 9] == menu);  // after the seat, before the difficulty, its multiplier (protocol 57), the talk partner (86) and the reach (0.46.0)
 			const auto out = DecodePlayerStatus(packet);
 			REQUIRE(out);
 			CHECK(*out == in);
@@ -3621,7 +3632,7 @@ TEST("protocol: the welcome carries the host's bSharedWorkshop and the host's ow
 	}
 }
 
-TEST("protocol: the welcome carries the host's bPerPlayerLoot (0.25.0), off unless the host says, its own byte before the host's id")
+TEST("protocol: the welcome carries the host's bOwnLoot (0.25.0), off unless the host says, its own byte before the host's id")
 {
 	CHECK(!SessionRules{}.perPlayerLoot);  // the loot is the session's unless the host says otherwise
 	for (const bool on : { false, true }) {

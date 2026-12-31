@@ -143,3 +143,14 @@ TEST("talk scene: calls from several threads at once are each counted, and each 
 	CHECK(calls.Total() == THREADS * EACH);
 	CHECK(numbers == Calls::MAX_LOGGED * (Calls::MAX_LOGGED + 1) / 2);
 }
+
+TEST("talk scene: the vault's breathing takes nobody out of a talk once they are out of the opening")
+{
+	auto breath = STREET;
+	breath.castsPlayer = true;  // it has the player in its cast, so the cast alone would let it through
+	CHECK(TalkScene::Decide(breath) == Verdict::kCast);
+	breath.vaultBreath = true;
+	CHECK(TalkScene::Decide(breath) == Verdict::kRefuse);
+	breath.session = false;  // in the vault itself (the opening), or out of a session: the game's own
+	CHECK(TalkScene::Decide(breath) == Verdict::kNoSession);
+}

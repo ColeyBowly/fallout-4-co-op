@@ -448,6 +448,7 @@ namespace Text
 		{ "drops.container_hint", "Weapons and armor you put in a container stay in your game only. To give one to a friend, drop it near them" },
 		{ "drops.not_given", "Friends can't pick this item up: it stays on the ground in your game only" },
 		{ "drops.taken_first", "A friend picked it up first" },
+		{ "finds.shared", "{name} found something for you too: {item}" },
 		{ "storage.closed", "The host's copy of this container isn't open now (they are away from it, or their game loaded): it closed, try again once they are near it" },
 		{ "storage.take_refused", "That was gone from the host's container (a friend took it first?): it went back" },
 		{ "storage.put_refused", "That couldn't go into the host's container (their game lacks its mod?): it came back to you" },
@@ -489,6 +490,7 @@ namespace Text
 		{ "mainmenu.entry", "MULTIPLAYER" },
 		// Under it in the main menu alone, while a newer version of the mod is out (Updater).
 		{ "mainmenu.update", "UPDATE MOD" },
+		{ "mainmenu.report", "REPORT A BUG" },
 		// The multiplayer menu of our own (MPMenu), in capitals as the main menu's entries are.
 		{ "mpmenu.back", "BACK" },
 		{ "menu.host", "Host a session" },
@@ -549,9 +551,14 @@ namespace Text
 		// The bug report (BugReport.h): the About page's button, and what the HUD and the button's dialog say of it.
 		{ "menu.bug_report", "Write a bug report" },
 		{ "menu.bug_report_hint", "Your logs and crash reports in one file for GitHub, with names, IDs and addresses taken out." },
+		{ "menu.report_say", "What went wrong? Type it here: what you did, and what you both saw." },
+		{ "menu.report_write", "Write the report" },
 		{ "report.written", "Multiplayer: bug report written: {file}, next to F4Multiplayer.log (Documents/My Games/Fallout4/F4SE). Attach that one file to your bug report." },
 		{ "report.after_problem", "Multiplayer: the game crashed or froze, so a bug report is ready. In the menu ({key}): {item}." },
 		{ "report.failed", "Multiplayer: the bug report couldn't be written (F4Multiplayer.log says why)" },
+		{ "report.post_sending", "Sending the report..." },
+		{ "report.post_sent", "Sent. Thank you!" },
+		{ "report.post_failed", "It couldn't be sent. The report is saved, so you can try again or attach the file yourself." },
 		{ "menu.report_folder", "Open report folder" },
 		{ "menu.report_page", "Open bug report form" },
 		{ "menu.report_privacy", "Known Steam names, email addresses and Windows user and computer names are removed. Steam IDs are replaced and IP addresses masked. Review the text before attaching it. Nothing is posted automatically." },

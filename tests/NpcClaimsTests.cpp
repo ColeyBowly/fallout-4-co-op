@@ -433,3 +433,22 @@ TEST("npc claims: a companion claimed as one from the start, or another player's
 	CHECK(bob.ScanFor(DOGMEAT, true, t0 + 20s + SCAN, 60s) == 0);
 	CHECK(bob.book.CompanionUpgrades() == 0);
 }
+
+TEST("npc claims: a takeover asked for awaits its answer until the server names the owner, whoever it is, or for ten seconds")
+{
+	using namespace std::chrono_literals;
+	NpcClaims::Book book;
+	const auto      t0 = NpcClaims::Clock::time_point{} + 1h;
+	constexpr std::uint32_t TALKER = 0x0001CA7D;
+	static_cast<void>(book.OnHit(TALKER, 3, 2, t0));
+	book.Expire(t0 + 4s);
+	CHECK(book.AwaitsAnswer(TALKER));  // a slow link: the talk isn't judged by the ids yet (TalkOwner::Decide)
+	book.Answered(TALKER, 1, 2, t0 + 4s);
+	CHECK(!book.AwaitsAnswer(TALKER));
+	static_cast<void>(book.OnHit(TALKER, 1, 2, t0 + 20s));
+	CHECK(book.AwaitsAnswer(TALKER));
+	book.Expire(t0 + 31s);
+	CHECK(!book.AwaitsAnswer(TALKER));
+	static_cast<void>(book.OnHit(TALKER, 2, 2, t0 + 40s));  // ours: nothing asked
+	CHECK(!book.AwaitsAnswer(TALKER));
+}

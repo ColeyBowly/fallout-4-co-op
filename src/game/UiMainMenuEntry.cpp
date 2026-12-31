@@ -51,6 +51,7 @@ namespace UiMainMenuEntry
 		std::atomic<bool> updateSeen{ false };
 
 		std::string updateLabel;
+		std::string reportLabel;
 		std::string label;  // read once at Install, after Text::Load: the menus' update threads only read it
 
 		// A list rebuilt by the menu gets our entry again and another listener with it; the older listeners stay on a
@@ -131,15 +132,18 @@ namespace UiMainMenuEntry
 				}
 				const int  row = static_cast<int>(Number(index));
 				const bool update = row == UiMainMenuPlace::UPDATE_INDEX;
-				if (row != UiMainMenuPlace::ENTRY_INDEX && !update) {
+				const bool report = row == UiMainMenuPlace::REPORT_INDEX;
+				if (row != UiMainMenuPlace::ENTRY_INDEX && !update && !report) {
 					return;
 				}
 				const auto now = advances.load();
 				if (pressedAt.exchange(now) == now) {
 					return;
 				}
-				REX::INFO("UiMainMenuEntry: {} pressed", update ? "the update row" : "Multiplayer");
-				if (update) {
+				REX::INFO("UiMainMenuEntry: {} pressed", update ? "the update row" : report ? "Report a bug" : "Multiplayer");
+				if (report) {
+					MainThread::Post([] { UiPages::OpenAtReport(); });
+				} else if (update) {
 					MainThread::Post([] { UiPages::OpenAtUpdate(); });
 				} else {
 					MainThread::Post([] { OpenPanel(); });
@@ -275,6 +279,18 @@ namespace UiMainMenuEntry
 			}
 		}
 
+		// The main menu's banner in the top right corner ("Available Now: ...") and its message of the day lie where our panel
+		// is drawn: not seen while it is up. By alpha, as the HUD's (UiPanel::OnHudAdvance): the menu sets their visible itself.
+		void HideBanners(Scaleform::GFx::Movie* a_movie, bool a_hide)
+		{
+			for (const char* name : { "root.Menu_mc.Upsell_mc", "root.Menu_mc.MessageOfTheDay_mc" }) {
+				GValue banner;
+				if (a_movie->GetVariable(&banner, name) && banner.IsObject()) {
+					banner.SetMember("alpha", GValue(a_hide ? 0.0 : 1.0));
+				}
+			}
+		}
+
 		// Inside the menu's update: our entry after Load, once per list the menu builds.
 		void Apply(Hooked& a_hooked, RE::IMenu* a_menu)
 		{
@@ -326,14 +342,16 @@ namespace UiMainMenuEntry
 				GValue stage;
 				if (list.GetMember("stage", &stage) && stage.IsObject()) {
 					a_hooked.dimmed = dim;
+					HideBanners(movie, dim);
 					stage.SetMember("focus", dim ? GValue(nullptr) : list);
 					list.Invoke("UpdateList");
 				}
 			}
 			PassMouse(movie, list, read);
 			const auto ours = UiMainMenuPlace::InsertAt(read);
-			const bool update = !ours && &a_hooked == &mainMenu && Updater::Offers();  // ours first, and theirs in the next update
-			const auto at = update ? UiMainMenuPlace::InsertUpdateAt(read) : ours;
+			const bool under = !ours && (&a_hooked == &pauseMenu || Updater::Offers());  // ours first, and the one under it in the next update
+			const int  underIndex = &a_hooked == &pauseMenu ? UiMainMenuPlace::REPORT_INDEX : UiMainMenuPlace::UPDATE_INDEX;
+			const auto at = under ? UiMainMenuPlace::InsertUnderAt(read, underIndex) : ours;
 			if (!at) {
 				return;
 			}
@@ -342,18 +360,18 @@ namespace UiMainMenuEntry
 			}
 			GValue entry;
 			movie->CreateObject(&entry);
-			entry.SetMember("text", GValue(update ? updateLabel.c_str() : label.c_str()));
-			entry.SetMember("index", GValue(static_cast<double>(update ? UiMainMenuPlace::UPDATE_INDEX : UiMainMenuPlace::ENTRY_INDEX)));
+			entry.SetMember("text", GValue(!under ? label.c_str() : underIndex == UiMainMenuPlace::REPORT_INDEX ? reportLabel.c_str() : updateLabel.c_str()));
+			entry.SetMember("index", GValue(static_cast<double>(under ? underIndex : UiMainMenuPlace::ENTRY_INDEX)));
 			const std::array<GValue, 3> splice{ GValue(static_cast<double>(*at)), GValue(0.0), entry };
 			if (!entries.Invoke("splice", nullptr, splice.data(), splice.size())) {
 				return;
 			}
-			if (update) {
+			if (under) {
 				MakeRoom(movie, list, count + 1);
 			}
 			list.Invoke("InvalidateData");
-			if (update) {
-				REX::INFO("UiMainMenuEntry: the update row is in the main menu");
+			if (under) {
+				REX::INFO("UiMainMenuEntry: {} is in the {}", underIndex == UiMainMenuPlace::REPORT_INDEX ? "Report a bug" : "the update row", a_hooked.menu);
 				return;  // our entry's listener hears the whole list
 			}
 			GValue onPress;
@@ -443,6 +461,7 @@ namespace UiMainMenuEntry
 	{
 		label = Text::Get("mainmenu.entry");
 		updateLabel = Text::Get("mainmenu.update");
+		reportLabel = Text::Get("mainmenu.report");
 		Hook(mainMenu, RE::VTABLE::MainMenu[0].address(), &MainMenuAdvance, &MainMenuDestroy);
 		Hook(pauseMenu, RE::VTABLE::PauseMenu[0].address(), &PauseMenuAdvance, &PauseMenuDestroy);
 	}

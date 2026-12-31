@@ -979,7 +979,7 @@ namespace Protocol
 		// Loot (src/game/LootSync.h PerPlayerHolder): each player loots on their own at every holder shared storage doesn't
 		// keep and no player built (chests, corpses, and homes' and settlements' containers while shared storage is off), and
 		// the loose items and plants in the world; no game reports its player's moves there or applies a friend's
-		// (bPerPlayerLoot; off by default; 0.25.0, the byte after sharedWorkshopEdit, before the host's id). The host's rule,
+		// (bOwnLoot; off by default; 0.25.0, the byte after sharedWorkshopEdit, before the host's id). The host's rule,
 		// never a player's own: with one game keeping its loot and another sharing it, what one player took would stay in a
 		// friend's copy, and the session's loot would split. Shared storage, built containers, gifts and the rest sync as ever.
 		bool perPlayerLoot = false;
@@ -1383,8 +1383,9 @@ namespace Protocol
 			kHeldTooLong,    // the runner: held (a loading screen, not loaded there) past its hold
 			kOverBudget,     // the server: the sender's event budget was spent
 			kHoldFull,       // the runner: it holds as many hits as it will already
+			kInTalk,         // the runner: its player is in a conversation with the NPC, which a friend's blow would break off (0.46.0)
 		};
-		static constexpr Why LAST_WHY = Why::kHoldFull;
+		static constexpr Why LAST_WHY = Why::kInTalk;
 
 		std::uint32_t refId = 0;
 		std::uint32_t seq = 0;
@@ -1418,6 +1419,8 @@ namespace Protocol
 			return "over our event budget";
 		case DamageAnswer::Why::kHoldFull:
 			return "the runner's game holds as many hits as it will";
+		case DamageAnswer::Why::kInTalk:
+			return "the runner's player is in a conversation with it";
 		}
 		return "?";
 	}
@@ -1850,7 +1853,8 @@ namespace Protocol
 	// `placed`, where the item lay as it was picked up in the picker's game: cell and worldspace as a PlayerState's (an
 	// interior cell and worldspace 0, or cell 0 and the worldspace outside) and its position. A receiving game judges a
 	// live pickup by how near the picker's stand-in is to the item (WorldSync::ApplyRemotePickup); a world state's list names
-	// pickups with no picker and no place.
+	// pickups with no picker and no place. `found` is the item's base when it is a one-time find (a bobblehead, a perk
+	// magazine, the "You're SPECIAL!" book: src/game/RareFinds.h), which every other player gets too; 0 for anything else.
 	struct RefPickedUp
 	{
 		std::uint32_t        refId = 0;
@@ -1859,6 +1863,7 @@ namespace Protocol
 		std::uint32_t        cell = 0;
 		std::uint32_t        worldspace = 0;
 		std::array<float, 3> position{};
+		std::uint32_t        found = 0;
 
 		bool operator==(const RefPickedUp&) const = default;
 	};
@@ -3647,6 +3652,9 @@ namespace Protocol
 		// The NPC they are in a conversation with, as a claim names it (0: none; protocol 86). Only while the conversation
 		// is theirs: one a friend owns first is ended in their game and never named (TalkOwner).
 		std::uint32_t talkingTo = 0;
+		// They reach for something no menu of theirs shows: an item taken in the quick loot window or off a shelf, a door, a
+		// button; or a box they looked into just now (0.46.0; src/game/ReachTell.h). Their stand-in bends to it.
+		bool reaching = false;
 
 		bool operator==(const PlayerStatus&) const = default;
 	};
@@ -6955,6 +6963,7 @@ namespace Protocol
 		Writer w{ a_type };
 		w.U32(a_msg.refId);
 		w.U32(a_msg.playerId);
+		w.U32(a_msg.found);
 		w.U8(a_msg.placed ? 1 : 0);
 		if (a_msg.placed) {
 			w.U32(a_msg.cell);
@@ -6973,6 +6982,7 @@ namespace Protocol
 		RefPickedUp msg;
 		msg.refId = r.U32();
 		msg.playerId = r.U32();
+		msg.found = r.U32();
 		const auto placed = r.U8();
 		if (placed > 1) {
 			return std::nullopt;
@@ -9855,6 +9865,7 @@ namespace Protocol
 		w.U8(a_msg.difficulty);  // protocol 57
 		w.U16(a_msg.legendaryMult);
 		w.U32(a_msg.talkingTo);  // protocol 86
+		w.U8(a_msg.reaching ? 1 : 0);
 		return w.Data();
 	}
 
@@ -9896,6 +9907,11 @@ namespace Protocol
 		msg.difficulty = r.U8();
 		msg.legendaryMult = r.U16();
 		msg.talkingTo = r.U32();
+		const auto reaching = r.U8();
+		msg.reaching = reaching == 1;
+		if (reaching > 1) {
+			return std::nullopt;
+		}
 		if ((msg.difficulty > MAX_DIFFICULTY && msg.difficulty != NO_DIFFICULTY) || msg.legendaryMult > MAX_LEGENDARY_MULT) {
 			return std::nullopt;
 		}

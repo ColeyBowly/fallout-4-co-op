@@ -294,7 +294,7 @@ namespace Config
 		// wear they put on it (FrameLoans). Off: your frames are yours alone.
 		bool lendPowerArmor = true;
 
-		// The host's rule (bPerPlayerLoot; Protocol::SessionRules::perPlayerLoot, in the welcome): every player loots on their
+		// The host's rule (bOwnLoot; Protocol::SessionRules::perPlayerLoot, in the welcome): every player loots on their
 		// own. In a session hosted with it, no game reports its player's moves at a holder shared storage doesn't keep and no
 		// player built (a chest, a corpse, a home's or a settlement's container while shared storage is off: LootSync's
 		// PerPlayerHolder, judged by what every game knows alike) or in the world (loose items and plants), nor applies
@@ -302,7 +302,9 @@ namespace Config
 		// storage, gifts (Drops), quests, doors, terminals, locks and kills sync as before. Only the host's
 		// value counts: a friend's own is never read in a session (WorldSync takes the welcome's), so the whole session runs
 		// one loot model; one player's switch would otherwise split everyone's loot.
-		bool perPlayerLoot = false;
+		// On by default since 0.46.0, and the key is a new one: bPerPlayerLoot, off by default, was written into every
+		// player's file, so an update could not have turned it on (a friend who opened a chest first left it empty).
+		bool perPlayerLoot = true;
 
 		// The host's rule (bCreatureKillMoves; Protocol::SessionRules::creatureKillMoves): a creature's kill move plays on a
 		// player whom its blow would put down anyway (KillPairs.h). They go down as the move ends, for friends to help up.

@@ -23,14 +23,14 @@ namespace WorkPose
 		}
 	}
 
-	void Pose::Frame(RE::Actor* a_actor, const StandInWork::Files& a_files, bool a_ready, bool a_still, const RE::NiPoint3& a_spot, float a_now)
+	void Pose::Frame(RE::Actor* a_actor, const StandInWork::Files& a_files, bool a_ready, bool a_still, const RE::NiPoint3& a_spot, float a_now, bool a_free)
 	{
 		if (const auto now3D = a_actor->Get3D(); now3D != figure) {
 			figure = now3D;  // made anew (it was off, or its cell was): nothing plays on it
 			track = {};
 			stop.Cancel();
 		}
-		const auto todo = track.Step({ .files = a_files, .standIn = a_actor->GetFormID(), .ready = a_ready, .still = a_still }, a_now);
+		const auto todo = track.Step({ .files = a_files, .standIn = a_actor->GetFormID(), .ready = a_ready, .still = a_still, .free = a_free }, a_now);
 		if (todo.file) {
 			stop.Cancel();
 			const auto what = IdleFile::Play(a_actor, std::format(R"(Actors\Character\Animations\{})", todo.file), todo.loop);

@@ -250,7 +250,7 @@ namespace UiSettingsRows
 		{ "menu.downed_crawl", "menu.downed_crawl_what", "bDownedCrawl", Page::kRulesDown, Applies::kNow, ON_OFF },
 		{ "menu.group_restart", "menu.group_restart_what", "bGroupRestart", Page::kRulesDown, Applies::kNow, ON_OFF },
 
-		{ "menu.per_player_loot", "menu.per_player_loot_what", "bPerPlayerLoot", Page::kRulesLoot, Applies::kNextHosted, ON_OFF },
+		{ "menu.per_player_loot", "menu.per_player_loot_what", "bOwnLoot", Page::kRulesLoot, Applies::kNextHosted, ON_OFF },
 		{ "menu.container_gifts", "menu.container_gifts_what", "bContainerGifts", Page::kRulesLoot, Applies::kNextHosted, ON_OFF },
 		{ "menu.shared_storage", "menu.shared_storage_what", "bSharedStorage", Page::kRulesLoot, Applies::kNow, ON_OFF },
 		{ "menu.shared_workshop", "menu.shared_workshop_what", "bSharedWorkshop", Page::kRulesLoot, Applies::kNextHosted, ON_OFF },

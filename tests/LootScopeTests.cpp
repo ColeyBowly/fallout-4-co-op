@@ -1013,7 +1013,7 @@ TEST("loot scope: a workbench shared storage keeps (the host's) shares its junk,
 	CHECK(!LootScope::Rolled(SHARED_BENCH));  // never emptied by a friend's word
 }
 
-// ---- per-player loot: the host's rule (bPerPlayerLoot, Protocol::SessionRules::perPlayerLoot) -----------------------
+// ---- per-player loot: the host's rule (bOwnLoot, Protocol::SessionRules::perPlayerLoot) -----------------------
 
 namespace
 {
@@ -1082,7 +1082,7 @@ TEST("loot sync: with the host's per-player loot every game keeps its moves at a
 	CHECK(alice.loot.Stats().emptiedApplied == 0);
 }
 
-// The friend's own bPerPlayerLoot is never what the session plays by: with the host's off, the loot is the session's.
+// The friend's own bOwnLoot is never what the session plays by: with the host's off, the loot is the session's.
 TEST("loot sync: with the host's per-player loot off the chest is shared, whatever a joiner's own ini says")
 {
 	Fixture f{ HostedWith(false) };

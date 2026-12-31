@@ -28,8 +28,9 @@ namespace WorldSync
 	void Install();
 
 	// The server welcomed us (the session's side of it goes through SessionSteps). a_perPlayerLoot: the host's
-	// bPerPlayerLoot (Protocol::SessionRules::perPlayerLoot), which our game plays by whatever our own ini says.
-	void OnWelcome(bool a_friendlyFire, bool a_perPlayerLoot, std::uint32_t a_hostId);
+	// bOwnLoot (Protocol::SessionRules::perPlayerLoot), which our game plays by whatever our own ini says.
+	void OnWelcome(bool a_friendlyFire, bool a_perPlayerLoot, std::uint32_t a_hostId, std::uint64_t a_character);  // a_character: ours (Session)
+	void OnWorldKept();  // a save loaded in the session is a world of it (SessionSteps::OnGameLoaded): the same character's
 	// The host changed the session's per-player loot rule as it runs (kSessionRules): played by from the next move.
 	void OnRules(bool a_perPlayerLoot);
 	// Our game left the session (Session's SwitchServer: we left, stopped hosting, or join another host), not a moment
@@ -225,6 +226,11 @@ namespace WorldSync
 	void SaveResyncPoint(const F4SE::SerializationInterface* a_intfc);
 	void LoadResyncPoint(const F4SE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length);
 	void RevertResyncPoint();
+
+	// Save-game record: the one-time finds our player was given whose own copy still lies in the world (RareFinds::Book).
+	[[nodiscard]] std::vector<std::uint8_t> SaveFinds();
+	void                                    LoadFinds(std::span<const std::uint8_t> a_bytes, const std::function<std::optional<std::uint32_t>(std::uint32_t)>& a_resolve);
+	void                                    RevertFinds();
 
 	// True when remote changes can be applied (in the world, no loading screen).
 	[[nodiscard]] bool InWorld();

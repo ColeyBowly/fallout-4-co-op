@@ -157,6 +157,7 @@ namespace StandInWork
 	// Seconds they stand still before anything begins: the furniture moves them onto its marker as its menu opens, in small
 	// steps, and each would end what the last had begun (seen in the game: six ways in within 3 seconds).
 	inline constexpr float SETTLED = 0.5f;
+	inline constexpr float SETTLED_FREE = 0.1f;  // no furniture moves one who only reaches for something
 
 	enum class Hands : std::uint8_t
 	{
@@ -182,6 +183,7 @@ namespace StandInWork
 		std::uint32_t standIn = 0;  // its form ID, 0 while they have none here
 		bool          ready = false;  // on its own feet, in nothing else
 		bool          still = true;
+		bool          free = false;  // no menu holds them there (a reach: ReachTell): walking on ends it, and little stillness begins it
 	};
 
 	class Track
@@ -201,17 +203,23 @@ namespace StandInWork
 			// Moving keeps it from beginning, and ends the way out: they walk off. While their menu is open it ends nothing: they
 			// cannot walk then, and the furniture's own way in gives them some speed now and then.
 			const bool wanted = a_facts.files.held != nullptr;
-			const bool atIt = wanted && (phase == Phase::kIn || phase == Phase::kHeld);
+			const bool atIt = wanted && (phase == Phase::kIn || phase == Phase::kHeld) && !a_facts.free;
 			if (!a_facts.ready || (!a_facts.still && !atIt)) {
 				unready = a_now;
 				return End();
 			}
+			// A reach that turns into something else (they sit down at the terminal they pressed) ends: that has its own. The box they
+			// reached into goes on as the search it is, however they look at it.
+			if ((phase == Phase::kIn || phase == Phase::kHeld) && wanted && freeBegun && !a_facts.free && !std::string_view{ a_facts.files.held }.contains("Search")) {
+				return End();
+			}
 			switch (phase) {
 			case Phase::kIdle:
-				if (!wanted || (unready && a_now - *unready < SETTLED)) {
+				if (!wanted || (unready && a_now - *unready < (a_facts.free ? SETTLED_FREE : SETTLED))) {
 					return {};
 				}
 				files = a_facts.files;
+				freeBegun = a_facts.free;
 				since = a_now;
 				++begun;
 				if (files.in) {
@@ -280,6 +288,7 @@ namespace StandInWork
 		Phase         phase = Phase::kIdle;
 		float         since = 0.0f;
 		bool          taken = false;  // what it holds, since the pose began
+		bool          freeBegun = false;  // the pose is a reach's (Facts::free)
 		std::uint32_t begun = 0;
 		std::optional<float> unready;  // when it last was not
 	};

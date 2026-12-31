@@ -2,7 +2,7 @@
 
 Each of you plays in your own game, with your own save. The mod keeps your games matching where it counts: the
 same enemies, much of the same loot, the same quests and the host's settlements. This page lists, system by system, what is
-shared between players and what isn't. It is written for version 0.45.0.
+shared between players and what isn't. It is written for version 0.46.0.
 
 What each word means:
 
@@ -40,7 +40,7 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Ping (F8) | Synced | An enemy, an item, a friend or a spot, in the world and on everyone's compass for 15 seconds: look here, enemy here or going here. Tap a friend's mark to say you're on your way. |
 | Voice chat | Synced | Steam voice, from where the friend stands: louder the closer, to their side, dull through a wall. Too far away or in another place, they come over the Pip-Boy's radio (your own `bVoiceRadio`, on by default). Their name shows while you hear them. Their mouth doesn't move. |
 | Sitting and lying down | Partly | Chairs, couches, benches, stools, beds and sleeping bags show. At a settlement's work spot (hoeing, hammering) a friend just stands; for workbenches and terminals see the next row. In a vertibird a friend sits in a seat of it. NPCs a friend's game runs sit and lie in the same kinds of furniture; their work is the row "NPCs' idle and work animations". |
-| Lockpicking, hacking, looting, crafting | Partly | A friend is seen working at a workbench, a cooking or chemistry station (with the hammer or spoon in hand), a power armor station or a terminal, going through a box or a body, and picking a lock. Talking, trading and building show no animation. Their tag says "[in a menu]". In the Pip-Boy their tag says "[Pip-Boy]" and they glance at their wrist now and then. |
+| Lockpicking, hacking, looting, crafting | Partly | A friend is seen working at a workbench, a cooking or chemistry station (with the hammer or spoon in hand), a power armor station or a terminal, going through a box or a body, and picking a lock. Taking an item, opening a door or pressing a button shows as a reach while they stand still. Talking, trading and building show no animation. Their tag says "[in a menu]". In the Pip-Boy their tag says "[Pip-Boy]" and they glance at their wrist now and then. |
 | Pip-Boy light | Synced | |
 | Level, SPECIAL, perks, caps, inventory | Your own | Nothing a friend does changes your character: no item, perk or point is taken from you or put on you for them. |
 | XP | Partly | You get half the XP of a friend's kills. A player behind the group's average level earns a little more (catch-up XP, the host's `iCatchUpXp`). Quest XP comes with the quest in each game. |
@@ -110,11 +110,12 @@ says otherwise. [INSTALL.md](../dist/INSTALL.md) explains each one.
 | Elevators | Partly | A friend's button press sends yours to the same floor, and a friend riding one is drawn on your own car. Trinity Tower's outside elevators have no call button, so yours waits for you if you aren't on it. A few special ones (Mass Fusion's glass elevator, mini cart lifts) still run on their own. Load elevators take each player by themselves. Doors that open by themselves and Pulowski shelters aren't shared. |
 | Locks | Synced | A lock one of you picks, or opens with a key or a terminal, is open for everyone. |
 | Terminals | Partly | What you read on a terminal is your own. What it opens or unlocks is shared. |
-| Loot in containers and on bodies | Synced | Ammo, aid, food, junk and caps: what one of you takes is gone for the others. A chest and a body start with the same loot in every game (from 0.27.0; not an NPC spawned at run time, nor a chest already rolled in your save before the session). |
+| Loot in containers and on bodies | Your own | From 0.46.0 everyone finds everything: what one of you takes stays there for the others. A chest and a body start with the same loot in every game (not an NPC spawned at run time, nor a chest already rolled in your save before the session). The host can share it out instead (`bOwnLoot=false`): what one of you takes is gone for the others. |
 | Weapons and armor in containers and on bodies | Your own | Each game keeps its own. A friend's looted gun stays on your copy of the body. |
 | The weapon a dying NPC drops | Synced | It goes back into the body in every game (from 0.27.0), so it is on the body for each of you, not on the ground in one game only, and the body holds the same rounds as before. |
-| Keys, notes, holotapes, bobbleheads, magazines | Your own | Each of you collects your own. |
-| Items lying about | Synced | Picked up by one of you, gone for all. |
+| Keys, notes, holotapes | Your own | Each of you collects your own. |
+| Bobbleheads, perk magazines, the "You're SPECIAL!" book | Everyone gets one | When one of you takes one, the others are given their own, with a message. |
+| Items lying about | Your own | Yours to pick up even if a friend took theirs. With the host's `bOwnLoot=false`: picked up by one of you, gone for all. |
 | Things you pick up, carry and throw | Synced | Junk, bottles, tires and the like, and what players knock about. What a blast throws lands differently in each game. |
 | Plants you pick | Synced | They grow back on each game's own schedule. |
 | Buttons, switches, levers | Synced | A friend's press is made in your game by their stand-in. |

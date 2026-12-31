@@ -46,6 +46,12 @@ namespace BugReport
 		std::string stamp;  // its "2026-11-04_07-04-37": friends' files are named by it (ReportBundle::FriendFile)
 	};
 
+	// What our player typed about the problem: the next report they ask for starts with it. Main thread.
+	void Say(std::string a_text);
+
+	// A line of text as a report holds it, names and folders taken out: what goes into the post beside the report.
+	std::string Scrubbed(std::string_view a_text);
+
 	// Writes the report now and says so in the log and on the HUD. Any thread; one at a time (a second at the same
 	// moment is refused: "busy").
 	Result Write(Why a_why);

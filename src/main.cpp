@@ -45,11 +45,13 @@
 #include "game/VirtualPad.h"
 #include "game/FriendBot.h"
 #include "game/WeaponFire.h"
+#include "game/RareFinds.h"
 #include "game/WorldSync.h"
 #include "game/FrameStats.h"
 #include "game/PatrolSleep.h"
 #include "game/PlacePick.h"
 #include "game/Perf.h"
+#include "game/RollingLog.h"
 #include "game/NewGame.h"
 #include "game/UiPages.h"
 #include "game/MenuWatch.h"
@@ -366,6 +368,10 @@ namespace
 	// The key of the copy of the session kept with this save (Session::SaveBackRecord): asked about when an earlier save is hosted.
 	constexpr std::uint32_t BACK_RECORD = 'BACK';
 	constexpr std::uint32_t BACK_VERSION = 1;
+	// The one-time finds our player has, and those of them whose own references still lie in the world (RareFinds).
+	constexpr std::uint32_t FINDS_RECORD = 'FIND';
+	constexpr std::uint32_t FINDS_VERSION = RareFinds::Book::VERSION;
+	constexpr std::uint32_t FINDS_MAX_LENGTH = static_cast<std::uint32_t>(RareFinds::Book::MAX * RareFinds::Book::BYTES);
 	constexpr std::uint32_t REWARD_RECORD = 'QRWD';
 	constexpr std::uint32_t REWARD_VERSION = 1;
 	constexpr std::uint32_t REWARD_MAX_LENGTH = static_cast<std::uint32_t>(RewardBook::Receiver::MAX_RECORD);
@@ -377,6 +383,9 @@ namespace
 			a_intfc->WriteRecordData(kept.data(), static_cast<std::uint32_t>(kept.size()));
 		}
 		WorldSync::SaveResyncPoint(a_intfc);
+		if (const auto finds = WorldSync::SaveFinds(); !finds.empty() && a_intfc->OpenRecord(FINDS_RECORD, FINDS_VERSION)) {
+			a_intfc->WriteRecordData(finds.data(), static_cast<std::uint32_t>(finds.size()));
+		}
 		// What our world holds of the items given between players (Drops): read back with the save.
 		if (const auto drops = Drops::SaveRecord(); !drops.empty() && a_intfc->OpenRecord(DROP_RECORD, DROP_VERSION)) {
 			a_intfc->WriteRecordData(drops.data(), static_cast<std::uint32_t>(drops.size()));
@@ -454,6 +463,11 @@ namespace
 		while (a_intfc->GetNextRecordInfo(type, version, length)) {
 			if (type == 'CONT') {
 				WorldSync::LoadResyncPoint(a_intfc, version, length);
+			} else if (type == FINDS_RECORD && version == FINDS_VERSION && length <= FINDS_MAX_LENGTH) {
+				std::vector<std::uint8_t> bytes(length);
+				if (a_intfc->ReadRecordData(bytes.data(), length) == length) {
+					WorldSync::LoadFinds(bytes, [&](std::uint32_t a_id) { return a_intfc->ResolveFormID(a_id); });
+				}
 			} else if (type == DROP_RECORD && version == DROP_VERSION && length <= DROP_MAX_LENGTH) {
 				std::vector<std::uint8_t> bytes(length);
 				if (a_intfc->ReadRecordData(bytes.data(), length) == length) {
@@ -551,6 +565,7 @@ namespace
 	void OnRevert(const F4SE::SerializationInterface*)
 	{
 		WorldSync::RevertResyncPoint();
+		WorldSync::RevertFinds();
 		Drops::RevertRecord();
 		RadiantSync::RevertRecord();
 		RemotePlayers::RevertRecord();
@@ -983,6 +998,12 @@ namespace
 		}
 		const auto now = std::chrono::steady_clock::now();
 		FrameStats::Global().Frame(now);
+		if (const auto spike = a_onMain ? Perf::Global().TakeSpike() : std::nullopt) {
+			static RollingLog::Budget spikeLog{ 20 };
+			if (spikeLog.Take(now)) {
+				REX::INFO("Perf: our work took {} (the frame before)", *spike);
+			}
+		}
 		if (gameDataReady) {
 			GameClock::Frame();  // the world's time this frame, for the sync work below (CopyWatch, WeaponFire)
 			{

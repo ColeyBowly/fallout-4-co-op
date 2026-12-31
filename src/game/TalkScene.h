@@ -30,7 +30,14 @@ namespace TalkScene
 		bool playerDialogue = false;  // the scene's player-dialogue flag, its template's if it has one
 		bool quest = false;           // it has a quest: without one its cast can't be told
 		bool castsPlayer = false;     // one of its actors' aliases holds our player
+		bool vaultBreath = false;     // Vault 111's heavy breathing (VAULT_BREATH)
 	};
+
+	// DialogueVault111's PlayerBreathing. The quest's script plays it on a timer from the cryopod on, every few seconds, until
+	// the player walks through a trigger halfway out of the vault (its stage 74). For a player who came out another way (moved
+	// out by a friend or a save) it never ends, and each time it takes them out of the scene they are in: Codsworth's welcome
+	// was cut off after its first line, over and over. Out of the opening it is refused.
+	inline constexpr std::uint32_t VAULT_BREATH = 0x0007EB12;
 
 	enum class Verdict
 	{
@@ -50,6 +57,9 @@ namespace TalkScene
 		}
 		if (!a_facts.session) {
 			return Verdict::kNoSession;
+		}
+		if (a_facts.vaultBreath) {
+			return Verdict::kRefuse;
 		}
 		if (a_facts.playerDialogue) {
 			return Verdict::kPlayerDialogue;

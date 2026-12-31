@@ -19,6 +19,7 @@
 #include "game/HookChain.h"
 #include "game/IdleRelease.h"
 #include "game/JumpTell.h"
+#include "game/StanceTell.h"
 #include "game/MotionDrive.h"
 #include "game/MoveSync.h"
 #include "game/PackageRelease.h"
@@ -82,6 +83,8 @@ namespace Puppets
 		std::atomic<bool>                sneakSpeed{ true };  // dev: sneakwalk (SetSneakWalk)
 		// puppetlegs events: the move events sent to puppets' graphs, and of those taken (dev: puppetlegs).
 		std::atomic<std::uint32_t>       wayTold{ 0 };
+		std::atomic<std::uint32_t>       jumpsTold{ 0 }, jumpsRefused{ 0 };  // jumps, falls and landings told, and those a graph refused
+		std::atomic<std::uint32_t>       stanceAgain{ 0 };  // crouches told again: the graph had not taken the one before
 		std::atomic<std::uint32_t>       wayTaken{ 0 };
 		// Set-offs a puppet's graph refused and acted on all the same, found by MoveSync::Drive's set-off check (dev: puppetlegs).
 		std::atomic<std::uint32_t>       setOffsFound{ 0 };
@@ -231,12 +234,14 @@ namespace Puppets
 			bool                                  moving = false;  // locomotion graph is in its moving state
 			Gait::Kind                            gait = Gait::Kind::kWalk;  // the gait its graph was last told (Gait.h)
 			float                                 gaitSpeed = 0.0f;           // the smoothed speed it goes by
+			float                                 drawnSpeed = -1.0f;         // the pace across the ground a gliding person is drawn going this update (Gait::Legs), -1 none
 			Gait::WalkPace                        walkPace;                   // a stand-in: its friend's run toggle at a walk's pace (Gait.h)
 			std::int32_t                          range = -1;  // the gait a dog's graph was last told (CreatureGait.h), -1 none
 			std::int32_t                          creatureState = -1;  // the locomotion state another creature's graph was last told (MirrorGait.h), -1 none
 			GaitGraph                             graph;      // which locomotion graph it has (GaitGraphOf), asked again while it had none
 			std::chrono::steady_clock::time_point gaitAt{};
 			std::uint8_t                          appliedFlags = 0;  // flags whose animation events were sent (kInAir: a jump or fall told, not landed)
+			StanceTell::Track                     stance;            // its crouch, until its graph has it (StanceTell.h)
 			JumpTell::Air                         jumpAir;           // its friend's time off the ground by their states (JumpTell.h)
 			ActionState::Track                    swim;              // its graph asked into and out of the swim as its owner's state says (DriveAnimation)
 			ActionState::Track                    drink;             // ... and into and out of a drink from water
@@ -887,7 +892,7 @@ namespace Puppets
 			// A stand-in walks while its friend goes at a walk's pace with their run toggle on (Gait::WalkPace, issue #703).
 			auto        walkPace = a_puppet.walkPace;
 			const auto  moveMode = a_puppet.kind == Kind::kPlayer ? walkPace.Filter(motion.moveMode, motion.speed, gaitSpeed, seconds) : motion.moveMode;
-			const auto  person = MirrorGait::Person(own, motion.gait, motion.gaitRate, (motion.flags & Protocol::kWeaponDrawn) != 0, gaitSpeed, a_puppet.gait, moveMode);
+			const auto  person = MirrorGait::Person(own, motion.gait, motion.gaitRate, (motion.flags & Protocol::kWeaponDrawn) != 0, Gait::Legs(gaitSpeed, a_puppet.drawnSpeed), a_puppet.gait, moveMode);
 			const auto  gait = humanoid ? person.gait : a_puppet.gait;
 			// Crouching (sent below as "sneakStart"/"sneakStop": an NPC has no sneak key).
 			const bool  sneaking = (motion.flags & Protocol::kSneaking) != 0;
@@ -996,8 +1001,16 @@ namespace Puppets
 			// the engine's downed pose gets up into whatever sneak its graph had before, and an event sent during the get-up
 			// may be refused. A graph that agrees refuses it.
 			const bool retellSneak = a_puppet.sneakRetell != std::chrono::steady_clock::time_point{} && now >= a_puppet.sneakRetell;
-			if (sneaking != wasSneaking || retellSneak) {
+			// Its graph's own word on it (StanceTell): refused, it is told again.
+			static const RE::BSFixedString& isSneakingVar = *new RE::BSFixedString{ "IsSneaking" };
+			auto stance = a_puppet.stance;
+			bool sneakSays = false;
+			const bool sneakKnown = stance.checkAt != std::chrono::steady_clock::time_point{} && graph->GetGraphVariableImplBool(isSneakingVar, sneakSays);
+			if (StanceTell::Next(stance, sneaking != wasSneaking || retellSneak, sneaking, sneakKnown ? std::optional{ sneakSays } : std::nullopt, now)) {
 				graph->NotifyAnimationGraphImpl(sneaking ? sneakStart : sneakStop);
+				if (stance.again > 0) {
+					stanceAgain.fetch_add(1, std::memory_order_relaxed);
+				}
 			}
 
 			// Off the ground or landed: told only once its friend is truly in the air, not on every flicker of their
@@ -1005,20 +1018,25 @@ namespace Puppets
 			auto       jumpAir = a_puppet.jumpAir;
 			const bool airTold = (a_puppet.appliedFlags & Protocol::kInAir) != 0;
 			const auto tell = JumpTell::Next(jumpAir, airTold, (motion.flags & Protocol::kInAir) != 0, (motion.flags & Protocol::kJumping) != 0, motion.position.z, now);
+			bool       tellTaken = false;
 			switch (tell) {
 			case JumpTell::Tell::kStart:
-				graph->NotifyAnimationGraphImpl(jumpStart);
+				tellTaken = graph->NotifyAnimationGraphImpl(jumpStart);
 				break;
 			case JumpTell::Tell::kFall:
-				graph->NotifyAnimationGraphImpl(jumpFall);
+				tellTaken = graph->NotifyAnimationGraphImpl(jumpFall);
 				break;
 			case JumpTell::Tell::kLand:
-				graph->NotifyAnimationGraphImpl(jumpLand);
+				tellTaken = graph->NotifyAnimationGraphImpl(jumpLand);
 				break;
 			default:
 				break;
 			}
-			const bool airToldNow = tell == JumpTell::Tell::kStart || tell == JumpTell::Tell::kFall || (airTold && tell != JumpTell::Tell::kLand);
+			if (tell != JumpTell::Tell::kNone) {
+				jumpsTold.fetch_add(1, std::memory_order_relaxed);
+				jumpsRefused.fetch_add(tellTaken ? 0 : 1, std::memory_order_relaxed);
+			}
+			const bool airToldNow = JumpTell::Answer(jumpAir, tell, airTold, tellTaken, now);
 			const auto applied = static_cast<std::uint8_t>((motion.flags & ~Protocol::kInAir) | (airToldNow ? Protocol::kInAir : 0));
 
 			// Swimming (ActionState.h): a state its graph enters and leaves by an engine action, which nothing performed on an
@@ -1100,6 +1118,7 @@ namespace Puppets
 						entry->gaitAt = now;
 						entry->appliedFlags = applied;
 						entry->jumpAir = jumpAir;
+						entry->stance = stance;
 						entry->wayBackward = backward;
 						entry->wayRetell = wayRetell;
 						entry->sneakWeaponAway = sneakAway;
@@ -2092,6 +2111,7 @@ namespace Puppets
 					// forward run), and the legs could only show the drawn way. A creature's graph turns it to go where it goes.
 					if (!puppet->down && puppet->graph.family == MirrorGait::Family::kPerson && legsFrom.load(std::memory_order_relaxed) == LegsFrom::kDrawn) {
 						puppet->target.direction = puppet->legs.Next(drawn, step.heading, puppet->target.direction, step.stepped ? dt : 0.0f);
+						puppet->drawnSpeed = std::hypot(drawn.x, drawn.y);
 					}
 				} else {
 					// Where its path (MotionPath.h) is at the time of the frame the engine moves all else by (FrameClock.h): not
@@ -3787,7 +3807,8 @@ namespace Puppets
 
 	std::string DescribeLegs()
 	{
-		return std::format("legs={} wayTold={} wayTaken={} setOffsFound={}", GraphChannels::NameOf(legsMode.load(std::memory_order_relaxed)), wayTold.load(std::memory_order_relaxed),
+		return std::format("legs={} jumps={}/{} crouchAgain={} wayTold={} wayTaken={} setOffsFound={}", GraphChannels::NameOf(legsMode.load(std::memory_order_relaxed)), jumpsTold.load(std::memory_order_relaxed),
+			jumpsRefused.load(std::memory_order_relaxed), stanceAgain.load(std::memory_order_relaxed), wayTold.load(std::memory_order_relaxed),
 			wayTaken.load(std::memory_order_relaxed), setOffsFound.load(std::memory_order_relaxed));
 	}
 

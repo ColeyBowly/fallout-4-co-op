@@ -559,7 +559,7 @@ namespace FormTranslate
 			break;
 		case MessageType::kReportPickup:
 		case MessageType::kRefPickedUp:
-			Apply<RefPickedUp>(a_packet, ctx, DecodeRefPickedUp, [&](RefPickedUp& m) { return ctx.Key(m.refId) && detail::MapPickupPlace(ctx, m); }, typed);
+			Apply<RefPickedUp>(a_packet, ctx, DecodeRefPickedUp, [&](RefPickedUp& m) { return ctx.Key(m.refId) && detail::MapPickupPlace(ctx, m) && (ctx.Detail(m.found), true); }, typed);
 			break;
 		case MessageType::kReportRefState:
 		case MessageType::kRefStateChanged:

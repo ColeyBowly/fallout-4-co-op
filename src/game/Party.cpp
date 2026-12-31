@@ -35,6 +35,7 @@
 #include "game/PingRules.h"
 #include "game/QuestRewards.h"
 #include "game/QuestSync.h"
+#include "game/ReachTell.h"
 #include "game/RemotePlayers.h"
 #include "game/Rides.h"
 #include "game/RollHook.h"
@@ -660,6 +661,9 @@ namespace Party
 			return last;
 		}
 
+		ReachTell::Tell reach;      // what our player reaches for, for our status
+		ReachTell::Pace reachPace;  // ... and whether they walk on meanwhile
+
 		std::optional<Protocol::PlayerStatus> SampleStatus()
 		{
 			const auto player = Player();
@@ -686,6 +690,7 @@ namespace Party
 			// The kind of menu we are in (the Pip-Boy, paused, a container...), never what it shows: friends' stand-ins of us
 			// raise their Pip-Boy, and show an icon over the head (MenuIcons).
 			status.menu = MenuKinds::Of([](OpenMenus::Menu a_menu) { return OpenMenus::Open(a_menu); });
+			status.reaching = reach.Now(status.menu, reachPace.Of(player->data.location.x, player->data.location.y, Clock::now()), Clock::now());
 			// The engine's PlayerInPowerArmor said false on a player visibly in a frame (1.11.240); the
 			// ExtraPowerArmor on the actor and the furniture it occupies are what the game itself keeps.
 			status.powerArmor = Equipment::InPowerArmor(player);
@@ -1377,7 +1382,7 @@ namespace Party
 		entry.status = a_status;
 		entry.hasStatus = true;
 		RemotePlayers::SetLight(a_status.playerId, a_status.light);
-		RemotePlayers::SetMenu(a_status.playerId, a_status.menu);
+		RemotePlayers::SetMenu(a_status.playerId, a_status.menu, a_status.reaching);
 		RemotePlayers::SetPowerArmor(a_status.playerId, a_status.powerArmor, a_status.leavingArmor, a_status.powerArmorFrame, a_status.powerArmorFrameRef, a_status.parked);
 		RemotePlayers::SetSeat(a_status.playerId, a_status.seat);
 		RemotePlayers::SetHealth(a_status.playerId, a_status.health, a_status.downed);
@@ -1889,8 +1894,14 @@ namespace Party
 		return roundTripMs;
 	}
 
+	void OnPlayerReached()
+	{
+		reach.Reached(Clock::now());
+	}
+
 	void OnGameLoaded()
 	{
+		reach.Clear();
 		// The loaded save has its own XP: the difference isn't something we earned.
 		lastXp.reset();
 		killXpUnseen = 0.0f;

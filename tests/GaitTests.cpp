@@ -777,3 +777,12 @@ TEST("gait: every other humanoid's graph is fed the reported speed as it was")
 	CHECK(Gait::GraphSpeed(373.0f, false) == 373.0f);
 	CHECK(Gait::GraphSpeed(0.0f, false) == 0.0f);
 }
+
+TEST("gait: a stand-in's legs go by the pace its body is drawn at, and by the report only where none is known")
+{
+	CHECK(Gait::Legs(300.0f, 373.0f) == 373.0f);  // a second into a run: the report still lags
+	CHECK(Gait::Legs(373.0f, 110.0f) == 110.0f);  // slowing: the feet slow with the body
+	CHECK(Gait::Legs(200.0f, -1.0f) == 200.0f);   // no pace known
+	CHECK(Gait::Legs(200.0f, 0.0f) == 200.0f);    // standing, as drawn: the smoothed one ends the gait as before
+	CHECK(Gait::Playback(Gait::Legs(300.0f, 373.0f), Gait::RUN_CLIP) == 1.0f);
+}

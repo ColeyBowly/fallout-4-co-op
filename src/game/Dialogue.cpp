@@ -184,6 +184,7 @@ namespace Dialogue
 		{
 			TalkScene::Facts facts{ .scene = a_scene != nullptr, .session = sceneSession.On() };
 			if (facts.scene && facts.session) {
+				facts.vaultBreath = a_scene->GetFormID() == TalkScene::VAULT_BREATH;
 				facts.playerDialogue = HasFlag(a_scene, RE::BGSScene::FLAG::kPlayerDialogue);
 				facts.quest = a_scene->parentQuest != nullptr;
 				facts.castsPlayer = !facts.playerDialogue && facts.quest && CastsPlayer(a_scene);
@@ -192,8 +193,8 @@ namespace Dialogue
 			if (verdict == TalkScene::Verdict::kRefuse) {
 				if (const auto number = scenesRefused.Add(a_scene->GetFormID(), Clock::now())) {
 					const auto kept = a_player->GetCurrentScene();
-					REX::INFO("Dialogue: our player is kept out of scene {:08X} of quest {:08X}, a talk of other people's: they stay in scene {:08X} (main thread={}; {} so far)",
-						a_scene->GetFormID(), a_scene->parentQuest->GetFormID(), kept ? kept->GetFormID() : 0, MainThread::IsMain(), number);
+					REX::INFO("Dialogue: our player is kept out of scene {:08X} of quest {:08X}, {}: they stay in scene {:08X} (main thread={}; {} so far)",
+						a_scene->GetFormID(), a_scene->parentQuest ? a_scene->parentQuest->GetFormID() : 0, facts.vaultBreath ? "the vault's breathing" : "a talk of other people's", kept ? kept->GetFormID() : 0, MainThread::IsMain(), number);
 				}
 				return;
 			}
@@ -204,6 +205,31 @@ namespace Dialogue
 				}
 			}
 			originalSetScene(a_player, a_scene);
+		}
+
+		// TESNPC's Activate, slot 0x40 of its vtable (TESForm's virtual; +655D60, ID 2207441): what an E on a person comes to.
+		constexpr std::size_t NPC_ACTIVATE_SLOT = 0x40;
+		constexpr REL::ID     NPC_ACTIVATE{ 2207441 };
+
+		using NpcActivateFn = bool (*)(RE::TESNPC*, RE::TESObjectREFR*, RE::TESObjectREFR*, RE::TESBoundObject*, std::int32_t);
+		NpcActivateFn originalNpcActivate = nullptr;
+		std::uint32_t talksKeptShut = 0;  // our Es on an NPC a friend talks to that never reached the engine's talk
+
+		// Our player's E on somebody a friend is in a conversation with goes no further. Let through, the game queues the greeting
+		// on our copy, and a second or so later puts our player in the conversation's scene: ended again (NpcSync's Refuse), but
+		// not before its first lines were heard over the friend's. A pickpocket, a body and an enemy are the game's as ever.
+		bool NpcActivateHook(RE::TESNPC* a_base, RE::TESObjectREFR* a_ref, RE::TESObjectREFR* a_by, RE::TESBoundObject* a_object, std::int32_t a_count)
+		{
+			if (a_ref && a_by && a_by->IsPlayerRef() && sceneSession.On() && MainThread::IsMain()) {
+				const auto actor = a_ref->As<RE::Actor>();
+				const auto player = RE::PlayerCharacter::GetSingleton();
+				if (actor && !actor->IsDead(false) && !player->IsSneaking() && !actor->GetHostileToActor(player) && NpcSync::FriendTalksTo(a_ref->GetFormID())) {
+					++talksKeptShut;
+					REX::INFO("Dialogue: our E on {:08X} opens no talk: a friend is in a conversation with it ({} so far)", a_ref->GetFormID(), talksKeptShut);
+					return false;
+				}
+			}
+			return originalNpcActivate(a_base, a_ref, a_by, a_object, a_count);
 		}
 
 		ForeignScene::Facts LookAtScene()
@@ -572,6 +598,14 @@ namespace Dialogue
 	{
 		if (originalSetScene) {
 			return;
+		}
+		const auto activate = RE::VTABLE::TESNPC[0].address() + sizeof(void*) * NPC_ACTIVATE_SLOT;
+		if (HookChain::Note(HookChain::AtSlot(*reinterpret_cast<const std::uintptr_t*>(activate), NPC_ACTIVATE.address()), "Dialogue: an E on a person")) {
+			originalNpcActivate = *reinterpret_cast<NpcActivateFn*>(activate);
+			REL::WriteSafeData(activate, reinterpret_cast<std::uintptr_t>(&NpcActivateHook));
+			REX::INFO("Dialogue: our E on somebody a friend talks to opens no second talk");
+		} else {
+			REX::WARN("Dialogue: a person's Activate isn't where 1.11.240 has it (another plugin's patch?); a talk opened with somebody a friend talks to is ended after its first words");
 		}
 		const auto slot = RE::VTABLE::PlayerCharacter[0].address() + sizeof(void*) * SET_SCENE_SLOT;
 		if (!HookChain::Note(HookChain::AtSlot(*reinterpret_cast<const std::uintptr_t*>(slot), SET_CURRENT_SCENE.address()), "Dialogue: the player's scene")) {

@@ -212,6 +212,7 @@ TEST("damage hold: every reason has a name for the log, and an answer for the fr
 	CHECK(DamageHold::Answer(Why::kNoActor) == Out::kNoActorThere);
 	CHECK(DamageHold::Answer(Why::kNoHealth) == Out::kNoHealthThere);
 	CHECK(DamageHold::Answer(Why::kNotOurs) == Out::kNotTheRunner);
+	CHECK(DamageHold::Answer(Why::kInTalk) == Out::kInTalk);
 	for (const auto why : { Why::kNotInWorld, Why::kNoOwnerYet, Why::kNotLoaded, Why::kExpired }) {
 		CHECK(DamageHold::Answer(why) == Out::kHeldTooLong);
 	}
@@ -231,4 +232,17 @@ TEST("log pace: one line per interval, counting what went by unlogged")
 	CHECK(pace.Since() == 0);
 	CHECK(pace.Count() == 4);
 	CHECK(pace.Due(t0 + LogPace::INTERVAL + 500ms, 100ms));  // a shorter interval
+}
+
+TEST("damage hold: a friend's blow on somebody our player is talking to is refused, and the friend told why")
+{
+	auto talking = Ours();
+	talking.inTalk = true;
+	CHECK(Decide(talking).verdict == Verdict::kDrop);
+	CHECK(Decide(talking).why == Why::kInTalk);
+	// Dead, or run by another game: that is said first, as ever.
+	talking.deadHere = true;
+	CHECK(Decide(talking).why == Why::kDeadHere);
+	CHECK(std::string_view{ Protocol::Name(Protocol::DamageAnswer::Why::kInTalk) } != "?");
+	CHECK(std::string_view{ DamageHold::Name(Why::kInTalk) } != "?");
 }

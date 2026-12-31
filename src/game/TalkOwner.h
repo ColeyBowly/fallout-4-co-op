@@ -88,13 +88,23 @@ namespace TalkOwner
 	// reported for), so a friend's claim on it too is a race: both pressed E before either status arrived. The lower
 	// player id keeps it, the same answer in both games, so exactly one conversation stays. Not claimed yet (the engine
 	// just opened it): a friend who has claimed it started first, whatever their id.
-	[[nodiscard]] inline Verdict Decide(const Book& a_book, std::uint32_t a_self, std::uint32_t a_npc, bool a_claimed, Clock::time_point a_now)
+	// Before all of that, the game that runs the NPC (a_runner, 0: not known) has the conversation. Its AI speaks there and
+	// nowhere else, and the server lets nobody take the NPC over mid-talk: given to another player, the talk was one with a
+	// silent copy, and the NPC greeted its runner's player again every few seconds, each time cut off (Codsworth's welcome,
+	// which he starts himself with everyone who walks up). E on a copy takes the NPC over first, so whoever presses E on an
+	// NPC nobody talks to is its runner.
+	// a_asked: we asked to run the NPC and the server hasn't answered. The ids don't decide yet then: the friend's game may have
+	// heard already that the NPC is ours and ended its talk, and ours would end by the ids, leaving neither.
+	[[nodiscard]] inline Verdict Decide(const Book& a_book, std::uint32_t a_self, std::uint32_t a_npc, bool a_claimed, Clock::time_point a_now, std::uint32_t a_runner = 0, bool a_asked = false)
 	{
 		const auto holder = a_book.Holder(a_npc, a_self, a_now);
-		if (!holder) {
+		if (!holder || (a_runner != 0 && a_runner == a_self)) {
 			return {};
 		}
-		if (a_claimed && a_self < *holder) {
+		if (a_runner != 0 && a_book.NpcOf(a_runner, a_now) == a_npc) {
+			return { .ours = false, .owner = a_runner };
+		}
+		if (a_claimed && (a_asked || a_self < *holder)) {
 			return {};
 		}
 		return { .ours = false, .owner = *holder };

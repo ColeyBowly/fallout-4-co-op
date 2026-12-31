@@ -256,7 +256,7 @@ for chests whose reset read a leveled list, with the seeded count rising in both
 **The problem.** A chest's contents, an NPC's inventory, its outfit and its death items come from leveled item lists
 (LVLI). Each game rolled them on its own, with its own dice and its own player's level, so the same chest and the same
 body held different things in each game. The shared loot (takes and puts) only moved items between two different
-rolls; with `bPerPlayerLoot` each player got a full but different roll.
+rolls; with `bOwnLoot` each player got a full but different roll.
 
 **How the engine rolls them (1.11.240).** Every roll goes through `TESLeveledList::CalculateCurrentFormList` (ID
 2193259, +317630). Its dice are the engine's one global Mersenne twister (+142F4A690), drawn through eight float
@@ -312,7 +312,7 @@ the first 16 seeded rolls of a session are logged.
   owner's worn gear from the owner's report. Containers a player built start empty anyway.
 - A holder already rolled before the session (in a player's own save) keeps that roll until it respawns.
 - Two games whose rolls of one holder straddle an epoch's end (every three game days) roll it differently.
-- Shared storage (`bSharedStorage`) and built containers keep their own rules. With `bPerPlayerLoot`, every player
+- Shared storage (`bSharedStorage`) and built containers keep their own rules. With `bOwnLoot`, every player
   starts each holder with the same full roll.
 - No session, no key, no epoch yet (a joiner's first seconds before the host's clock reaches it), the session's NPC
   level not come yet, or any call not as 1.11.240 has it: the engine's own roll, as before. Nothing is ever emptied or

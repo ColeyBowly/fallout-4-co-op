@@ -23,6 +23,7 @@
 #include "game/BaseScripts.h"
 #include "game/EventTap.h"
 #include "game/Encounters.h"
+#include "game/EngineRefs.h"
 #include "game/Drops.h"
 #include "game/Gifts.h"
 #include "game/KillMoveSync.h"
@@ -67,6 +68,7 @@
 #include "game/PlacedScenes.h"
 #include "game/Puppets.h"
 #include "game/RackDisplays.h"
+#include "game/RareFinds.h"
 #include "game/RemoteEdits.h"
 #include "game/RemotePlayers.h"
 #include "game/SaveGuard.h"
@@ -252,6 +254,7 @@ namespace WorldSync
 			// Where our player's activation found the reference (its pickup's place: PickupReport), read as it happened,
 			// before a pickup takes it out of the world.
 			std::optional<RemoteEdits::Spot> place{};
+			bool                             rare = false;  // a one-time find (RareFinds): MatchPickups
 		};
 		std::vector<Activation> activateInbox;
 		// What our player used last since the last frame, by this game's own id (0: nothing): a copy of a friend's spawn too, which
@@ -264,6 +267,7 @@ namespace WorldSync
 
 		// Recent local activations and world pickups, matched up in Frame() (either can arrive first).
 		constexpr auto          MATCH_WINDOW = 2s;
+		constexpr std::chrono::seconds RARE_MATCH_WINDOW = 10min;
 		std::vector<Activation> recentActivations;
 		std::vector<Activation> unmatchedPickups;  // ref unused
 
@@ -397,6 +401,27 @@ namespace WorldSync
 		std::uint32_t                     catchUpGearKept = 0;  // weapons and armor a catch-up named, left lying here
 		LogPace::Pace                     farPickupLog;         // friends' live pickups not judged near their stand-in (ApplyRemotePickup)
 		std::unordered_set<std::uint32_t> pendingPickups;
+		// Friends' one-time finds, those our player is yet to get among them (RareFinds): while they load, or have a menu open.
+		RareFinds::Heard     findsHeard;
+		RareFinds::Book      findsHad;  // our player's, found or got; this save's (SaveFinds)
+		// The one pressed for our player that has yet to come into their inventory (one at a time).
+		struct FindComing
+		{
+			RareFinds::Find      find;
+			RE::ObjectRefHandle  copy{};  // the one made for them (none: theirs lay here)
+			std::uint32_t        had = 0;       // of the item before
+			Clock::time_point    quietSince{};  // no menu open since: the book's box is answered
+		};
+		std::optional<FindComing> findComing;
+		constexpr auto            FIND_COMES = 10s;  // a script under load is slow to answer
+		// The book as a save writes it and as a load brought it: those callbacks may come beside a frame still at work, which
+		// takes a loaded book up as it starts (AdoptFinds) and keeps the bytes in step (KeepFinds).
+		std::mutex                       findsLock;
+		std::vector<std::uint8_t>        findsBytes;
+		std::optional<RareFinds::Book>   findsLoaded;
+		std::unordered_set<std::uint32_t> findsTaken;  // ours, pressed for our player: their pickup is no news to friends
+		Clock::time_point    nextFind{};  // one at a time: each has its own message box or perk notice
+		std::atomic<std::uint32_t> findsGot{ 0 };
 		// Pending pickups whose item was found in no cell, and since when (see TryApplyPickup).
 		std::unordered_map<std::uint32_t, Clock::time_point> pickupUnplacedSince;
 		// Every pickup we were told of this session (for how full its history is; see NoticeHistory).
@@ -569,9 +594,9 @@ namespace WorldSync
 
 		// Our player's pickup of a_ref, with where the item lay when it has a place (a_place): each friend's game judges it by
 		// how near our stand-in is (RemoteEdits::PickupNear). The picker is the server's to name.
-		std::vector<std::uint8_t> PickupReport(std::uint32_t a_ref, const std::optional<RemoteEdits::Spot>& a_place)
+		std::vector<std::uint8_t> PickupReport(std::uint32_t a_ref, const std::optional<RemoteEdits::Spot>& a_place, std::uint32_t a_found = 0)
 		{
-			Protocol::RefPickedUp report{ .refId = a_ref };
+			Protocol::RefPickedUp report{ .refId = a_ref, .found = a_found };
 			if (a_place) {
 				report.placed = true;
 				report.cell = a_place->cell;
@@ -1918,6 +1943,7 @@ namespace WorldSync
 					// so Frame() pairs it with the item the player just activated. A copy of a friend's rack weapon that left
 					// the world beside our player now is theirs to give back (RackDisplays).
 					RackDisplays::OnPlayerPickedUp(a_event.baseObjectFormID);
+					Party::OnPlayerReached();
 					std::scoped_lock l{ inboxLock };
 					pickupInbox.push_back(a_event.baseObjectFormID);
 					return RE::BSEventNotifyControl::kContinue;
@@ -1955,6 +1981,7 @@ namespace WorldSync
 				// LootSync::Report keeps only those of the runtime ones, on the main thread).
 				const auto holder = [](std::uint32_t a_id) { return IsShareableRef(a_id) || Protocol::IsBuiltHolderRef(a_id); };
 				if (a_event.newContainerFormID == PLAYER_REF_ID && holder(a_event.oldContainerFormID)) {
+					Party::OnPlayerReached();
 					move = Move{ a_event.oldContainerFormID, a_event.baseObjectFormID, -count };
 				} else if (a_event.oldContainerFormID == PLAYER_REF_ID && holder(a_event.newContainerFormID)) {
 					move = Move{ a_event.newContainerFormID, a_event.baseObjectFormID, count };
@@ -2099,6 +2126,10 @@ namespace WorldSync
 					std::scoped_lock l{ inboxLock };
 					pressedInbox = pressed;
 				}
+				if (const auto pressedBase = target && by && by->IsPlayerRef() ? target->GetObjectReference() : nullptr;
+					pressedBase && (pressedBase->Is(RE::ENUM_FORM_ID::kDOOR) || pressedBase->Is(RE::ENUM_FORM_ID::kACTI) || pressedBase->Is(RE::ENUM_FORM_ID::kFLOR))) {
+					Party::OnPlayerReached();
+				}
 				if (target && by && by->IsPlayerRef() && target->IsCreated()) {
 					Drops::OnActivated(target->GetFormID());  // perhaps a copy of an item a friend dropped: Take asks the server
 				}
@@ -2208,8 +2239,19 @@ namespace WorldSync
 				return facts;
 			}
 			const auto keywords = a_item->As<RE::BGSKeywordForm>();
-			facts.featured = keywords && keywords->HasKeywordID(FEATURED_ITEM_KEYWORD);
+			facts.featured = (keywords && keywords->HasKeywordID(FEATURED_ITEM_KEYWORD)) || a_item->GetFormID() == RareFinds::SPECIAL_BOOK;
 			return facts;
+		}
+
+		// A one-time find every player of the session gets (RareFinds).
+		bool IsRareFind(RE::TESForm* a_item)
+		{
+			if (!a_item || !(a_item->Is(RE::ENUM_FORM_ID::kMISC) || a_item->Is(RE::ENUM_FORM_ID::kBOOK))) {
+				return false;
+			}
+			const auto keywords = a_item->As<RE::BGSKeywordForm>();
+			return RareFinds::IsRare(a_item->GetFormID(), keywords && keywords->HasKeywordID(RareFinds::BOBBLEHEAD_KEYWORD),
+				keywords && keywords->HasKeywordID(RareFinds::MAGAZINE_KEYWORD));
 		}
 
 		constexpr std::uint32_t PLAYER_BASE = 0x00000007;     // the player's NPC
@@ -2852,14 +2894,72 @@ namespace WorldSync
 			lootAgedAt = a_now;
 		}
 
+		void KeepFinds()
+		{
+			auto             bytes = findsHad.Save();
+			std::scoped_lock l{ findsLock };
+			if (!findsLoaded) {
+				findsBytes = std::move(bytes);
+			}
+		}
+
+		void AdoptFinds()
+		{
+			std::scoped_lock l{ findsLock };
+			if (findsLoaded) {
+				findsHad = *std::exchange(findsLoaded, std::nullopt);
+				findsHeard.Loaded();
+				findComing.reset();
+				findsTaken.clear();
+			}
+		}
+
+		// Whether the friend's find pressed for our player is in their inventory: one more of it there, and the one pressed gone
+		// from the world. (The same issue picked up elsewhere meanwhile is not it.)
+		bool HasFindCome()
+		{
+			const auto player = RE::PlayerCharacter::GetSingleton();
+			const auto item = RE::TESForm::GetFormByID<RE::TESBoundObject>(findComing->find.base);
+			if (!player || !item || static_cast<std::uint32_t>(player->GetInventoryObjectCount(item)) <= findComing->had) {
+				return false;
+			}
+			const auto copy = findComing->copy.get();
+			RE::TESObjectREFR* pressed = findComing->copy ? copy.get() : SaveGuard::LookUp<RE::TESObjectREFR>(findComing->find.ref);
+			return !pressed || pressed->IsDeleted() || pressed->IsDisabled() || !pressed->GetParentCell();
+		}
+
+		void TakeOutGiven(std::uint32_t a_ref);
+
+		// It is: theirs from now on.
+		void FindCame(Clock::time_point a_now)
+		{
+			const auto came = *std::exchange(findComing, std::nullopt);
+			const bool copy = static_cast<bool>(came.copy);
+			findsHad.Add(came.find.ref, came.find.base, copy);  // a copy's: the reference itself still lies out there
+			KeepFinds();
+			TakeOutGiven(came.find.ref);  // it may have loaded meanwhile
+			findsHeard.Done(came.find.ref);
+			nextFind = a_now + 2s;
+			++findsGot;
+			REX::INFO("WorldSync: a friend's find {:08X} (base {:08X}) is our player's too: {}", came.find.ref, came.find.base, copy ? "one made for them" : "theirs lay here");
+			if (const auto item = RE::TESForm::GetFormByID(came.find.base)) {
+				const auto name = RE::TESFullName::GetFullName(*item);
+				Hud::NotifyToRead(Text::Format("finds.shared", { { "name", RemotePlayers::NameOf(came.find.player) }, { "item", std::string{ name } } }));
+			}
+		}
+
 		// Pairs world pickups with the reference the player activated, and reports them.
 		void MatchPickups(Clock::time_point a_now, std::vector<Activation>& a_activations, const std::vector<std::uint32_t>& a_pickups)
 		{
 			for (auto& activation : a_activations) {
 				activation.time = a_now;
+				activation.rare = IsRareFind(RE::TESForm::GetFormByID(activation.base));
 				recentActivations.push_back(activation);
 			}
 			for (const auto base : a_pickups) {
+				if (findComing && findComing->copy && findComing->find.base == base && !std::ranges::contains(recentActivations, base, &Activation::base)) {
+					continue;  // the copy made for our player: no activation names it (FindCame)
+				}
 				unmatchedPickups.push_back({ 0, base, a_now });
 			}
 			std::erase_if(unmatchedPickups, [&](const Activation& a_pickup) {
@@ -2867,18 +2967,25 @@ namespace WorldSync
 				if (match == recentActivations.end()) {
 					return false;
 				}
-				// Per-player loot: the item stays in friends' worlds (the host's bPerPlayerLoot). Drops still hears of it: dropped
+				// Per-player loot: the item stays in friends' worlds (the host's bOwnLoot). Drops still hears of it: dropped
 				// again, it is a gift like any other (its own claim, not this report).
 				// So does what lies about in Vault 111 while friends escape it together (Story::Escape): there is one pistol, and
 				// each of them needs one.
-				if (!lootRule.PerPlayerLoot() && !Story::InOpening()) {
-					Queue(PickupReport(match->ref, match->place));
+				// A one-time find goes out whatever the rule: every friend gets theirs too.
+				const bool rare = match->rare;
+				if ((rare && findsTaken.erase(match->ref) == 0) || (!rare && !lootRule.PerPlayerLoot() && !Story::InOpening())) {
+					Queue(PickupReport(match->ref, match->place, rare ? match->base : 0));
+				}
+				if (rare) {
+					findsHad.Add(match->ref, match->base, false);
+					KeepFinds();
 				}
 				Drops::OnPickedUp(match->ref);  // dropped again, the item comes back into the world as this reference
 				recentActivations.erase(match);
 				return true;
 			});
-			const auto expired = [&](const Activation& a_entry) { return a_now - a_entry.time > MATCH_WINDOW; };
+			// The "You're SPECIAL!" book comes into the inventory only once its box is answered: as long as the player looks at it.
+			const auto expired = [&](const Activation& a_entry) { return a_now - a_entry.time > (a_entry.rare ? RARE_MATCH_WINDOW : MATCH_WINDOW); };
 			std::erase_if(recentActivations, expired);
 			std::erase_if(unmatchedPickups, expired);
 		}
@@ -3932,6 +4039,124 @@ namespace WorldSync
 			return true;
 		}
 
+		// Our player presses a_ref as if by hand: its scripts and its perk run, and it goes into their inventory, for the
+		// "You're SPECIAL!" book once its box is answered. So whether it did isn't known here; what isn't taken lies there still.
+		void PressToTake(RE::TESObjectREFR* a_ref)
+		{
+			a_ref->ActivateRef(RE::PlayerCharacter::GetSingleton(), nullptr, 1, false, false, false);
+		}
+
+		// A friend's one-time find, for our player too (RareFinds.h): theirs, or a copy, is pressed for them. FindCame does the rest.
+		void ApplyFind(const RareFinds::Find& a_find, Clock::time_point a_now)
+		{
+			const auto player = RE::PlayerCharacter::GetSingleton();
+			const auto cell = player ? player->GetParentCell() : nullptr;
+			const auto item = ItemCopies::InventoryObject(a_find.base);
+			const auto ours = SaveGuard::LookUp<RE::TESObjectREFR>(a_find.ref);
+			// Never anything else: with mods in another order, or a report that isn't so, the reference is another thing here.
+			const auto ourBase = ours ? ours->GetObjectReference() : nullptr;
+			if (!cell || !item || !IsRareFind(item) || (ours && (!ourBase || ourBase->GetFormID() != a_find.base))) {
+				REX::INFO("WorldSync: a friend's find {:08X} (base {:08X}) is no one-time find here (ours is {:08X}); left", a_find.ref, a_find.base, ourBase ? ourBase->GetFormID() : 0);
+				findsHeard.Done(a_find.ref);
+				return;
+			}
+			const bool lies = ours && !ours->IsDeleted() && !ours->IsDisabled() && ours->GetParentCell() != nullptr;
+			const bool carried = player->GetInventoryObjectCount(item) != 0 && !findsHad.HasItem(a_find.base);
+			const auto step = RareFinds::Decide({ ours && (!lies || ours->Get3D()), lies, carried });
+			if (step == RareFinds::Step::kNothing) {
+				REX::INFO("WorldSync: a friend's find {:08X} (base {:08X}): our player has theirs", a_find.ref, a_find.base);
+				findsHad.Add(a_find.ref, a_find.base, false);  // from before the book
+				KeepFinds();
+				findsHeard.Done(a_find.ref);
+				return;
+			}
+			FindComing coming{ .find = a_find, .had = static_cast<std::uint32_t>(player->GetInventoryObjectCount(item)), .quietSince = a_now };
+			RE::TESObjectREFR* press = ours;
+			RE::NiPointer<RE::TESObjectREFR> copy;
+			if (step == RareFinds::Step::kTakeOurs) {
+				findsTaken.insert(a_find.ref);
+			} else {
+				RE::NEW_REFR_DATA data;
+				data.location = player->data.location;
+				data.object = item;
+				data.interior = cell->IsInterior() ? cell : nullptr;
+				data.world = cell->IsInterior() ? nullptr : cell->worldSpace;
+				data.clearStillLoadingFlag = true;
+				coming.copy = EngineRefs::CreateReferenceAtLocation(data);
+				copy = coming.copy.get();
+				if (!copy) {
+					REX::WARN("WorldSync: a friend's find {:08X} (base {:08X}): no copy could be made", a_find.ref, a_find.base);
+					findsHeard.Failed(a_find.ref);
+					return;
+				}
+				press = copy.get();
+			}
+			findComing = coming;
+			PressToTake(press);
+		}
+
+		// Friends' finds that wait, one at a time, out of menus, talks and fights: the book asks which attribute to raise, and the
+		// others come up to be looked at.
+		void ApplyFinds(Clock::time_point a_now, bool a_inWorld)
+		{
+			const bool busy = !a_inWorld || OpenMenus::TakesDirections() || !Hud::IsSettled();
+			if (findComing) {
+				if (a_inWorld && HasFindCome()) {
+					FindCame(a_now);
+				} else if (busy) {
+					findComing->quietSince = a_now;
+				} else if (a_now - findComing->quietSince > FIND_COMES) {
+					// It didn't come (a box backed out of, a script that wanted otherwise): the copy goes, and it is tried again.
+					const auto gone = *std::exchange(findComing, std::nullopt);
+					findsTaken.erase(gone.find.ref);
+					if (const auto copy = gone.copy.get(); copy && !copy->IsDeleted() && copy->GetParentCell()) {
+						copy->Disable();
+						copy->SetDelete(true);
+					}
+					const bool again = findsHeard.Failed(gone.find.ref);
+					nextFind = a_now + 10s;
+					REX::WARN("WorldSync: a friend's find {:08X} (base {:08X}) didn't come to our player; {}", gone.find.ref, gone.find.base, again ? "tried again" : "left until a load");
+				}
+				return;
+			}
+			if (busy || a_now < nextFind) {
+				return;
+			}
+			// Nor in the middle of a scene they are part of: the book's box would stop it.
+			if (const auto player = RE::PlayerCharacter::GetSingleton(); !player || player->IsInCombat() || player->GetCurrentScene()) {
+				return;
+			}
+			if (const auto find = findsHeard.Next(findsHad)) {
+				nextFind = a_now + 2s;
+				ApplyFind(*find, a_now);
+			}
+		}
+
+		// A reference whose item our player was given elsewhere loads: out of the world.
+		void TakeOutGiven(std::uint32_t a_ref)
+		{
+			const auto given = findsHad.Out(a_ref);
+			if (given == 0) {
+				return;
+			}
+			const auto ref = SaveGuard::LookUp<RE::TESObjectREFR>(a_ref);
+			const auto base = ref ? ref->GetObjectReference() : nullptr;
+			if (!base) {
+				return;  // not whole yet: at its next load
+			}
+			if (base->GetFormID() != given) {
+				REX::WARN("WorldSync: {:08X} was to be taken out of the world as {:08X}, but is {:08X} here; left", a_ref, given, base->GetFormID());
+			} else if (!ref->IsDeleted() && !ref->IsDisabled()) {
+				if (!ref->GetParentCell()) {
+					return;
+				}
+				ref->Disable();
+				REX::INFO("WorldSync: {:08X} taken out of the world: our player was given it as a friend found theirs", a_ref);
+			}
+			findsHad.TakenOut(a_ref);
+			KeepFinds();
+		}
+
 		// Whether remote changes can be applied now: in the world, and out of the opening (once they're out).
 		bool CanApply()
 		{
@@ -4053,7 +4278,9 @@ namespace WorldSync
 		DamageHold::Decision TakeDamage(std::uint32_t a_refId, float a_damage, Clock::time_point a_now, bool a_retry, std::uint32_t a_seq, std::uint32_t a_from, const DamageFacts& a_of,
 			Protocol::BlowBy a_byKind = Protocol::BlowBy::kPlayer, std::uint32_t a_by = 0)
 		{
-			const auto& [facts, local, actor, info] = a_of;
+			const auto& [found, local, actor, info] = a_of;
+			auto        facts = found;
+			facts.inTalk = a_byKind == Protocol::BlowBy::kPlayer && a_refId != 0 && NpcSync::TalkClaimed() == a_refId;
 			const auto  decision = DamageHold::Decide(facts);
 			switch (decision.verdict) {
 			case DamageHold::Verdict::kHold:
@@ -4533,7 +4760,7 @@ namespace WorldSync
 		ResolveLairDoors();
 	}
 
-	void OnWelcome(bool a_friendlyFire, bool a_perPlayerLoot, std::uint32_t a_hostId)
+	void OnWelcome(bool a_friendlyFire, bool a_perPlayerLoot, std::uint32_t a_hostId, std::uint64_t a_character)
 	{
 		friendlyFire = a_friendlyFire;
 		lootRule.OnWelcome(a_perPlayerLoot);
@@ -4542,6 +4769,8 @@ namespace WorldSync
 		dead.Expect(Clock::now());  // the session's world state follows the welcome
 		lairBook.OnWelcome();       // this session's server may lack what we said before it
 		heldDamage.Clear();         // what was held was for the session we were in before (its server answers those hits for us as we leave it)
+		AdoptFinds();
+		findsHeard.Session(loot.Point().sessionId, a_character);  // the session's by now (SessionSteps)
 	}
 
 	void OnRules(bool a_perPlayerLoot)
@@ -4549,8 +4778,15 @@ namespace WorldSync
 		lootRule.OnWelcome(a_perPlayerLoot);
 	}
 
+	void OnWorldKept()
+	{
+		AdoptFinds();
+		findsHeard.In();
+	}
+
 	void OnSessionLeft()
 	{
+		findsHeard.Left();
 		lootRule.OnSessionLeft();
 	}
 
@@ -5258,6 +5494,13 @@ namespace WorldSync
 
 	void ApplyRemotePickup(const Protocol::RefPickedUp& a_pickup)
 	{
+		if (a_pickup.found != 0) {
+			if (IsShareableRef(a_pickup.refId)) {
+				pickedUpKnown.insert(a_pickup.refId);
+				(void)findsHeard.Hear({ a_pickup.refId, a_pickup.found, a_pickup.playerId });
+			}
+			return;
+		}
 		// A live pickup names its picker (the server's id for the sender): taken as live only with their stand-in near the
 		// item, by our copy of it if we have one, or by where their game said it lay (RemoteEdits::PickupNear). Otherwise
 		// it is taken as a catch-up's (no weapon or armor), as the session's record of it would be at our next load.
@@ -5292,6 +5535,7 @@ namespace WorldSync
 	void Frame(bool a_hosting)
 	{
 		MainThread::Assert("WorldSync::Frame");
+		AdoptFinds();
 		PutBackLandedProtections(Clock::now());  // first: a kill the last frame's task queue landed
 		Lifts::Frame();
 		CopyWatch::Frame();
@@ -5548,7 +5792,9 @@ namespace WorldSync
 		wasApplying = inWorld;
 		std::erase_if(gateLoads, [&](const auto& a_entry) { return now - a_entry.second > SharedGates::LOAD_SETTLE; });
 		std::erase_if(ambushLoads, [&](const auto& a_entry) { return now - a_entry.second > AmbushShare::LOAD_SETTLE; });
+		ApplyFinds(now, inWorld);
 		for (const auto id : newRefLoads) {
+			TakeOutGiven(id);
 			const auto ref = SaveGuard::LookUp<RE::TESObjectREFR>(id);
 			const auto base = ref ? ref->GetObjectReference() : nullptr;
 			if (base && base->Is(RE::ENUM_FORM_ID::kACTI)) {
@@ -5777,6 +6023,8 @@ namespace WorldSync
 		spawnHealths.Clear();
 		nextSpawnHealthTry = {};
 		pendingPickups.clear();
+		findsTaken.clear();
+		// findsHad is the world's, findsHeard the session's through a load and a moment disconnected (Heard::Session): both kept.
 		catchUpPickups.clear();
 		pickupUnplacedSince.clear();
 		pickedUpKnown.clear();
@@ -5879,6 +6127,32 @@ namespace WorldSync
 	void RevertResyncPoint()
 	{
 		loot.LoadRecord(0, 0, {});
+	}
+
+	std::vector<std::uint8_t> SaveFinds()
+	{
+		std::scoped_lock l{ findsLock };
+		return findsBytes;
+	}
+
+	void LoadFinds(std::span<const std::uint8_t> a_bytes, const std::function<std::optional<std::uint32_t>(std::uint32_t)>& a_resolve)
+	{
+		RareFinds::Book book;
+		if (!book.Load(a_bytes, a_resolve)) {
+			REX::WARN("WorldSync: the save's record of one-time finds doesn't read ({} bytes)", a_bytes.size());
+		} else if (book.Size() != 0) {
+			REX::INFO("WorldSync: the save has {} one-time finds of our player's", book.Size());
+		}
+		std::scoped_lock l{ findsLock };
+		findsBytes = book.Save();
+		findsLoaded = std::move(book);
+	}
+
+	void RevertFinds()
+	{
+		std::scoped_lock l{ findsLock };
+		findsBytes.clear();
+		findsLoaded.emplace();
 	}
 
 	std::string Describe()

@@ -457,7 +457,8 @@ namespace DevCommands
 		// node <refHex> <name>. One named node of the reference's 3D, read only. It gives the node's local translate (where
 		// it sits in its parent's frame), local scale and world translate. High Heels System lifts a character by
 		// COM_Override's local z, so `node <ref> COM_Override` reads 0 with no lift. Read on a stand-in and on its friend's
-		// own player, it says whether the lift reached the stand-in (StandInLoaded.h).
+		// own player, it says whether the lift reached the stand-in (StandInLoaded.h). Names joined with | give the reference's
+		// place and each node's world translate, all of one frame (feet over the ground: whether a runner's feet slide).
 		std::string Node(std::string_view a_args)
 		{
 			const auto space = a_args.find(' ');
@@ -469,6 +470,16 @@ namespace DevCommands
 			const auto root = ref->Get3D();
 			if (!root) {
 				return std::format("{:08X}: no 3D", ref->GetFormID());
+			}
+			if (name.find('|') != std::string_view::npos) {
+				std::string out = std::format("{:08X} at=({:.2f}, {:.2f}, {:.2f})", ref->GetFormID(), ref->data.location.x, ref->data.location.y, ref->data.location.z);
+				for (const auto part : std::views::split(name, '|')) {
+					const std::string one{ std::string_view{ part } };
+					const auto        found = root->GetObjectByName(RE::BSFixedString{ one });
+					const auto        at = found ? found->world.translate : RE::NiPoint3{};
+					out += found ? std::format(" {}=({:.2f}, {:.2f}, {:.2f})", one, at.x, at.y, at.z) : std::format(" {}=none", one);
+				}
+				return out;
 			}
 			const auto node = root->GetObjectByName(RE::BSFixedString{ std::string{ name } });
 			if (!node) {

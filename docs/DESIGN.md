@@ -3467,7 +3467,8 @@ tests play two and three games through it against a real server (tests/LootGame.
   below), power armor frames.
 - Shared: ammo, chems, food, junk and other loot in containers and on corpses.
 
-The host's `bPerPlayerLoot` (off by default; a session rule, `SessionRules::perPlayerLoot`, in the welcome: see Session
+The host's `bOwnLoot` (on by default from 0.46.0, when it was renamed from `bPerPlayerLoot`, whose default was off, so that
+an ini from before takes the new default; a session rule, `SessionRules::perPlayerLoot`, in the welcome: see Session
 rules) makes loot each player's own: at a holder that no game keeps for the session and no player built, no game in the
 session reports its player's moves, takes and puts alike, or applies anyone else's moves or emptyings
 (`LootSync::PerPlayerHolder`; counted as `perPlayer=`), and loose items and plants picked up stay in friends' worlds
@@ -6240,6 +6241,46 @@ The talk partner (`NpcSync::FindPartner`) is the engine's conversation speaker w
 activated or the nearest one only as a fallback: a forced greeting by an NPC with another standing nearer no longer claims the
 nearer one.
 
+### One-time finds for everybody (src/game/RareFinds.h, WorldSync.cpp; `RefPickedUp::found`, 0.46.0)
+
+A bobblehead, a perk magazine and the "You're SPECIAL!" book lie in the world once. Taken by one player they were gone from the
+others' worlds with nothing given for them (or, with `bOwnLoot`, there was no word that a friend had one). Now a pickup of one
+names its item, the server passes it on whatever the loot rule (one it knew already too, so a game that missed it hears it), and
+every other game gives its player their own:
+- Our own copy of the reference, if it is loaded here and still lies there, is taken by our player's own activation, so the
+  game's own effects happen (the attribute box of the book, a magazine's cover, the perk). Else one is made and given, and our
+  copy of the reference is taken out when we come by it, so nobody has two. Only a reference that is this very item here is
+  pressed or taken out: with mods in another order the same number may be anything.
+- It counts as got once it is in the inventory, not when it is pressed. One that doesn't come (5 s with no menu open) is tried
+  three times, its copy removed each time, and then left until a load.
+- It waits while a menu, a conversation, a scene, a load or a fight has our player, and says "<friend> found something for you
+  too: <item>" (`finds.shared`).
+- The finds each player has, found or given, are kept in their own save (F4SE record 'FIND') by the reference they came from, so
+  one told again gives nothing twice, stored or sold or not.
+- What friends found is kept in memory for the session, through a moment disconnected and a load: a save from before a find gets
+  it again. A find made while a player wasn't in the session lies where it lay, for them to find.
+
+### Blows on somebody a friend talks to (DamageHold.h, `Why::kInTalk`, 0.46.0)
+
+A friend's own blow on the NPC our player is in a conversation with is refused by the game that runs it, and their copy gets the
+health back. It hurt the one talking, and three shots a friend fired at Codsworth in the first real session each fell in the
+middle of his talk. An NPC's blow counts as ever.
+
+### Vault 111's breathing (TalkScene.h, 0.46.0)
+
+DialogueVault111's script plays a scene of the player's breathing on a 4 s timer until its stage 74, which a trigger halfway out of
+the vault sets. A character moved out of the vault another way never has it, and each time that scene took the player out of
+the one they were in: Codsworth's welcome ended after its first line (rig, 2026-12-31, saves made by a console move). Out of the
+opening, in a session, our player is not given that scene.
+
+### Bug reports to the host's channel (src/ReportSend.cpp, src/ReportPost.h, src/Http.h, 0.46.0)
+
+F1 > Write a bug report, and REPORT A BUG in the pause menu, make the report file as before. If `Data/F4SE/Plugins/
+F4Multiplayer-reports.txt` holds a Discord webhook's address, the report's page has Send: the title, what the player wrote, the
+version, their part in the session, the place, and the report file go there as one post (a forum channel gets a thread of its
+own, which is the to-do list). That file is private to the group that made the webhook: it is not in the package, not in the
+repository, and its address is never logged or shown. With no such file nothing about sending appears.
+
 ### One conversation per NPC (src/game/TalkOwner.h, NpcSync.cpp, Dialogue.cpp; protocol 86)
 
 The engine opens a conversation on any NPC a player presses E on, whoever runs the NPC's AI, and `NpcPlace::StaysWithUs` gave a
@@ -6265,7 +6306,14 @@ a Say Once, a stage's side effects) could happen in both games. Now whoever star
   (`talksRefused=` refused/forced). This is the one place every kind of conversation passes, since each opens the dialogue menu:
   E on an NPC, a forced greeting, a scene's dialogue that pulls the player in, a companion's talk, a settler's or a vendor's;
   every NPC the session shares, both directions (host first or friend first).
-- Both press E in the same moment: neither status has arrived, so each game keeps its own conversation, says so in its status,
+- An NPC that starts the talk himself with everyone who walks up (Codsworth outside the old house, a forced greeting) opens one in
+  both games. The game that runs the NPC keeps its conversation, whoever was first and whatever the ids (`Decide`'s `a_runner`):
+  his AI speaks there alone, and nobody can take him over while his runner talks. Before 0.46.0 the first or the lower id kept it:
+  that player talked with a copy that said nothing, and the NPC greeted his runner again every 4 to 5 s, cut off each time (a
+  friend's session, 2026-12-30; made again on the rig, 2026-12-31: 19 cut-off greetings in 85 s).
+- E on an NPC a friend talks to opens nothing at all (`NpcActivateHook` in Dialogue.cpp): the engine started the scene and played
+  its first words before the menu it opened could be ended.
+- Both press E in the same moment, on an NPC neither game runs: neither status has arrived, so each game keeps its own conversation, says so in its status,
   and then hears the other's. A game whose own conversation is claimed too (`Decide` with `claimed`) keeps it only when its player
   id is the lower one, which both games compute the same way: one conversation stays, the other is ended as above, at the latest
   a status round trip later.
@@ -7336,6 +7384,11 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   way in, the held pose round and round, the way out as their menu closes. The furniture is looked for once, as the menu
   begins, by its `AnimFurn*` keyword within 130 units; none known, nothing plays. A box or a body is searched standing, or
   bent down when the friend looks 25° or more below level; a lock is picked at one of the two heights by the same rule.
+  A reach (`src/game/ReachTell.h`, `PlayerStatus::reaching`, 0.46.0): an item taken from the world or in the quick loot window, and
+  a door, a button or a plant pressed, open no menu, so nothing showed; and a box closed within a second was over before the
+  stand-in had bent down. The game of whoever does it tells it for 1.6 s from the take (or from the box's opening), not while
+  they walk (20 units a second), and the stand-in goes through the same search. Walking on ends it at once, menu or none:
+  nothing holds them there (`Facts::free`).
   Going down, sitting, climbing or an emote ends it at once, and so does walking once their menu is closed. It begins when
   they have stood still for half a second: the furniture first moves them onto its marker. Meanwhile the stand-in's
   character controller is told to stay out of it (+1898050, as a vertibird's passenger's is): the middle of a cooking fire
@@ -7884,7 +7937,7 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
 - Session rules (`Protocol::SessionRules`, protocol 49): the host's ini (src/game/HostRules.h; F4MPServer's
   options) sets them and the server sends them with every `Welcome`, the host's own game included, so every
   game plays by the same ones until the session ends (`sQuests`, the quests shared with the story, is one since protocol
-  58: a byte after `sLegendaryDifficulty`'s, `QuestRule`, an unknown value read as `story`; `bPerPlayerLoot`, each player
+  58: a byte after `sLegendaryDifficulty`'s, `QuestRule`, an unknown value read as `story`; `bOwnLoot`, each player
   looting on their own, is one since 0.25.0: a byte after `bSharedWorkshopEdit`'s, before the host's id, any value but 0
   on, told to a joiner in the summary below) (decoded rules are clamped: bleed-out 5-600 s, help
   0.5-30 s, health 1-100 %, window up to 600 min, cooldown up to 3600 s). For the rig only, the dev channel's `rules set

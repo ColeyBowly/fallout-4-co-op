@@ -23,7 +23,8 @@
 // only, not the ones src/game/QuestFilter.h SAFE holds; --safe-quests, the default now, is still taken), --catch-up-xp PERCENT (iCatchUpXp: a player below the players' average level earns
 // that much more kill XP per level behind, common/CatchUpXp.h; 10 unless given), --group-difficulty PERCENT
 // (iGroupDifficulty: enemies that much tougher per player beyond the first, common/GroupDifficulty.h; 0 unless given),
-// --per-player-loot (bPerPlayerLoot: every player loots chests, corpses and loose items on their own),
+// --shared-loot (bOwnLoot = false: one pile of loot for everyone; every player loots on their own unless given, and
+// --per-player-loot still says so),
 // --no-creature-kill-moves (bCreatureKillMoves off: no creature's kill move plays on a player), --talk-votes (bTalkVotes).
 // --ban-file: where the bans are kept, so they outlive the server; without it they last until it stops.
 // While it runs, the console takes the host controls (Server::Console): help, players, kick <n>, ban <n>, bans,
@@ -88,6 +89,7 @@ int main(int argc, char* argv[])
 	std::cout << ModIdentity::NAME << " dedicated server " << F4MP_VERSION << std::endl;
 	Server::Options options;
 	options.sharedStory = true;  // as the game's own hosting (sStory = shared); --own-story for each player's own
+	options.rules.perPlayerLoot = true;  // as the game's own hosting (bOwnLoot); --shared-loot for one pile
 	options.port = Protocol::DEFAULT_PORT;
 
 	for (int i = 1; i < argc; ++i) {
@@ -147,7 +149,9 @@ int main(int argc, char* argv[])
 		} else if (arg == "--save-on-down") {
 			options.rules.saveOnDown = true;
 		} else if (arg == "--per-player-loot") {
-			options.rules.perPlayerLoot = true;
+			options.rules.perPlayerLoot = true;  // the default since 0.46.0
+		} else if (arg == "--shared-loot") {
+			options.rules.perPlayerLoot = false;
 		} else if (arg == "--talk-votes") {
 			options.rules.talkVotes = true;
 		} else if (arg == "--no-creature-kill-moves") {
@@ -186,7 +190,7 @@ int main(int argc, char* argv[])
 						 "                  [--no-revive] [--bleed-out SECONDS] [--revive-seconds SECONDS] [--revive-health PERCENT] [--max-revives N]\n"
 						 "                  [--revive-window MINUTES] [--revive-cooldown SECONDS] [--revive-out-of-combat] [--downed-crawl] [--no-group-restart] [--slow-vats] [--group-vats SPEED]\n"
 						 "                  [--share-guest-builds] [--container-gifts] [--no-shared-radio] [--save-on-down] [--npc-level RULE] [--legendary-difficulty RULE] [--story-quests]\n"
-						 "                  [--catch-up-xp PERCENT] [--group-difficulty PERCENT] [--per-player-loot] [--no-creature-kill-moves] [--talk-votes] [--allowed-addresses LIST]\n";
+						 "                  [--catch-up-xp PERCENT] [--group-difficulty PERCENT] [--shared-loot] [--no-creature-kill-moves] [--talk-votes] [--allowed-addresses LIST]\n";
 			return 2;
 		}
 	}

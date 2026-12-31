@@ -58,6 +58,33 @@ TEST("talk owner: both press E before either status arrives: exactly one keeps i
 	CHECK(hosts.ours != friends.ours);
 }
 
+TEST("talk owner: an NPC that greets both: the game that runs it keeps the talk, whatever the ids and whoever was first")
+{
+	for (const std::uint32_t runner : { 1u, 2u }) {
+		const std::uint32_t other = 3 - runner;
+		TalkOwner::Book     runners;
+		TalkOwner::Book     others;
+		runners.Heard(other, NPC, T(0));
+		others.Heard(runner, NPC, T(0));
+		for (const bool claimed : { false, true }) {
+			CHECK(TalkOwner::Decide(runners, runner, NPC, claimed, T(10), runner).ours);
+			const auto verdict = TalkOwner::Decide(others, other, NPC, claimed, T(10), runner);
+			CHECK(!verdict.ours);
+			CHECK(verdict.owner == runner);
+		}
+	}
+	// Run by a third player's game, who doesn't talk to it: the one who started first, else the lower id, as ever.
+	TalkOwner::Book book;
+	book.Heard(2, NPC, T(0));
+	CHECK(TalkOwner::Decide(book, 1, NPC, true, T(10), 3).ours);
+	CHECK(TalkOwner::Decide(book, 1, NPC, false, T(10), 3).owner == 2);
+	// Its runner talks to it, and so does a lower id: the runner has it in the third game's eyes too.
+	book.Heard(4, NPC, T(0));
+	CHECK(TalkOwner::Decide(book, 3, NPC, false, T(10), 4).owner == 4);
+	// Nobody else talks to it: ours, whoever runs it.
+	CHECK(TalkOwner::Decide(TalkOwner::Book{}, 1, NPC, false, T(10), 2).ours);
+}
+
 TEST("talk owner: three games on one NPC: the lowest id keeps it, the others both give it up")
 {
 	TalkOwner::Book books[4];
@@ -222,4 +249,24 @@ TEST("talk owner: through the server: the friend's talk takes over an NPC the ho
 	const auto got = play(60, 30, true);
 	REQUIRE(got);
 	CHECK(*got <= 70);
+}
+
+TEST("talk owner: three players, one runs the NPC and the other two press E at once: one conversation stays, whoever hears of the takeover first")
+{
+	// Player 3 runs the NPC and doesn't talk to it. 1 and 2 both opened a talk and asked to run the NPC; each has heard the other's status.
+	TalkOwner::Book ones, twos;
+	ones.Heard(2, NPC, T(0));
+	twos.Heard(1, NPC, T(0));
+	// Nothing answered: both go on.
+	CHECK(TalkOwner::Decide(ones, 1, NPC, true, T(10), 3, true).ours);
+	CHECK(TalkOwner::Decide(twos, 2, NPC, true, T(10), 3, true).ours);
+	// The server gave it to 2. 1 hears so first and ends its talk; 2, not told yet, must not end its own by the ids.
+	const auto one = TalkOwner::Decide(ones, 1, NPC, true, T(20), 2, false);
+	CHECK(!one.ours);
+	CHECK(one.owner == 2);
+	CHECK(TalkOwner::Decide(twos, 2, NPC, true, T(20), 3, true).ours);
+	CHECK(TalkOwner::Decide(twos, 2, NPC, true, T(30), 2, false).ours);
+	// Neither was given it (3 had just claimed it): the lower id keeps the talk.
+	CHECK(TalkOwner::Decide(ones, 1, NPC, true, T(20), 3, false).ours);
+	CHECK(!TalkOwner::Decide(twos, 2, NPC, true, T(20), 3, false).ours);
 }

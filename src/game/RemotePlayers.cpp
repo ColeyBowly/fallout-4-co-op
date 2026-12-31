@@ -244,6 +244,7 @@ namespace RemotePlayers
 			bool                 seatHeld = false;       // the stand-in is held for it (Puppets::Hold)
 			bool                 seatLogged = false;     // whether it got in, or did not, was logged for this seat
 			std::uint8_t         menu = Protocol::MenuKind::kNone;  // the menu they are in (their status)
+			bool                 reaching = false;       // they reach for something, no menu open (their status: ReachTell)
 			Clock::time_point    statusAt{};             // when their latest status came (one comes every 2 s while their game runs, a menu open or not)
 			LoadingNotice::Track loading;                // their game is loading (their notice), until a state from after it comes
 			WorkPose::Pose       work;                   // what it does while they are at a workbench, a terminal, a box or a lock
@@ -865,8 +866,10 @@ namespace RemotePlayers
 			return form && form->Is(RE::ENUM_FORM_ID::kWEAP) && !Throwable(a_item);
 		}
 
-		// The work furniture beside a friend's stand-in, by the keywords the nearest of its kind carries.
-		StandInWork::Work WorkBeside(RE::Actor* a_actor)
+		// The work furniture beside a friend's stand-in, by the keywords the nearest of its kind carries: a workbench's while they
+		// craft, a terminal's at a terminal. The nearest of either, once found, was kept, and a terminal beside a stove got a
+		// stand-in that did nothing.
+		StandInWork::Work WorkBeside(RE::Actor* a_actor, std::uint8_t a_menu)
 		{
 			const auto tes = RE::TES::GetSingleton();
 			auto       work = StandInWork::Work::kNone;
@@ -886,7 +889,7 @@ namespace RemotePlayers
 						}
 					}
 					const auto where = a_ref->GetPosition();
-					if (const float away = std::hypot(where.x - at.x, where.y - at.y); its != StandInWork::Work::kNone && away <= nearest) {
+					if (const float away = std::hypot(where.x - at.x, where.y - at.y); its != StandInWork::Work::kNone && StandInWork::Of(a_menu, its, 0) == its && away <= nearest) {
 						nearest = away;
 						work = its;
 					}
@@ -907,11 +910,13 @@ namespace RemotePlayers
 			// Looked for again while none is found: their stand-in may still be on its way to it.
 			if (StandInWork::AtFurniture(a_remote.menu) && a_remote.workBeside == StandInWork::Work::kNone && now >= a_remote.workLookAt) {
 				a_remote.workLookAt = now + StandInWork::LOOK_AGAIN;
-				a_remote.workBeside = WorkBeside(a_actor);
+				a_remote.workBeside = WorkBeside(a_actor, a_remote.menu);
 			}
 			a_remote.workReady = a_ready && a_still;
 			const auto npc = a_actor->GetNPC();
-			a_remote.work.Frame(a_actor, StandInWork::FilesOf(StandInWork::Of(a_remote.menu, a_remote.workBeside, a_pitch), npc && npc->IsFemale()), a_ready, a_still, a_spot, now);
+			const bool reaches = a_remote.reaching && a_remote.menu == Protocol::MenuKind::kNone;
+			const auto menu = reaches ? Protocol::MenuKind::kLooting : a_remote.menu;
+			a_remote.work.Frame(a_actor, StandInWork::FilesOf(StandInWork::Of(menu, a_remote.workBeside, a_pitch), npc && npc->IsFemale()), a_ready, a_still, a_spot, now, reaches);
 		}
 
 		std::string NameTag(const RemotePlayer& a_player)
@@ -4339,9 +4344,10 @@ namespace RemotePlayers
 		}
 	}
 
-	void SetMenu(std::uint32_t a_id, std::uint8_t a_menu)
+	void SetMenu(std::uint32_t a_id, std::uint8_t a_menu, bool a_reaching)
 	{
 		if (const auto it = players.find(a_id); it != players.end()) {
+			it->second.reaching = a_reaching;
 			it->second.menu = a_menu;  // Update() raises their Pip-Boy, and the tag follows (NameTag differs from shownName)
 			it->second.statusAt = Clock::now();
 		}

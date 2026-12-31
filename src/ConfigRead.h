@@ -275,7 +275,7 @@ namespace Config
 				a_settings.vatsSkipsFriendsCompanions = detail::ParseBool(value);
 			} else if (key == "bLendPowerArmor") {
 				a_settings.lendPowerArmor = detail::ParseBool(value);
-			} else if (key == "bPerPlayerLoot") {
+			} else if (key == "bOwnLoot") {
 				a_settings.perPlayerLoot = detail::ParseBool(value);
 			} else if (key == "bCreatureKillMoves") {
 				a_settings.creatureKillMoves = detail::ParseBool(value);

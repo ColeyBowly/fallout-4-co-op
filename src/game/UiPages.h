@@ -38,6 +38,9 @@ namespace UiPages
 	// Main thread: the panel beside the main menu, on the update's page (Updater.h).
 	void OpenAtUpdate();
 
+	// The pause menu's "Report a bug" row: the panel, at the page to say what happened.
+	void OpenAtReport();
+
 	// From the panel's movie, on any thread: row a_row of page a_serial was pressed (rows leave out the page's way back).
 	void PanelPress(std::uint32_t a_serial, std::uint32_t a_row);
 

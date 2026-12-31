@@ -142,7 +142,7 @@ namespace LootSync
 		// took it first), a_moved of it moved (ChangePlayer). Nothing, by default.
 		virtual void                             Reordered(const Protocol::ContainerChange&, std::int64_t /*a_wanted*/, std::int64_t /*a_moved*/) {}
 
-		// Every player loots on their own (the session's rule, the host's bPerPlayerLoot: WorldSync has it from the welcome,
+		// Every player loots on their own (the session's rule, the host's bOwnLoot: WorldSync has it from the welcome,
 		// the same in every game of the session, never from our own ini; SessionRule): at a holder that is each player's own
 		// under it (PerPlayerHolder: anything no game keeps for the session and no player built) nothing is reported or
 		// applied, takes, puts and emptyings alike, so what a player puts there can't be had twice. Shared storage and the
@@ -166,7 +166,7 @@ namespace LootSync
 	}
 
 	// The session's per-player loot rule as our game holds it (WorldSync's World::PerPlayerLoot): the last welcome's, the
-	// host's bPerPlayerLoot. Kept through a load and a moment disconnected (a move made then belongs to the session we are
+	// host's bOwnLoot. Kept through a load and a moment disconnected (a move made then belongs to the session we are
 	// still in, and is judged by its rule), and let go as our game leaves the session (Session's SwitchServer: we left, we
 	// stopped hosting, or we join another host): a move made while loading into the next session, before its welcome, is not
 	// judged by the old session's rule. Any thread.

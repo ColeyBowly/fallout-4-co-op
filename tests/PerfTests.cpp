@@ -43,13 +43,31 @@ TEST("perf: hitches count, and those where our work took half the frame")
 	Perf::Recorder r;
 	r.EndFrame(1ms, 0ms);     // the first frame has no interval
 	r.EndFrame(1ms, 16ms);
-	r.EndFrame(10ms, 150ms);  // a hitch, not ours
-	r.EndFrame(90ms, 150ms);  // a hitch, ours
+	r.EndFrame(90ms, 150ms);  // a hitch, not ours: the frame before it did 1 ms
+	r.EndFrame(10ms, 150ms);  // a hitch, ours: the 90 ms of the frame before
 	const auto text = r.Describe();
 	CHECK(text.find("frames=4") != std::string::npos);
 	CHECK(text.find("hitches=2") != std::string::npos);
 	CHECK(text.find("ours_in_hitches=1") != std::string::npos);
 	CHECK(text.find("worst_ever=90.0ms") != std::string::npos);
+}
+
+TEST("perf: a frame of ours long enough to see is said once, with the parts that took the most of it")
+{
+	Perf::Recorder r;
+	const auto     a = r.Zone("A");
+	const auto     b = r.Zone("B");
+	r.Add(a, 7ms);
+	r.EndFrame(7ms, 16ms);
+	CHECK(!r.TakeSpike());
+	r.Add(a, 2ms);
+	r.Add(b, 9ms);
+	r.EndFrame(12ms, 16ms);
+	const auto said = r.TakeSpike();
+	CHECK(said && *said == "12.0 ms in one frame: B 9.0, A 2.0");
+	CHECK(!r.TakeSpike());
+	r.EndFrame(20ms, 16ms);  // nothing named took it
+	CHECK(r.TakeSpike() == "20.0 ms in one frame");
 }
 
 TEST("perf: the ring keeps the last frames only, and Reset starts over")

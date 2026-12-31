@@ -56,7 +56,7 @@ namespace HostRules
 		rules.quests = a_settings.safeQuests ? Protocol::QuestRule::kSafe : Protocol::QuestRule::kStory;
 		rules.catchUpXp = a_settings.catchUpXp;
 		rules.groupDifficulty = a_settings.groupDifficulty;
-		rules.perPlayerLoot = a_settings.perPlayerLoot;  // the host's: a friend's own bPerPlayerLoot never reaches the session
+		rules.perPlayerLoot = a_settings.perPlayerLoot;  // the host's: a friend's own bOwnLoot never reaches the session
 		rules.creatureKillMoves = a_settings.creatureKillMoves;
 		rules.whoBuilds = static_cast<Protocol::BuildRule>(a_settings.whoBuilds);
 		rules.groupRestart = a_settings.groupRestart;

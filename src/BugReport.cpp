@@ -130,6 +130,8 @@ namespace BugReport
 
 	namespace
 	{
+		std::string saidNext;  // Say's, for the next report our player asks for; the main thread's
+
 		// What a report says of itself, and its stamp.
 		std::pair<ReportBundle::Facts, std::string> Now(std::string a_why)
 		{
@@ -254,6 +256,16 @@ namespace BugReport
 		}
 	}
 
+	void Say(std::string a_text)
+	{
+		saidNext = std::move(a_text);
+	}
+
+	std::string Scrubbed(std::string_view a_text)
+	{
+		return ReportScrub::Line(a_text, Snapshot());
+	}
+
 	Result Write(Why a_why)
 	{
 		Result          result;
@@ -271,7 +283,10 @@ namespace BugReport
 		}
 		Log::Flush();  // the log's last lines are in the report too
 		const auto known = Snapshot();
-		const auto [facts, stamp] = Now(std::string{ WhyText(a_why) });
+		auto [facts, stamp] = Now(std::string{ WhyText(a_why) });
+		if (a_why == Why::kAsked) {
+			facts.said = std::exchange(saidNext, {});
+		}
 		ReportBundle::Written written;
 		try {
 			written = ReportBundle::Write(log.parent_path(), Convert(log.filename().wstring(), CP_UTF8), stamp, facts, known);

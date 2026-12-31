@@ -12,7 +12,8 @@ namespace UiMainMenuPlace
 {
 	// Far above the game's own indexes (0 to about 15), so the menu's press handler has no case for it.
 	inline constexpr int ENTRY_INDEX = 900;
-	inline constexpr int UPDATE_INDEX = 901;  // the update row, under ours
+	inline constexpr int UPDATE_INDEX = 901;  // the main menu's update row, under ours
+	inline constexpr int REPORT_INDEX = 902;  // the pause menu's "Report a bug", under ours
 
 	// The entry is put after Load; a list without Load (a mod that rebuilt the menu) gets none.
 	inline constexpr std::string_view AFTER = "$LOAD";
@@ -53,12 +54,12 @@ namespace UiMainMenuPlace
 		return at;
 	}
 
-	// The same for the update row: right under ours, once ours is there.
-	[[nodiscard]] constexpr std::optional<std::size_t> InsertUpdateAt(std::span<const Entry> a_entries)
+	// The same for the row under ours (UPDATE_INDEX or REPORT_INDEX), once ours is there.
+	[[nodiscard]] constexpr std::optional<std::size_t> InsertUnderAt(std::span<const Entry> a_entries, int a_index)
 	{
 		std::optional<std::size_t> at;
 		for (std::size_t i = 0; i < a_entries.size(); ++i) {
-			if (a_entries[i].index == UPDATE_INDEX) {
+			if (a_entries[i].index == a_index) {
 				return std::nullopt;
 			}
 			if (a_entries[i].index == ENTRY_INDEX) {

@@ -14,7 +14,7 @@
 #   Drop 2: the friend walks to the loose item (real walk) and looks at it; net drop; a real E picks it up; the stage is set; the
 #   rejoin.
 #   A take or pickup made after the friend's game was welcomed again tests nothing: VOID for that part (said).
-# Needs: both games joined (rig.sh join); the host's bPerPlayerLoot off (VOID otherwise: a take stays in its taker's world by
+# Needs: both games joined (rig.sh join); the host's bOwnLoot off (VOID otherwise: a take stays in its taker's world by
 # design); for the control the host's sQuests = safe (skipped and said otherwise).
 # REPRO: YES when the host's mailbox still holds the stack, or the host's loose item still lies there, after the friend is back;
 # NO when both reached the host; VOID when neither could be made in the window.
@@ -26,7 +26,7 @@ CONCORD_WAY1="-59700 72900"; CONCORD_WAY2="-60200 73600"
 QUEST_SILENT=${QUEST_SILENT:-000423D5}; QUEST_STAGES=${QUEST_STAGES:-10 50 100 200}
 need_session
 r=$(dc host rules)
-[ "$(field "$r" perPlayerLoot)" = true ] && verdict VOID "the host's bPerPlayerLoot is on: a take stays in its taker's world by design"
+[ "$(field "$r" perPlayerLoot)" = true ] && verdict VOID "the host's bOwnLoot is on: a take stays in its taker's world by design"
 
 on_end dc vm "pad unplug"
 on_end dc host "pad unplug"

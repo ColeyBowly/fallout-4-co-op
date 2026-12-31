@@ -53,6 +53,7 @@ package
 		private static const BODY_SHARE:Number = 0.55;       // of the panel's height, with many rows; a longer text scrolls
 		private static const STAGE_MARGIN:Number = 40;       // the stage's right side to the panel's widest
 		private static const LIST_SHARE:Number = 2 / 3;      // of the panel's width, on a page with text for its rows
+		private static const PLAYERS_SHARE_MOST:Number = 0.68;  // ... when a row and what it is set to need more, before the panel grows
 		private static const PLAYERS_SHARE:Number = 0.55;  // of the panel's width, for the rows beside a list of players: the same in every language, and room for the longest
 		private static const DETAILS_RISE:Number = 8;   // a player's details up towards their name: a text field's margins are wide
 		private static const MARKER_ROOM:Number = 40;   // after a player's name, for their marker
@@ -220,14 +221,14 @@ package
 			}
 			// The same width on every page, unless a row needs more.
 			var rowsWidth:Number = widest + (TEXT_INSET + BAR_INSET) * 2 * scale;
-			var width:Number = Math.max(BODY_WIDTH * scale, anyHint ? rowsWidth / LIST_SHARE : rowsWidth);
+			var width:Number = Math.max(BODY_WIDTH * scale, a_players.length > 0 ? rowsWidth / PLAYERS_SHARE_MOST : anyHint ? rowsWidth / LIST_SHARE : rowsWidth);
 			width = Math.round(Math.min(width, centered ? Style.STAGE_W - STAGE_MARGIN * scale * 2 : Style.STAGE_W - panel.x - STAGE_MARGIN * scale));
 			if (centered) {
 				panel.x = Math.round((Style.STAGE_W - width) / 2);
 			}
 			shownWidth = width;
 			var height:Number = panelHeight;
-			var listWidth:Number = a_players.length > 0 ? Math.round(width * PLAYERS_SHARE) : anyHint ? Math.round(width * LIST_SHARE) : width;
+			var listWidth:Number = a_players.length > 0 ? Math.round(Math.max(width * PLAYERS_SHARE, Math.min(rowsWidth, width * PLAYERS_SHARE_MOST))) : anyHint ? Math.round(width * LIST_SHARE) : width;
 
 			background.addChild(Ground(width, height));
 			content.addChild(Brackets.Panel(width, height, TICK * scale, color, scale));

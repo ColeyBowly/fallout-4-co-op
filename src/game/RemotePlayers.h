@@ -50,7 +50,7 @@ namespace RemotePlayers
 	// The kind of menu they are in (Protocol::MenuKind, from their status): in the Pip-Boy their stand-in raises its own
 	// (StandInPipboy), and in any menu its name tag says so and an icon hangs over it (MenuIcons). Called for each status,
 	// so it also notes when their latest came (Info::statusAt).
-	void SetMenu(std::uint32_t a_id, std::uint8_t a_menu);
+	void SetMenu(std::uint32_t a_id, std::uint8_t a_menu, bool a_reaching);
 	// Their game starts a load (kPlayerLoading, LoadingNotice.h): their stand-in is taken away at once (Update) and the
 	// NPCs their game runs are held still (NpcSync, through List's loading), until one of their states numbered after the
 	// notice's lastSequence comes, or LoadingNotice::LIMIT passes.

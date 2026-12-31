@@ -346,7 +346,7 @@ TEST("built holders: the host's crate and the friend's copy hold the same loot, 
 TEST("built holders: the host's per-player loot leaves a built crate shared, both ways")
 {
 	Server::Options options;
-	options.rules.perPlayerLoot = true;  // the host's bPerPlayerLoot, in every game's welcome
+	options.rules.perPlayerLoot = true;  // the host's bOwnLoot, in every game's welcome
 	Pair p{ options };
 	CHECK(p.host.PerPlayerLoot());
 	CHECK(p.friendGame.PerPlayerLoot());

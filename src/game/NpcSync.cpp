@@ -499,7 +499,7 @@ namespace NpcSync
 		void EndRefused(Clock::time_point a_now)
 		{
 			constexpr auto TALK_END_INTERVAL = 500ms;
-			constexpr int  REFUSE_CANCELS = 4;
+			constexpr int  REFUSE_CANCELS = 1;  // a greeting takes no cancel, and is heard over the friend's talk until it is ended
 			if (a_now < nextTalkEnd) {
 				return;
 			}
@@ -4371,6 +4371,12 @@ namespace NpcSync
 		return talkingTo;
 	}
 
+	bool FriendTalksTo(std::uint32_t a_refId)
+	{
+		const auto id = SessionId(a_refId);
+		return id != 0 && talkingTo != id && peerTalks.Holder(id, localId, Clock::now()).has_value();
+	}
+
 	std::uint32_t TalkClaimed()
 	{
 		return talkFirm ? talkingTo : 0;
@@ -4645,22 +4651,26 @@ namespace NpcSync
 			}
 		} else if (refusedTalk) {
 			EndRefused(now);
-		} else if (talkingTo == 0) {
+		} else if (talkingTo == 0 || !talkFirm) {
+			// A guess is asked again until the engine names its speaker, a moment after the menu opens: only then is the talk told
+			// to friends, and only then can it be a friend's.
 			bool       firm = false;
 			const auto partner = FindPartner(now, firm);
-			const auto verdict = partner && firm ? TalkOwner::Decide(peerTalks, localId, partner, false, now) : TalkOwner::Verdict{};
+			const auto verdict = partner && firm ? TalkOwner::Decide(peerTalks, localId, partner, false, now, OwnerOf(partner)) : TalkOwner::Verdict{};
 			if (!verdict.ours) {
+				talkingTo = 0;
 				Refuse(partner, verdict.owner, now);
-			} else if (partner) {
+			} else if (partner && (partner != talkingTo || firm)) {
 				talkingTo = partner;
 				talkFirm = firm;
 				nextTalkClaim = {};
-				++conversations;
+				conversations += firm;
 				REX::INFO("NpcSync: talking to {:08X} (owner {}){}", talkingTo, OwnerOf(talkingTo), firm ? "" : " (a guess: not told to friends)");
 			}
 		} else if (talkFirm) {
-			// A friend started this one at the same moment: both pressed E before either status came. The lower player id keeps it.
-			if (const auto verdict = TalkOwner::Decide(peerTalks, localId, talkingTo, true, now); !verdict.ours) {
+			// A friend started this one at the same moment: both pressed E before either status came, or it greeted both. The game
+			// that runs it keeps it, else the lower player id.
+			if (const auto verdict = TalkOwner::Decide(peerTalks, localId, talkingTo, true, now, OwnerOf(talkingTo), claimBook.AwaitsAnswer(talkingTo)); !verdict.ours) {
 				const auto npc = std::exchange(talkingTo, 0u);
 				talkFirm = false;
 				Refuse(npc, verdict.owner, now);

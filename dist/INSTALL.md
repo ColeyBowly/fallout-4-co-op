@@ -188,7 +188,7 @@ you pick another.
   `sNpcLevel`, `sLegendaryDifficulty`, `iGroupDifficulty`, `iCatchUpXp`, `bCreatureKillMoves`), *Down and revive* (`bRevive`,
   `iBleedOutSeconds`, `fReviveSeconds`, `iReviveHealth`, `iMaxRevives`, `iReviveWindowMinutes`,
   `iReviveCooldownSeconds`, `bReviveOutOfCombat`, `bDownedCrawl`, `bGroupRestart`) and *Loot and settlements*
-  (`bPerPlayerLoot`*, `bContainerGifts`*, `bSharedStorage`*, `bSharedWorkshop`*, `bSharedWorkshopEdit`,
+  (`bOwnLoot`*, `bContainerGifts`*, `bSharedStorage`*, `bSharedWorkshop`*, `bSharedWorkshopEdit`,
   `bShareGuestBuilds`, `bSharedRadio`, `sWhoBuilds`, `bSharedAttacks`). Those marked count from the next session you host. Anyone can set them, for a session they host; in
   a friend's session the page says the friend's are the ones in play.
 - *Host a session* sets `bHost` once hosting has started (your own game is in the session), and *Stop hosting*
@@ -340,7 +340,7 @@ host: choose *Stop hosting*, then *Host a session* again.
     the item is given finds it given once they rejoin (until then nobody can take it), or still in the container if
     it never reached the session. The dedicated server has it on too, and takes `--no-container-gifts` to turn it off. Once a gift has been
     given in a session, an older version of the mod can't open that session any more, even after the gift is taken.
-- `bPerPlayerLoot` (false): on, every player loots on their own, so each finds the full loot (the same loot: a chest
+- `bOwnLoot` (true): every player loots on their own, so each finds the full loot (the same loot: a chest
   or a body starts with the same things in every game). What anyone takes from or
   puts into a chest or a corpse, and the loose items and plants they pick up, stays in their own game, and friends'
   moves there don't reach it. Containers a player built always stay shared. Homes' and settlements' containers stay
@@ -350,8 +350,8 @@ host: choose *Stop hosting*, then *Host a session* again.
   drifts from the rest. The F1 menu's Session options switch sets it, and joiners are told when it is on. Switched on
   for a session you played without it, anything already put into a chest or a corpse and shared then stays in every
   player's copy, and each of you can take it, so those items can be had twice. Turned off again later, what was left
-  out meanwhile isn't brought back: each game keeps the loot it has. The dedicated server takes it as
-  `--per-player-loot`.
+  out meanwhile isn't brought back: each game keeps the loot it has. The dedicated server plays this way too;
+  `--shared-loot` turns it off there.
 - `bTalkVotes` (false): friends beside a player in a conversation vote on the answer instead of only suggesting one. They
   have 10 seconds from when the answers come up. The most votes win, and the talker's own pick on a tie, so with two players
   who disagree the talker's stands. Nothing is said before the talker has picked. The dedicated server takes it as `--talk-votes`.

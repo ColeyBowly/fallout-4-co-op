@@ -936,7 +936,7 @@ namespace LootTest
 			built.erase(a_local);
 		}
 		// The session's per-player loot rule, as WorldSync has it (LootSync::SessionRule): the welcome's (the host's
-		// bPerPlayerLoot, the server's Options::rules), kept through a moment disconnected, let go as we leave the session
+		// bOwnLoot, the server's Options::rules), kept through a moment disconnected, let go as we leave the session
 		// (LeaveSession). No player's own ini is read for it.
 		LootSync::SessionRule lootRule;
 

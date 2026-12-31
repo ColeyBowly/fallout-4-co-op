@@ -5083,8 +5083,19 @@ void Server::Run()
 			return;
 		}
 		auto pickup = Protocol::DecodeRefPickedUp(a_data);
-		if (!pickup || !Protocol::IsShareableRef(pickup->refId) || pickedUp.size() >= maxWorldEntries || pickedUp.contains(pickup->refId) ||
-			!withinShare(a_player, kPickups)) {
+		if (!pickup || !Protocol::IsShareableRef(pickup->refId)) {
+			return;
+		}
+		// A one-time find the session knows of already is told again: its finder may have loaded a save from before it, and
+		// whoever has theirs does nothing (src/game/RareFinds.h). Within the event budget, as nothing else holds a flood of it.
+		if (pickup->found != 0 && pickedUp.contains(pickup->refId)) {
+			if (allowEvent(a_player)) {
+				pickup->playerId = a_player.id;
+				broadcast(Protocol::Encode(*pickup, Protocol::MessageType::kRefPickedUp), true, a_player.key);
+			}
+			return;
+		}
+		if (pickedUp.size() >= maxWorldEntries || pickedUp.contains(pickup->refId) || !withinShare(a_player, kPickups)) {
 			return;
 		}
 		// The picker is the sender, whatever the report says: each receiving game judges a live pickup by where that player's
