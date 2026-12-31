@@ -35,6 +35,7 @@
 #include "game/SaveGuard.h"
 #include "game/ThroughSave.h"
 #include "game/SaveStrays.h"
+#include "game/SeatPose.h"
 #include "game/Seats.h"
 #include "game/StandInCalm.h"
 #include "game/StandInClimb.h"
@@ -235,6 +236,8 @@ namespace RemotePlayers
 			const RE::NiAVObject* parkedCollisionOff = nullptr;  // its 3D whose collision we turned off; only compared
 			std::optional<Protocol::ParkedFrame> parkedTaken;    // the parked frame whose copy somebody here got into: none placed for it again
 			std::optional<Protocol::Seat> seat;          // the furniture they use, as their status names it (see UpdateSeat)
+			SeatPose::Pose       seatPose;
+			Clock::time_point    testSeatUntil{};        // dev: a brief local sit while their status names none
 			Seats::Search        seatSearch;             // our copy of it, once found
 			std::uint32_t        seatActor = 0;          // the stand-in the tries below are for
 			int                  seatTries = 0;          // ways into it tried for this seat on that stand-in (Puppets::Entry)
@@ -2111,10 +2114,11 @@ namespace RemotePlayers
 		// Puts the stand-in in the furniture their status names, holds it there, and stands it up as they get up
 		// (StandInSeat::Choose). True while it is held: in it, on its way in, or left beside it. a_spot: where their states
 		// put it.
-		bool UpdateSeat(RemotePlayer& a_player, RE::Actor* a_actor, const RE::NiPoint3& a_spot, Clock::time_point a_now, ArmorFrames::PlayTime a_played)
+		bool UpdateSeat(RemotePlayer& a_player, RE::Actor* a_actor, const RE::NiPoint3& a_spot, Clock::time_point a_now, ArmorFrames::PlayTime a_played, bool a_quiet)
 		{
 			// A new stand-in is tried afresh.
 			if (a_player.seatActor != a_actor->GetFormID()) {
+				a_player.seatPose = {};
 				a_player.seatActor = a_actor->GetFormID();
 				a_player.seatTries = 0;
 				a_player.seatTryLogged = 0;
@@ -2164,7 +2168,15 @@ namespace RemotePlayers
 					in ? std::format(" (in {:08X})", in->GetFormID()) : std::string{}, Seats::UsersOf(target.get()));
 			}
 
-			switch (StandInSeat::Choose(facts)) {
+			// Death, a down or a teleport can reach us ahead of the empty seat status. Release the place now.
+			if (a_player.downed || !a_player.health || (facts.wanted && !facts.near)) {
+				facts.wanted = false;
+			}
+			const bool allowed = a_quiet && !a_player.downed && a_player.health && !a_player.inPowerArmor && !a_player.powerArmorOn &&
+			                     a_player.menu == Protocol::MenuKind::kNone && !a_player.reaching && !a_actor->IsInCombat() && !DownRules::IsDownState(LifeState(a_actor));
+			const auto marker = a_player.seat ? a_player.seat->marker : Protocol::Seat::NO_MARKER;
+			const auto act = a_player.seatPose.Frame(a_actor, target.get(), in.get(), marker, facts, allowed, a_spot, a_now, a_player.work);
+			switch (act) {
 			case StandInSeat::Act::kFollow:
 				if (a_player.seatHeld) {
 					Puppets::Hold(a_actor, false);
@@ -2197,6 +2209,10 @@ namespace RemotePlayers
 				if (!a_player.seatHeld) {
 					Puppets::Hold(a_actor, true);
 					a_player.seatHeld = true;
+				}
+				if (a_player.seatPose.Playing()) {
+					seatsLeft += facts.inOther;  // stood up this frame to play the way out
+					return true;
 				}
 				if (!a_player.seatLogged && facts.refused) {
 					a_player.seatLogged = true;
@@ -2361,6 +2377,12 @@ namespace RemotePlayers
 			RadioTogether::BeforeStandInDeleted(a_player.actor.get_handle());
 			const auto actor = GetActor(a_player);
 			EndClimb(a_player, actor);
+			a_player.seatPose.Cancel(actor, a_player.work);
+			if (a_player.testSeatUntil != Clock::time_point{}) {
+				a_player.testSeatUntil = {};
+				a_player.seat.reset();
+				ForgetSeat(a_player);
+			}
 			// Whoever fights it as it goes is turned on the next one for this friend (StandInSilence::Book, TurnFoes): left
 			// alone, they stood with no combat target for over a minute (0.29.3 on the rig).
 			if (actor) {
@@ -4442,10 +4464,38 @@ namespace RemotePlayers
 
 	void SetSeat(std::uint32_t a_id, const std::optional<Protocol::Seat>& a_seat)
 	{
-		if (const auto it = players.find(a_id); it != players.end() && it->second.seat != a_seat) {
+		const auto it = players.find(a_id);
+		if (it == players.end() || (!a_seat && Clock::now() < it->second.testSeatUntil)) {
+			return;
+		}
+		it->second.testSeatUntil = {};
+		if (it->second.seat != a_seat) {
 			it->second.seat = a_seat;
 			ForgetSeat(it->second);  // other furniture, or none: looked for and tried afresh (see UpdateSeat)
 		}
+	}
+
+	std::string TestSeat(RE::Actor* a_actor, RE::TESObjectREFR* a_ref, std::uint8_t a_marker, bool a_end)
+	{
+		for (auto& [id, remote] : players) {
+			if (GetActor(remote) != a_actor) {
+				continue;
+			}
+			if (a_end && remote.testSeatUntil != Clock::time_point{}) {
+				remote.testSeatUntil = {};
+				SetSeat(id, std::nullopt);
+			} else if (a_ref) {
+				if (remote.seat || !Seats::Usable(a_ref, a_actor) || StandInSeat::NeverSeats(a_ref->GetObjectReference()->GetFormID()) ||
+				    !Seats::MarkerFree(a_ref, a_marker) || a_actor->data.location.GetDistance(a_ref->data.location) > StandInSeat::NEAR) {
+					return "error: need a standing friend and a free place nearby";
+				}
+				const auto& at = a_ref->data.location;
+				SetSeat(id, Protocol::Seat{ a_ref->GetFormID(), a_ref->GetObjectReference()->GetFormID(), at.x, at.y, at.z, a_marker });
+				remote.testSeatUntil = Clock::now() + 7s;
+			}
+			return remote.seatPose.Describe() + " " + Puppets::Describe(a_actor);
+		}
+		return "error: need a friend's stand-in";
 	}
 
 	void SetLightForm(std::uint32_t a_formId)
@@ -5098,6 +5148,12 @@ namespace RemotePlayers
 			auto actor = GetActor(remote);
 			// A loading screen (a door, a coc, a fast travel): a stand-in in furniture gets up while its cell is still there
 			// (see DeleteActor). Its friend still in it, it sits down again once it is placed.
+			if (remote.testSeatUntil != Clock::time_point{} && now >= remote.testSeatUntil) {
+				SetSeat(id, std::nullopt);
+			}
+			if (loading) {
+				remote.seatPose.Cancel(actor, remote.work);
+			}
 			if (actor && loading && remote.seatHeld) {
 				Puppets::StandUp(actor);
 				remote.seatHeld = false;
@@ -5370,7 +5426,11 @@ namespace RemotePlayers
 			const bool inArmor = Equipment::InPowerArmor(actor);
 			const bool riding = !climbing && Rides::UpdateStandIn(remote.id, actor, Seats::Ready(remote.seatReadySince, actor, playedNow), inArmor,
 			                                                   !switching ? RideRules::Armor::kNone : inArmor ? RideRules::Armor::kUnderWay : RideRules::Armor::kDue);
-			if (climbing || riding || UpdateSeat(remote, actor, spot, now, playedNow)) {
+			if (climbing || riding) {
+				remote.seatPose.Cancel(actor, remote.work, true);
+			}
+			const bool quiet = !loading && !GameStop::Now() && silence < 500ms && !(state->flags & (Protocol::kWeaponDrawn | Protocol::kJumping | Protocol::kInAir | Protocol::kSwimming));
+			if (climbing || riding || UpdateSeat(remote, actor, spot, now, playedNow, quiet)) {
 				remote.lastTarget.reset();
 			} else {
 				CheckHold(remote, actor, spot, sampled->OwnSpeed(), now);
@@ -5515,7 +5575,9 @@ namespace RemotePlayers
 			case StandInPipboy::Do::kNothing:
 				break;
 			}
-			AtWork(remote, actor, workReady, still, state->pitch, spot);
+			if (!remote.seatPose.Playing()) {
+				AtWork(remote, actor, workReady, still, state->pitch, spot);
+			}
 
 			KeepCalm(remote.calm, remote.id, actor, player, now);
 			// Our player let through it while held by it or with it put inside our body (StandInPass).

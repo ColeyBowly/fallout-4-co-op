@@ -3699,6 +3699,22 @@ namespace DevCommands
 			if (!actor || !Puppets::IsRegistered(actor) || args.size() < 2) {
 				return "error: usage: seat <puppetHex> <furnitureHex> [snap|activate] [ai] | seat <puppetHex> stand|hold|free";
 			}
+			// seat <standInHex> motion [<furnitureHex> [marker] | stand]: local seven-second sit, inspect or end early.
+			if (args[1] == "motion") {
+				const bool end = args.size() > 2 && args[2] == "stand";
+				const auto target = args.size() > 2 && !end ? LookupRef(args[2]) : nullptr;
+				std::uint8_t marker = 0;
+				if (args.size() > 3) {
+					const auto [ptr, ec] = std::from_chars(args[3].data(), args[3].data() + args[3].size(), marker);
+					if (ec != std::errc{} || ptr != args[3].data() + args[3].size() || marker >= Protocol::Seat::MARKERS) {
+						return "error: expected a decimal place number, 0 to 21";
+					}
+				}
+				if (args.size() > 2 && !end && !target) {
+					return "error: no such furniture reference";
+				}
+				return RemotePlayers::TestSeat(actor, target, marker, end);
+			}
 			if (args[1] == "stand") {
 				Puppets::StandUp(actor);
 			} else if (args[1] == "hold" || args[1] == "free") {

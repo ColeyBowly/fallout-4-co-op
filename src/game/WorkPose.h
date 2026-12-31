@@ -31,10 +31,10 @@ namespace WorkPose
 		[[nodiscard]] std::string_view What() const { return track.What(); }
 		[[nodiscard]] std::uint32_t    Begun() const { return track.Begun(); }
 
-	private:
-		// Its character controller stays out of it meanwhile (or not any more).
+		// Shared with SeatPose while it plays a file on this figure in place of Frame.
 		void Rest(RE::Actor* a_actor, bool a_on);
 
+	private:
 		StandInWork::Track                track;
 		TogetherPose::StopAgain           stop;            // a file that came in late
 		const RE::NiAVObject*             figure = nullptr;  // its 3D (only compared)

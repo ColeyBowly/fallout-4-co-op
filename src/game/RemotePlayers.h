@@ -63,6 +63,8 @@ namespace RemotePlayers
 	// The furniture they sit, lie or work in (a chair, a bed, a workbench, a terminal; not a power armor frame), or none:
 	// their stand-in is put in our copy of it, and stood up as they get up (StandInSeat.h).
 	void SetSeat(std::uint32_t a_id, const std::optional<Protocol::Seat>& a_seat);
+	// Dev: try a local seat for seven seconds, end the trial early, or inspect it.
+	[[nodiscard]] std::string TestSeat(RE::Actor* a_actor, RE::TESObjectREFR* a_ref, std::uint8_t a_marker, bool a_end);
 	// The form ID of a player's stand-in, or 0 when they have none right now.
 	std::uint32_t ActorIdOf(std::uint32_t a_id);
 
