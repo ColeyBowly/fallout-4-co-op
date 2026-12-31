@@ -1179,6 +1179,7 @@ namespace UiPages
 			const auto sending = ReportSend::Now();
 			// With friends' logs it can go once every friend's is here or isn't coming: it goes once.
 			const auto collecting = FriendReports::Ours().Now();
+			const bool sent = sending == ReportSend::Stage::kSent;
 			const bool all = !a_friends || (collecting != ReportShare::Asker::State::kAsking && collecting != ReportShare::Asker::State::kOpen &&
 											   std::ranges::none_of(FriendReports::Ours().Friends(), [](const auto& a_friend) { return a_friend.stage == ReportShare::Stage::kReceived; }));
 			if (all && sending != ReportSend::Stage::kSending && sending != ReportSend::Stage::kSent && ReportSend::Can()) {
@@ -1188,15 +1189,15 @@ namespace UiPages
 								} });
 			}
 			rows.push_back({ Text::Get("menu.report_folder"), [open] { open(BugReport::Destination::kFolder); } });
-			if (!ModIdentity::BUG_REPORT.empty()) {
+			if (!ModIdentity::BUG_REPORT.empty() && !sent) {
 				rows.push_back({ Text::Get("menu.report_page"), [open] { open(BugReport::Destination::kForm); } });
 			}
 			const auto title = Text::Get(a_friends ? "menu.report_friends_title" : "menu.report_written");
-			auto       body = a_friends ? FriendReportBody() : Text::Format("menu.report_written_text", { { "file", a_file } });
+			auto       body = a_friends ? FriendReportBody() : Text::Format(sent ? "report.post_copy" : "menu.report_written_text", { { "file", a_file } });
 			if (const auto said = SendingText(); !said.empty()) {
 				body = said + "\n\n" + body;
 			}
-			Show(title + "\n\n" + body + "\n\n" + Text::Get("menu.report_privacy"), std::move(rows));
+			Show(title + "\n\n" + body + (sent ? std::string{} : "\n\n" + Text::Get("menu.report_privacy")), std::move(rows));
 			if (a_friends) {
 				reportShowing = true;
 				reportBody = FriendReportBody();
@@ -1211,7 +1212,7 @@ namespace UiPages
 		void AskFriendReports();
 
 		// The page to report a bug from: what happened in the player's words, then the file, with friends' logs when they are here.
-		void ShowReportStart(void (*a_back)())
+		void ShowReportStart(void (*a_back)(), bool a_needWords = false)
 		{
 			if (!inPanel) {
 				ShowReport(BugReport::Write(BugReport::Why::kAsked).file, false, a_back);  // a message box takes no typing
@@ -1227,6 +1228,10 @@ namespace UiPages
 			std::vector<Button> rows{ { Text::Get("menu.back"), a_back } };
 			if (ReportSend::Can()) {
 				rows.push_back({ Text::Get("menu.report_send"), [say] {
+									if (typedReport.find_first_not_of(' ') == std::string::npos) {
+										ShowReportStart(reportBack, true);  // a report of nothing but logs says little
+										return;
+									}
 									say();
 									const auto file = BugReport::Write(BugReport::Why::kAsked).file;
 									if (!file.empty()) {
@@ -1247,7 +1252,7 @@ namespace UiPages
 			}
 			nextPage.input = true;
 			nextPage.inputText = UiChatEntry::Tail(typedReport);
-			ShowDialog(Text::Get("menu.bug_report"), Text::Get("menu.report_say"), std::move(rows));
+			ShowDialog(Text::Get("menu.bug_report"), Text::Get(a_needWords ? "report.post_say_first" : "menu.report_say"), std::move(rows));
 			lastBody = {};  // not for the dev channel's report (Describe)
 			typing = Typing::kReport;
 			UiPanel::CaptureText(true);
@@ -2418,7 +2423,7 @@ namespace UiPages
 		}
 		if (std::exchange(reportAsked, false)) {
 			Show(Text::Get("menu.bug_report_hint"), { { Text::Get("menu.close"), {} } });  // a page first, as for the chat
-			ShowReportStart(ShowMain);
+			ShowReportStart([] { UiPanel::Close(); });  // back to the menu it was opened from
 			return;
 		}
 		if (std::exchange(chatAsked, false)) {
