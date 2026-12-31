@@ -4126,7 +4126,10 @@ namespace WorldSync
 			if (const auto player = RE::PlayerCharacter::GetSingleton(); !player || player->IsInCombat() || player->GetCurrentScene()) {
 				return;
 			}
-			if (const auto find = findsHeard.Next(findsHad)) {
+			if (const auto find = findsHeard.Next(findsHad); find && findsHad.Full()) {
+				findsHeard.Done(find->ref);
+				REX::WARN("WorldSync: a friend's find {:08X} (base {:08X}): the book of finds is full ({}); left", find->ref, find->base, findsHad.Size());
+			} else if (find) {
 				nextFind = a_now + 2s;
 				ApplyFind(*find, a_now);
 			}
@@ -4778,9 +4781,12 @@ namespace WorldSync
 		lootRule.OnWelcome(a_perPlayerLoot);
 	}
 
-	void OnWorldKept()
+	void OnWorldKept(bool a_newGame)
 	{
 		AdoptFinds();
+		if (a_newGame) {
+			findsHeard.NewCharacter();
+		}
 		findsHeard.In();
 	}
 

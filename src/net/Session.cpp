@@ -3627,7 +3627,7 @@ namespace Session
 					Notify("session.character_changed_left");
 				}
 			},
-			[](const Protocol::WorldRequest& a_request) {
+			[a_newGame](const Protocol::WorldRequest& a_request) {
 				// What we built, moved or scrapped before the load and haven't sent yet goes first: after the request the server
 				// would tag it with the loaded world's character (its next record's), and that world would report it gone. Unless the
 				// loaded world is the one the server knows already (a death reload, a quickload): then it waits its turn.
@@ -3636,7 +3636,7 @@ namespace Session
 				}
 				SendOut(Protocol::Encode(a_request), true);
 				Drops::SendRecord();  // what the loaded world holds of the items given: the server makes the session agree
-				WorldSync::OnWorldKept();
+				WorldSync::OnWorldKept(a_newGame);
 				REX::INFO("Session: save loaded; asking for the session's changes since #{}", a_request.containerFrom);
 			});
 		wentBackNotice.OnLoad(welcomed);

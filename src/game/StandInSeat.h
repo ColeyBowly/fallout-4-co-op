@@ -90,6 +90,7 @@ namespace StandInSeat
 		std::uint32_t ref = 0;
 		std::uint32_t base = 0;
 		float         x = 0, y = 0, z = 0;  // where the furniture stands
+		std::uint8_t  marker = Protocol::Seat::NO_MARKER;  // which place of it is ours
 	};
 
 	// The seat our status tells, or none.
@@ -99,7 +100,7 @@ namespace StandInSeat
 			return std::nullopt;
 		}
 		// Furniture made in our game (built in a settlement) is another reference, or none, elsewhere: it goes by base and place.
-		Protocol::Seat seat{ .ref = Protocol::IsShareableRef(a_own.ref) ? a_own.ref : 0, .base = a_own.base, .x = std::round(a_own.x), .y = std::round(a_own.y), .z = std::round(a_own.z) };
+		Protocol::Seat seat{ .ref = Protocol::IsShareableRef(a_own.ref) ? a_own.ref : 0, .base = a_own.base, .x = std::round(a_own.x), .y = std::round(a_own.y), .z = std::round(a_own.z), .marker = a_own.marker };
 		return seat.Valid() ? std::optional{ seat } : std::nullopt;
 	}
 

@@ -433,7 +433,7 @@ namespace NpcSync
 			a_firm = false;
 			if (const auto topics = Dialogue::TopicManager(); topics && topics->menuOpen) {
 				const auto speaker = topics->speaker.get();
-				const auto id = speaker ? speaker->GetFormID() : 0u;
+				const auto id = speaker ? SessionId(speaker->GetFormID()) : 0u;  // a spawn's is the session's, as the owners' are
 				if (id && speaker->As<RE::Actor>() && owners.contains(id) && LoadedActor(id)) {
 					a_firm = true;
 					return id;
@@ -1952,7 +1952,7 @@ namespace NpcSync
 					const auto way = seatCopies.Snap(a_id) ? Puppets::Entry::kSnap : Puppets::Entry::kActivate;
 					++work.tries;
 					work.triedAt = a_played;
-					const bool asked = Puppets::Enter(a_actor, target.get(), way);
+					const bool asked = Puppets::Enter(a_actor, target.get(), way, told->marker);
 					Puppets::Hold(a_actor, true);
 					work.held = true;
 					if (MoveSync::Loggable(seatsEntered + seatsMissed + 1) || work.tries > 1) {
@@ -4670,7 +4670,7 @@ namespace NpcSync
 		} else if (talkFirm) {
 			// A friend started this one at the same moment: both pressed E before either status came, or it greeted both. The game
 			// that runs it keeps it, else the lower player id.
-			if (const auto verdict = TalkOwner::Decide(peerTalks, localId, talkingTo, true, now, OwnerOf(talkingTo), claimBook.AwaitsAnswer(talkingTo)); !verdict.ours) {
+			if (const auto verdict = TalkOwner::Decide(peerTalks, localId, talkingTo, true, now, OwnerOf(talkingTo), claimBook.AwaitsAnswer(talkingTo, now)); !verdict.ours) {
 				const auto npc = std::exchange(talkingTo, 0u);
 				talkFirm = false;
 				Refuse(npc, verdict.owner, now);

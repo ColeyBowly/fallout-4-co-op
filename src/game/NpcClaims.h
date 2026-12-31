@@ -71,7 +71,7 @@ namespace NpcClaims
 				return {};
 			}
 			asked[a_id] = a_now;
-			awaited[a_id] = a_now;
+			awaited.try_emplace(a_id, Asked{ a_now }).first->second.last = a_now;  // asked again in the same talk, it is the first ask that waits
 			Claimed(a_id, Reason::kInteract, a_now);
 			if (!Protocol::IsSpawnRef(a_id)) {
 				return { Hit::kTakeover };
@@ -85,7 +85,11 @@ namespace NpcClaims
 		[[nodiscard]] bool TakeoverPending(std::uint32_t a_id) const { return asked.contains(a_id); }
 
 		// Whether we asked to take a_id over and the server has yet to say whose it is (ANSWER_WAIT at most).
-		[[nodiscard]] bool AwaitsAnswer(std::uint32_t a_id) const { return awaited.contains(a_id); }
+		[[nodiscard]] bool AwaitsAnswer(std::uint32_t a_id, Clock::time_point a_now) const
+		{
+			const auto it = awaited.find(a_id);
+			return it != awaited.end() && a_now - it->second.first < ANSWER_WAIT;
+		}
 
 		// Whether a claim for this reason may go now.
 		[[nodiscard]] bool Due(std::uint32_t a_id, Reason a_reason, Clock::time_point a_now) const
@@ -166,7 +170,7 @@ namespace NpcClaims
 			std::erase_if(claims, [&](const auto& a_entry) { return a_now - a_entry.second.at >= RETRY; });
 			std::erase_if(refused, [&](const auto& a_entry) { return a_now - a_entry.second >= COMPANION_BACKOFF; });
 			std::erase_if(asked, [&](const auto& a_entry) { return a_now - a_entry.second >= TAKEOVER_COOLDOWN; });
-			std::erase_if(awaited, [&](const auto& a_entry) { return a_now - a_entry.second >= ANSWER_WAIT; });
+			std::erase_if(awaited, [&](const auto& a_entry) { return a_now - a_entry.second.last >= ANSWER_WAIT; });
 			std::erase_if(keeps, [&](const auto& a_entry) { return a_now - a_entry.second >= HIT_KEEP_INTERVAL; });
 		}
 
@@ -196,7 +200,12 @@ namespace NpcClaims
 
 		std::unordered_map<std::uint32_t, Claim>             claims;        // awaiting an answer
 		std::unordered_map<std::uint32_t, Clock::time_point> refused;       // companion claims refused, and when
-		std::unordered_map<std::uint32_t, Clock::time_point> awaited;       // takeovers asked for that the server hasn't answered, and when
+		struct Asked
+		{
+			Clock::time_point first{};
+			Clock::time_point last{};
+		};
+		std::unordered_map<std::uint32_t, Asked> awaited;  // takeovers asked for that the server hasn't answered, and when
 		std::unordered_map<std::uint32_t, Clock::time_point> asked;         // NPCs others run our hits asked for, and when
 		std::unordered_map<std::uint32_t, Clock::time_point> keeps;         // NPCs we run, claimed again with our hit, and when
 		std::unordered_set<std::uint32_t>                    foughtSpawns;  // friends' spawns our hits noted us fighting

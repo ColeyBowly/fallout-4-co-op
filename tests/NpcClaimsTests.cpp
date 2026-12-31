@@ -442,13 +442,30 @@ TEST("npc claims: a takeover asked for awaits its answer until the server names 
 	constexpr std::uint32_t TALKER = 0x0001CA7D;
 	static_cast<void>(book.OnHit(TALKER, 3, 2, t0));
 	book.Expire(t0 + 4s);
-	CHECK(book.AwaitsAnswer(TALKER));  // a slow link: the talk isn't judged by the ids yet (TalkOwner::Decide)
+	CHECK(book.AwaitsAnswer(TALKER, t0 + 4s));  // a slow link: the talk isn't judged by the ids yet (TalkOwner::Decide)
 	book.Answered(TALKER, 1, 2, t0 + 4s);
-	CHECK(!book.AwaitsAnswer(TALKER));
+	CHECK(!book.AwaitsAnswer(TALKER, t0 + 4s));
 	static_cast<void>(book.OnHit(TALKER, 1, 2, t0 + 20s));
-	CHECK(book.AwaitsAnswer(TALKER));
+	CHECK(book.AwaitsAnswer(TALKER, t0 + 20s));
 	book.Expire(t0 + 31s);
-	CHECK(!book.AwaitsAnswer(TALKER));
+	CHECK(!book.AwaitsAnswer(TALKER, t0 + 31s));
 	static_cast<void>(book.OnHit(TALKER, 2, 2, t0 + 40s));  // ours: nothing asked
-	CHECK(!book.AwaitsAnswer(TALKER));
+	CHECK(!book.AwaitsAnswer(TALKER, t0 + 40s));
+}
+
+TEST("npc claims: asked again and again with no answer, the wait still ends ten seconds after the first ask")
+{
+	using namespace std::chrono_literals;
+	NpcClaims::Book book;
+	const auto      t0 = NpcClaims::Clock::time_point{} + 1h;
+	constexpr std::uint32_t TALKER = 0x0001CA7D;
+	for (auto at = 0s; at <= 18s; at += 2s) {  // the talk's claim, every 2 s
+		static_cast<void>(book.OnHit(TALKER, 3, 2, t0 + at));
+		book.Expire(t0 + at);
+		CHECK(book.AwaitsAnswer(TALKER, t0 + at) == (at < 10s));
+	}
+	// The talk over and nothing asked for a while, a new one waits anew.
+	book.Expire(t0 + 40s);
+	static_cast<void>(book.OnHit(TALKER, 3, 2, t0 + 40s));
+	CHECK(book.AwaitsAnswer(TALKER, t0 + 41s));
 }

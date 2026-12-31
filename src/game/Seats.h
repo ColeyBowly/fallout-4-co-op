@@ -58,6 +58,12 @@ namespace Seats
 	// the log; empty with a marker free, or nothing to do.
 	[[nodiscard]] std::string MakeRoom(RE::TESObjectREFR* a_furniture, const std::function<bool(RE::Actor*)>& a_mirrored = {});
 
+	// Which place of the furniture is the actor's, by the engine's number (Protocol::Seat::NO_MARKER: none).
+	[[nodiscard]] std::uint8_t MarkerOf(RE::TESObjectREFR* a_furniture, const RE::Actor* a_actor);
+
+	// Whether that place is there and nobody has it.
+	[[nodiscard]] bool MarkerFree(RE::TESObjectREFR* a_furniture, std::uint8_t a_marker);
+
 	// Whether a marker of it is free, and who has the others, for the log.
 	[[nodiscard]] std::string UsersOf(RE::TESObjectREFR* a_furniture);
 

@@ -30,7 +30,7 @@ namespace WorldSync
 	// The server welcomed us (the session's side of it goes through SessionSteps). a_perPlayerLoot: the host's
 	// bOwnLoot (Protocol::SessionRules::perPlayerLoot), which our game plays by whatever our own ini says.
 	void OnWelcome(bool a_friendlyFire, bool a_perPlayerLoot, std::uint32_t a_hostId, std::uint64_t a_character);  // a_character: ours (Session)
-	void OnWorldKept();  // a save loaded in the session is a world of it (SessionSteps::OnGameLoaded): the same character's
+	void OnWorldKept(bool a_newGame);  // a save loaded in the session is a world of it (SessionSteps::OnGameLoaded): the same character's
 	// The host changed the session's per-player loot rule as it runs (kSessionRules): played by from the next move.
 	void OnRules(bool a_perPlayerLoot);
 	// Our game left the session (Session's SwitchServer: we left, stopped hosting, or join another host), not a moment

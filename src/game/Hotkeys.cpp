@@ -40,6 +40,7 @@ namespace Hotkeys
 			bool              physical = false;  // down at all
 			bool              held = false;      // the hold action fired for this press
 			Clock::time_point since{};
+			std::uint32_t     vk = 0;            // the key it is on, as last looked at (0: never looked at)
 			int               logged = 0;        // presses written to the log (the first few: LOGGED_PRESSES)
 		};
 
@@ -64,6 +65,9 @@ namespace Hotkeys
 		bool devHudShared = false;  // its key is another of ours: said once
 
 		// For Describe: how often Poll ran, and the last actions it produced.
+		constexpr auto    SETTLE = 2 * KeyReader::EVERY_BEHIND;
+		Clock::time_point settledAt{};  // hotkeys act from then on
+
 		std::uint64_t polls = 0;
 		std::uint64_t actionsFired = 0;
 		std::uint64_t blockedPresses = 0;  // a hotkey went down while focus, a menu or a chord blocked it
@@ -214,10 +218,15 @@ namespace Hotkeys
 	{
 		std::vector<Action> actions;
 		const auto&         settings = Config::Get();
-		const bool          active = GameHasFocus() && !MenuOpen();
+		const auto          now = Clock::now();
+		// The keys are read up to KeyReader::EVERY_BEHIND ago. Right after a menu closed or the window came to the front, the press
+		// that did it (F1 closing our menu) may only now be seen going down, and would open it again: it is let pass first.
+		if (!GameHasFocus() || MenuOpen()) {
+			settledAt = now + SETTLE;
+		}
+		const bool active = now >= settledAt;
 		// A chord with Alt, Ctrl or Win belongs to something else (Alt+F9 is ShadowPlay's record key): not ours.
 		const bool          chord = IsDown(0x12) || IsDown(0x11) || IsDown(0x5B) || IsDown(0x5C);
-		const auto          now = Clock::now();
 		if (polls++ == 0) {
 			LogMethod();
 		}
@@ -227,6 +236,9 @@ namespace Hotkeys
 		// Whether the key went down now, and is ours to take.
 		const auto pressed = [&](Key& a_key, std::uint32_t a_vk, bool a_down, std::string_view a_name) {
 			const bool physical = a_down;
+			if (std::exchange(a_key.vk, a_vk) != a_vk) {
+				a_key.physical = physical;  // bound to this key just now: what was held or tapped before means nothing
+			}
 			const bool down = active && !chord && physical;
 			anyHotkey |= physical;
 			// Not while a box takes text: the key is then a letter of a line or a password.
@@ -246,9 +258,11 @@ namespace Hotkeys
 			a_key.physical = physical;
 			return fresh;
 		};
-		// Fires when the key goes down.
+		// Fires when the key goes down, a tap too short for a frame to see it down included.
 		const auto press = [&](Key& a_key, std::uint32_t a_vk, Action a_action, std::string_view a_name) {
-			if (pressed(a_key, a_vk, IsDown(a_vk), a_name)) {
+			const auto key = TakeKey(a_vk);
+			const bool bound = a_key.vk == a_vk;
+			if (pressed(a_key, a_vk, key.down || (bound && key.pressed), a_name)) {
 				actions.push_back(a_action);
 			}
 		};
@@ -257,7 +271,7 @@ namespace Hotkeys
 		// Ping: a tap, a second tap and a hold mean different things.
 		{
 			const auto key = TakeKey(settings.keyPing);
-			const bool since = key.pressed && polls > 1;  // the first look has no last one
+			const bool since = key.pressed && ping.vk == settings.keyPing;  // the first look at a key has no last one
 			(void)pressed(ping, settings.keyPing, key.down, "ping");
 			if (const auto touch = pingTouch.Look(ping.physical, since, active && !chord, now)) {
 				actions.push_back(touch->again ? Action::kPingEnemy : touch->meaning == PingGestures::Meaning::kGoing ? Action::kPingGoing : Action::kPing);
@@ -267,7 +281,7 @@ namespace Hotkeys
 		press(chat, settings.keyChat, Action::kChat, "chat");
 		{
 			const auto key = TakeKey(settings.keyTogether);
-			const bool since = key.pressed && polls > 1;
+			const bool since = key.pressed && together.vk == settings.keyTogether;
 			(void)pressed(together, settings.keyTogether, key.down, "together");
 			if (const auto touch = togetherTouch.Look(together.physical, since, active && !chord, now); touch && !touch->again) {
 				actions.push_back(touch->meaning == PingGestures::Meaning::kGoing ? Action::kTogetherList : Action::kTogether);
@@ -284,7 +298,8 @@ namespace Hotkeys
 			}
 		} else {
 			for (std::size_t i = 0; i < suggest.size(); ++i) {
-				suggest[i].physical = IsDown(TalkVotes::KEYS[i]);  // one held as the choices come up is no answer to them
+				suggest[i].vk = TalkVotes::KEYS[i];
+				suggest[i].physical = TakeKey(TalkVotes::KEYS[i]).down;  // one tapped before or held as the choices come up is no answer to them
 			}
 		}
 		// Not when another of our keys has it: an ini from before 0.8.5 has the clap on F11.

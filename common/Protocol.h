@@ -3532,12 +3532,16 @@ namespace Protocol
 		std::uint32_t ref = 0;   // the furniture itself when every game has it (a pre-placed one), 0 for one made in their game
 		std::uint32_t base = 0;  // its base form: one made in their game (a settlement's chair) is found by base and place
 		float         x = 0, y = 0, z = 0;  // where it stands in their world
+		std::uint8_t  marker = NO_MARKER;    // which place of it (a couch has three), by the engine's own number (0.46.0)
+
+		static constexpr std::uint8_t MARKERS = 22;  // the engine's most
+		static constexpr std::uint8_t NO_MARKER = 0xFF;  // not known: any free one
 
 		bool operator==(const Seat&) const = default;
 
 		[[nodiscard]] bool Valid() const
 		{
-			return base != 0 && (ref == 0 || IsShareableRef(ref)) && InWorld(x) && InWorld(y) && InWorld(z);
+			return base != 0 && (ref == 0 || IsShareableRef(ref)) && InWorld(x) && InWorld(y) && InWorld(z) && (marker < MARKERS || marker == NO_MARKER);
 		}
 	};
 
@@ -8363,6 +8367,7 @@ namespace Protocol
 		a_w.F32(a_seat.x);
 		a_w.F32(a_seat.y);
 		a_w.F32(a_seat.z);
+		a_w.U8(a_seat.marker);
 	}
 
 	inline Seat ReadSeat(Reader& a_r)
@@ -8373,6 +8378,7 @@ namespace Protocol
 		seat.x = a_r.F32();
 		seat.y = a_r.F32();
 		seat.z = a_r.F32();
+		seat.marker = a_r.U8();
 		return seat;
 	}
 

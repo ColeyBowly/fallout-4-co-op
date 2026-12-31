@@ -2,6 +2,27 @@
 
 What was changed and decided in this project, newest first. 0.45.0 is public on GitHub; nothing is on Nexus.
 
+## 2026-12-31
+
+### Decisions
+- **Loot: everyone gets their own full copy** (Cole, after the first real session). A friend emptying a box or a body leaves yours full.
+- **One-time finds: everyone gets theirs**, with a word on screen (Cole). Bobbleheads, perk magazines, the "You're SPECIAL!" book.
+- **One talk per NPC**: whoever's game runs the NPC has the talk, friends watch and vote.
+- **Bug reports from the pause menu**, sent to Cole's private Discord forum. The link is in no public file.
+- A find made while a friend was disconnected is not given to them later. A save made before 0.46.0 has no list of finds: an item
+  found and sold in it can come once more.
+
+### Changes
+- Steps drawn at a friend's real speed (the "ice"), looting and reaching drawn, crouching and jumping told at once.
+- Each place of a couch is told, so a friend sits where they really sit.
+- The hotkeys are read on a thread of their own, Havok checks and the Pip-Boy's door reads spread over frames.
+- After Astra's review: a new game's character gets nothing the last one's friends found, a lost answer about an NPC no longer
+  leaves two talks open, a full list of finds gives nothing, and F1 closing our menu can't open it again.
+
+### Findings
+- **Part of the fps drops was ours:** asking Windows for 27 keys a frame took 1 ms of every frame, up to 5. The mod's work a
+  frame fell from about 1.4 ms to 0.33-0.39 ms (two copies standing in Sanctuary, another game running). Not measured in a fight.
+
 ## 2026-12-30
 
 ### Decisions

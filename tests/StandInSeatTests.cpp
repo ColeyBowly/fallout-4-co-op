@@ -226,7 +226,7 @@ TEST("seats: a seat travels in the status (protocol 31), and one while in power 
 	// None: the packet is as it was before seats.
 	auto none = status;
 	none.seat.reset();
-	CHECK(Protocol::Encode(none, MT::kReportStatus).size() + 20 == Protocol::Encode(status, MT::kReportStatus).size());
+	CHECK(Protocol::Encode(none, MT::kReportStatus).size() + 21 == Protocol::Encode(status, MT::kReportStatus).size());
 	CHECK(Protocol::DecodePlayerStatus(Protocol::Encode(none, MT::kReportStatus)) == none);
 
 	// With a parked frame too: both follow, the frame first.
@@ -611,4 +611,20 @@ TEST("seats: a stand-in is never put in a memory's lounger, so a friend's own pr
 	CHECK(StandInSeat::Choose({ .wanted = false }) == Act::kFollow);
 	// In power armor the frames' own, as ever.
 	CHECK(StandInSeat::Choose({ .wanted = true, .refused = true, .near = true, .inArmor = true }) == Act::kFollow);
+}
+
+TEST("seats: which place of a couch is theirs travels too, and one no furniture has is refused")
+{
+	auto own = OnTheCouch();
+	REQUIRE(StandInSeat::Tell(own));
+	CHECK(StandInSeat::Tell(own)->marker == Seat::NO_MARKER);
+	own.marker = 2;
+	Protocol::PlayerStatus status{ .playerId = 2, .seat = StandInSeat::Tell(own) };
+	const auto             type = MT::kReportStatus;
+	const auto             out = Protocol::DecodePlayerStatus(Protocol::Encode(status, type));
+	REQUIRE(out && out->seat);
+	CHECK(out->seat->marker == 2);
+	CHECK(*out->seat != *StandInSeat::Tell(OnTheCouch()));  // told again once the place is known
+	status.seat->marker = Seat::MARKERS;
+	CHECK(!Protocol::DecodePlayerStatus(Protocol::Encode(status, type)));
 }

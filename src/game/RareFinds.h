@@ -67,12 +67,17 @@ namespace RareFinds
 		static constexpr std::size_t   MAX = 1024;  // the game and its DLC have some 170
 		static constexpr std::size_t   BYTES = 9;   // of one: the reference, the item, out
 
-		void Add(std::uint32_t a_ref, std::uint32_t a_base, bool a_out)
+		// False: no room, or no reference.
+		bool Add(std::uint32_t a_ref, std::uint32_t a_base, bool a_out)
 		{
-			if (a_ref != 0 && (refs.size() < MAX || refs.contains(a_ref))) {
-				refs[a_ref] = { a_base, a_out };
+			if (a_ref == 0 || (Full() && !refs.contains(a_ref))) {
+				return false;
 			}
+			refs[a_ref] = { a_base, a_out };
+			return true;
 		}
+		// Nothing more can be written down, so nothing more is given: it would be given again after every load.
+		[[nodiscard]] bool Full() const { return refs.size() >= MAX; }
 		[[nodiscard]] bool Has(std::uint32_t a_ref) const { return refs.contains(a_ref); }
 		// Whether one of this item is accounted for: the same issue lies in two places.
 		[[nodiscard]] bool HasItem(std::uint32_t a_base) const
@@ -168,6 +173,8 @@ namespace RareFinds
 		// to be the session's (Session, or In for one loaded in it). A link that is down for a moment says nothing here.
 		void Left() { in = false; }
 		void In() { in = true; }
+		// A new game started while in the session: what friends found for the character before is not the new one's.
+		void NewCharacter() { finds.clear(); }
 
 		// Told again, it is new again: its finder loaded a save from before it. False: no room.
 		bool Hear(const Find& a_find)

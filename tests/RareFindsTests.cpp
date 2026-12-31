@@ -153,3 +153,26 @@ TEST("rare finds: the server tells the others what was found and by whom, once")
 	f.fake->Deliver(1, other);
 	CHECK(Decoded(Received(f, 2), MT::kRefPickedUp, Protocol::DecodeRefPickedUp).size() == 1);
 }
+
+TEST("rare finds: a full book takes no more, and a new game's character gets none of the last one's")
+{
+	RareFinds::Book book;
+	for (std::uint32_t i = 1; i <= RareFinds::Book::MAX; ++i) {
+		CHECK(!book.Full());
+		CHECK(book.Add(i, 0x1000 + i, false));
+	}
+	CHECK(book.Full());
+	CHECK(!book.Add(0xFFFF, 1, false));
+	CHECK(!book.Has(0xFFFF));
+	CHECK(book.Add(1, 0x1001, true));  // one it has is still set
+
+	RareFinds::Heard heard;
+	heard.Session(7, 1);
+	CHECK(heard.Hear({ 0x20, 0x30, 2 }));
+	heard.Loaded();
+	heard.NewCharacter();
+	heard.In();
+	CHECK(!heard.Next({}));
+	CHECK(heard.Hear({ 0x21, 0x31, 2 }));  // what is found from then on is theirs
+	CHECK(heard.Next({}));
+}

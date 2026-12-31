@@ -243,6 +243,7 @@ namespace RemotePlayers
 			std::optional<ArmorFrames::PlayTime> seatReadySince;  // that stand-in has had its 3D and AI process since (StandInSeat::READY_AFTER)
 			bool                 seatHeld = false;       // the stand-in is held for it (Puppets::Hold)
 			bool                 seatLogged = false;     // whether it got in, or did not, was logged for this seat
+			bool                 seatMoved = false;      // it was taken out of the wrong place of its seat once (UpdateSeat)
 			std::uint8_t         menu = Protocol::MenuKind::kNone;  // the menu they are in (their status)
 			bool                 reaching = false;       // they reach for something, no menu open (their status: ReachTell)
 			Clock::time_point    statusAt{};             // when their latest status came (one comes every 2 s while their game runs, a menu open or not)
@@ -2104,6 +2105,7 @@ namespace RemotePlayers
 			a_player.seatTries = 0;
 			a_player.seatTryLogged = 0;
 			a_player.seatLogged = false;
+			a_player.seatMoved = false;
 		}
 
 		// Puts the stand-in in the furniture their status names, holds it there, and stands it up as they get up
@@ -2135,6 +2137,18 @@ namespace RemotePlayers
 			facts.inArmor = Equipment::InPowerArmor(a_actor);
 			facts.inTarget = in && target && in.get() == target.get();
 			facts.inOther = in && !facts.inTarget && !in->As<RE::Actor>();
+			// In another place of it than theirs (their game named the place a moment after the furniture): out, and into the right
+			// one while that is free.
+			// Once a seat, and only where the engine names the place it is in.
+			if (facts.inTarget && !a_player.seatLogged && !a_player.seatMoved) {
+				const auto place = Seats::MarkerOf(target.get(), a_actor);
+				if (place != Protocol::Seat::NO_MARKER && place != a_player.seat->marker && Seats::MarkerFree(target.get(), a_player.seat->marker)) {
+					a_player.seatMoved = true;
+					facts.inTarget = false;
+					facts.inOther = true;
+					REX::INFO("RemotePlayers: player {}'s stand-in is in place {} of furniture {:08X}, they are in place {}: seated anew", a_player.id, place, target->GetFormID(), a_player.seat->marker);
+				}
+			}
 			facts.tries = a_player.seatTries;
 			facts.sinceTried = a_played - a_player.seatTriedAt;
 
@@ -2171,7 +2185,7 @@ namespace RemotePlayers
 					const auto way = StandInSeat::SnapNext(a_player.seatTries) ? Puppets::Entry::kSnap : Puppets::Entry::kActivate;
 					++a_player.seatTries;
 					a_player.seatTriedAt = a_played;
-					const bool asked = Puppets::Enter(a_actor, target.get(), way);
+					const bool asked = Puppets::Enter(a_actor, target.get(), way, a_player.seat->marker);
 					Puppets::Hold(a_actor, true);
 					a_player.seatHeld = true;
 					const auto base = target->GetObjectReference();
@@ -2191,7 +2205,8 @@ namespace RemotePlayers
 				} else if (!a_player.seatLogged && facts.inTarget) {
 					a_player.seatLogged = true;
 					++seatsEntered;
-					REX::INFO("RemotePlayers: player {} stand-in {:08X} is in furniture {:08X} (sit state {}) after {} way(s) in", a_player.id, a_actor->GetFormID(), in->GetFormID(), static_cast<int>(a_actor->DoGetSitSleepState()), a_player.seatTries);
+					REX::INFO("RemotePlayers: player {} stand-in {:08X} is in furniture {:08X} (sit state {}, place {}, theirs {}) after {} way(s) in", a_player.id, a_actor->GetFormID(), in->GetFormID(), static_cast<int>(a_actor->DoGetSitSleepState()),
+						Seats::MarkerOf(in.get(), a_actor), a_player.seat->marker, a_player.seatTries);
 				} else if (!a_player.seatLogged && ((facts.found && StandInSeat::Spent(facts)) || (!facts.found && a_player.seatSearch.looks >= Seats::LOOKS_SAID))) {
 					a_player.seatLogged = true;
 					++seatsMissed;

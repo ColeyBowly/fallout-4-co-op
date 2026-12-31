@@ -21,7 +21,7 @@ namespace Seats
 		constexpr REL::ID GET_MARKER_USER{ 2202566 };          // TESObjectREFR::GetMarkerUser(ActorHandle&, uint, bool) (+55EA40)
 		constexpr REL::ID HAS_FREE_MARKER{ 2202569 };          // TESObjectREFR::HasFreeMarker(bool) (+55F0B0)
 		constexpr REL::ID SET_MARKER_USED{ 0, 0, 2202567 };    // TESObjectREFR::SetMarkerUsed(uint, Actor&, bool used, bool force) (+55EB70)
-		constexpr std::uint32_t FURNITURE_MARKERS = 22;        // the engine's loops' bound
+		constexpr std::uint32_t FURNITURE_MARKERS = Protocol::Seat::MARKERS;  // the engine's loops' bound
 
 		bool MarkersKnown()
 		{
@@ -68,6 +68,32 @@ namespace Seats
 				.up = static_cast<std::int32_t>(a_user->DoGetSitSleepState()) == 0,
 			};
 		}
+	}
+
+	std::uint8_t MarkerOf(RE::TESObjectREFR* a_furniture, const RE::Actor* a_actor)
+	{
+		auto       marker = Protocol::Seat::NO_MARKER;
+		const auto base = FurnitureBase(a_furniture);
+		if (base && MarkersKnown()) {
+			ForEachUser(a_furniture, base, [&](std::uint32_t a_marker, RE::Actor* a_user) {
+				if (a_user == a_actor && marker == Protocol::Seat::NO_MARKER) {
+					marker = static_cast<std::uint8_t>(a_marker);
+				}
+			});
+		}
+		return marker;
+	}
+
+	bool MarkerFree(RE::TESObjectREFR* a_furniture, std::uint8_t a_marker)
+	{
+		const auto base = FurnitureBase(a_furniture);
+		if (!base || a_marker >= FURNITURE_MARKERS || !MarkersKnown()) {
+			return false;
+		}
+		static Runtime::Relocation<bool (*)(const RE::TESFurniture*, std::uint32_t)> enabled{ GET_MARKER_ENABLED };
+		bool                                                                         taken = false;
+		ForEachUser(a_furniture, base, [&](std::uint32_t a_each, RE::Actor*) { taken |= a_each == a_marker; });
+		return !taken && enabled(base, a_marker);
 	}
 
 	std::string UsersOf(RE::TESObjectREFR* a_furniture)
@@ -149,6 +175,7 @@ namespace Seats
 		own.x = seat->data.location.x;
 		own.y = seat->data.location.y;
 		own.z = seat->data.location.z;
+		own.marker = MarkerOf(seat.get(), a_actor);
 		return used;
 	}
 

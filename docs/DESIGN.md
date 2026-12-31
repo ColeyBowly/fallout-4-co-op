@@ -7436,6 +7436,8 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   without freeing them: the world is being torn down, and a static's destructor would run after it). Nothing of a
   stand-in's 3D is touched while a loading screen is up. `menubadges` (DEV-CHANNEL.md) says what was loaded,
   who wears it and how often it was hung and taken off.
+- Which place of it (a couch has three) is told too (`Seat::marker`, the engine's number, 0.46.0): the stand-in, or an NPC's copy, takes that
+  one while it is free (`Actor::PutActorInChairBedQuick`), else the first free one.
 - Furniture (`StandInSeat.h`; protocol 31): while the player sits, lies or works in furniture (a chair, couch, bench,
   stool, bed, sleeping bag, workbench, chem or cooking station, terminal: the engine's sit/sleep state says they are in
   it or getting in, and it names the furniture they occupy), the status carries it: the reference when every game has

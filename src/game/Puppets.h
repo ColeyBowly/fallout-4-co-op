@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include "Protocol.h"
 #include "game/GraphChannels.h"
 #include "game/MirrorGait.h"
 #include "game/MotionDrive.h"
@@ -371,7 +372,8 @@ namespace Puppets
 	};
 	// Asks the engine to put the puppet in the furniture, and holds it (Hold). It can take a frame or more: see FurnitureOf.
 	// False if it could not be asked, or the engine said no at once (kSnap). Main thread.
-	bool Enter(RE::Actor* a_actor, RE::TESObjectREFR* a_furniture, Entry a_way);
+	// a_marker: the place of it to take, while that is free (Protocol::Seat::marker); by the snap only.
+	bool Enter(RE::Actor* a_actor, RE::TESObjectREFR* a_furniture, Entry a_way, std::uint8_t a_marker = Protocol::Seat::NO_MARKER);
 
 	// Takes the puppet out of the furniture it is in at once, standing where it is (as a mirror is stood up when its owner's
 	// copy walks off), and lets go of it (Hold). False if it was in none.

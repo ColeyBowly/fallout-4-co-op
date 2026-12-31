@@ -32,6 +32,7 @@
 #include "game/StandInTime.h"
 #include "game/StandInMove.h"
 #include "game/StandInEffects.h"
+#include "game/Seats.h"
 #include "game/StandInSpells.h"
 #include "game/StandInVoice.h"
 #include "game/SubgraphSwitch.h"
@@ -3430,7 +3431,7 @@ namespace Puppets
 		constexpr REL::ID SNAP_INTO_INTERACTION{ 2227202 };  // (Actor*, TESObjectREFR*) (+BB33A0)
 	}
 
-	bool Enter(RE::Actor* a_actor, RE::TESObjectREFR* a_furniture, Entry a_way)
+	bool Enter(RE::Actor* a_actor, RE::TESObjectREFR* a_furniture, Entry a_way, std::uint8_t a_marker)
 	{
 		if (!a_actor || !a_furniture || !IsRegistered(a_actor)) {
 			return false;
@@ -3444,7 +3445,12 @@ namespace Puppets
 			if (snap.On()) {
 				static Runtime::Relocation<bool (*)(RE::Actor*, RE::TESObjectREFR*)> snapInto{ SNAP_INTO_INTERACTION };
 				static Runtime::Relocation<bool (*)(RE::Actor*)>                      knockedOrUp{ KNOCKED_OR_UP };
-				asked = a_actor->currentProcess && a_actor->Get3D() && a_furniture->Get3D() && !knockedOrUp(a_actor) && snapInto(a_actor, a_furniture);
+				asked = a_actor->currentProcess && a_actor->Get3D() && a_furniture->Get3D() && !knockedOrUp(a_actor);
+				if (asked && !FurnitureOf(a_actor) && Seats::MarkerFree(a_furniture, a_marker)) {
+					asked = a_actor->PutActorInChairBedQuick(a_furniture, a_marker);  // the call the engine's ends in, with the first free marker
+				} else if (asked) {
+					asked = snapInto(a_actor, a_furniture);
+				}
 			} else {
 				// Both ends need a script object, and a stand-in or a plain chair is bound to none until one is made for it
 				// (as LooksMenu does for a stand-in). The VM runs the call a frame or more later.
