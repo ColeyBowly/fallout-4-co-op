@@ -23,6 +23,10 @@ What was changed and decided in this project, newest first. 0.45.0 is public on 
 ### Findings
 - **Part of the fps drops was ours:** asking Windows for 27 keys a frame took 1 ms of every frame, up to 5. The mod's work a
   frame fell from about 1.4 ms to 0.33-0.39 ms (two copies standing in Sanctuary, another game running). Not measured in a fight.
+- **Measured on 04f8e945 in two copies of the game** (one PC, loopback): a running friend's planted foot drags 0.21-0.26 of their speed,
+  the player's own 0.20-0.28 (1.0 is a glide); sitting down and getting up plays through at both seats tried; standing and running about, the
+  mod took 0.4-0.5 ms of a frame at the median, 1.5-2.0 at p99, 5.4 at worst, with no hitch; a friend is where they are on both maps;
+  a friend's pistol shot at Codsworth during the host's talk with him was refused and the talk went on.
 
 ## 2026-12-30
 
