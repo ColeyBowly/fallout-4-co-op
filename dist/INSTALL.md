@@ -183,7 +183,7 @@ you pick another.
   next session; a name of your own is written in the ini), `sLanguage` (from the next start of the game).
 - *Password*: `sPassword`. The hotkeys are on the main page's *Keybinds*.
 - *Session options*, which count at once in the session you host, but for the ones marked *: *Session and story* (`iMaxPlayers`, `bSaveSession`, `sStory`*,
-  `sQuests`*, `bShareModQuests`*, `bSaveOnDown`), *Combat and enemies* (`bFriendlyFire`, `bRealTimeVats`, `bGroupVatsSlowdown`, `fGroupVatsSpeed`,
+  `sQuests`*, `bShareModQuests`*, `bSaveOnDown`, `bTalkVotes`), *Combat and enemies* (`bFriendlyFire`, `bRealTimeVats`, `bGroupVatsSlowdown`, `fGroupVatsSpeed`,
   `sNpcLevel`, `sLegendaryDifficulty`, `iGroupDifficulty`, `iCatchUpXp`, `bCreatureKillMoves`), *Down and revive* (`bRevive`,
   `iBleedOutSeconds`, `fReviveSeconds`, `iReviveHealth`, `iMaxRevives`, `iReviveWindowMinutes`,
   `iReviveCooldownSeconds`, `bReviveOutOfCombat`, `bDownedCrawl`, `bGroupRestart`) and *Loot and settlements*
@@ -351,6 +351,9 @@ host: choose *Stop hosting*, then *Host a session* again.
   player's copy, and each of you can take it, so those items can be had twice. Turned off again later, what was left
   out meanwhile isn't brought back: each game keeps the loot it has. The dedicated server takes it as
   `--per-player-loot`.
+- `bTalkVotes` (false): friends beside a player in a conversation vote on the answer instead of only suggesting one. They
+  have 10 seconds from when the answers come up. The most votes win, and the talker's own pick on a tie, so with two players
+  who disagree the talker's stands. Nothing is said before the talker has picked. The dedicated server takes it as `--talk-votes`.
 - The rules for going down: `bRevive` (true), `iBleedOutSeconds` (45), `fReviveSeconds` (2.0), `iReviveHealth` (30),
   `iMaxRevives` (0, no limit), `iReviveWindowMinutes` (0, per fight), `iReviveCooldownSeconds` (0),
   `bReviveOutOfCombat` (false), `bDownedCrawl` (false), `bGroupRestart` (true) and `bSaveOnDown` (false). Guests play by the host's. See

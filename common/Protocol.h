@@ -992,6 +992,9 @@ namespace Protocol
 		// With everybody down, the group starts again together at the last safe spot instead of each one dying and loading
 		// (common/GroupBook.h; bGroupRestart; on; the byte after whoBuilds).
 		bool groupRestart = true;
+		// In a conversation with friends beside them, the answer most of them pick is given, not only suggested (src/game/TalkVotes.h;
+		// bTalkVotes; off; a bit of the byte storageKept is in).
+		bool talkVotes = false;
 
 		// Limits: what an ini or the wire may ask for is brought within them (Clamped).
 		static constexpr std::uint16_t MIN_BLEED_OUT = 5, MAX_BLEED_OUT = 600;
@@ -4026,7 +4029,7 @@ namespace Protocol
 
 	// The game's dialogue menu has four places for a choice, always the same ones: positive, negative, neutral, question.
 	inline constexpr std::size_t TALK_CHOICES = 4;
-	inline constexpr std::size_t MAX_TALK_CHOICE_LENGTH = 160;  // bytes; the game's own are a few words
+	inline constexpr std::size_t MAX_TALK_CHOICE_LENGTH = 240;  // bytes; the game's own are a few words, a dialogue mod's the whole line
 	// What the server passes on of a player's choices and suggestions: this many at once, then so many a second.
 	inline constexpr int TALK_WORD_BURST = 8;
 	inline constexpr int TALK_WORDS_PER_SECOND = 4;
@@ -4044,11 +4047,15 @@ namespace Protocol
 		{
 			return std::ranges::any_of(texts, [](const auto& a_text) { return !a_text.empty(); });
 		}
+		[[nodiscard]] std::ptrdiff_t Count() const
+		{
+			return std::ranges::count_if(texts, [](const auto& a_text) { return !a_text.empty(); });
+		}
 		bool operator==(const TalkChoices&) const = default;
 	};
 
 	// playerId: who suggests (ignored client -> server). about: whose choices, and number, which of them. choice: its place, or
-	// NONE: they take their suggestion back.
+	// NONE: they take their suggestion back. About oneself only with the host's vote on (SessionRules::talkVotes): the talker's own vote.
 	struct TalkSuggestion
 	{
 		static constexpr std::uint8_t NONE = 255;
@@ -5104,7 +5111,7 @@ namespace Protocol
 		a_w.U8(rules.creatureKillMoves ? 1 : 0);  // 0.37.0
 		a_w.U8(static_cast<std::uint8_t>(rules.whoBuilds));  // 0.37.0
 		a_w.U8(rules.groupRestart ? 1 : 0);
-		a_w.U8(rules.storageKept ? 1 : 0);  // 0.44.0
+		a_w.U8(static_cast<std::uint8_t>((rules.storageKept ? 1 : 0) | (rules.talkVotes ? 2 : 0)));  // 0.44.0; talkVotes 0.45.0
 	}
 
 	// WriteRules' bytes, clamped (a rule the wire names past the known ones becomes its default, as any other out-of-range
@@ -5138,7 +5145,9 @@ namespace Protocol
 		rules.creatureKillMoves = a_r.U8() != 0;  // 0.37.0
 		rules.whoBuilds = static_cast<BuildRule>(a_r.U8());  // 0.37.0
 		rules.groupRestart = a_r.U8() != 0;
-		rules.storageKept = a_r.U8() != 0;  // 0.44.0
+		const auto more = a_r.U8();
+		rules.storageKept = (more & 1) != 0;  // 0.44.0
+		rules.talkVotes = (more & 2) != 0;    // 0.45.0
 		return rules.Clamped();
 	}
 

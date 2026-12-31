@@ -149,6 +149,11 @@ namespace Text
 		{ "talk.choosing", "{player} is choosing" },
 		{ "talk.suggest_hint", "Arrow keys or D-pad: suggest one" },
 		{ "talk.friends_suggest", "Your friends suggest" },
+		{ "talk.vote", "Pick an answer. Vote: {seconds} s" },
+		{ "talk.vote_waiting", "Waiting for votes: {seconds} s" },
+		{ "talk.vote_for", "{player} is choosing. Vote: {seconds} s" },
+		{ "talk.vote_hint", "Arrow keys or D-pad: vote for one" },
+		{ "talk.outvoted", "The vote decided: {choice}" },
 		{ "party.where", "{player}: {where}" },
 		{ "party.no_emote_armor", "No emotes in power armor" },
 		// Text chat (Chat.cpp).
@@ -298,6 +303,7 @@ namespace Text
 		{ "rules.out_of_combat", "no helping up during a fight" },
 		{ "rules.save_on_down", "an autosave when you go down" },
 		{ "rules.per_player_loot", "each player finds their own loot" },
+		{ "rules.talk_votes", "votes on answers in conversations" },
 
 		// --- The shared map, quests and workshop ---
 		{ "map.discovered", "{player} discovered {place}" },
@@ -792,6 +798,8 @@ namespace Text
 		{ "menu.group_restart_what", "with everybody down, you all get up again at the last safe spot instead of loading a save (host's setting, at once)" },
 		{ "menu.save_on_down", "Save when downed" },
 		{ "menu.save_on_down_what", "everyone's game autosaves as they go down, so a death loads that moment (host's setting, at once)" },
+		{ "menu.talk_votes", "Vote on answers" },
+		{ "menu.talk_votes_what", "friends beside you in a conversation vote on your answer for 10 s: the most votes win, and your own pick on a tie (host's setting, at once)" },
 		{ "menu.container_gifts", "Share weapons and armor in containers" },
 		{ "menu.container_gifts_what", "a weapon or armor put in a container, one a player built too, can be taken once by any friend (host's setting, from the next session hosted)" },
 		{ "menu.shared_radio", "Everyone hears the same radio" },

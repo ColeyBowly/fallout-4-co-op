@@ -1,5 +1,7 @@
 #include "ServerFixture.h"
 #include "Test.h"
+#include "ConfigRead.h"
+#include "game/HostRules.h"
 #include "game/TalkVotes.h"
 
 #include <string>
@@ -189,4 +191,156 @@ TEST("server: a flood of choices is cut to its budget")
 	}
 	Sync(f, 1);
 	CHECK(ChoicesTo(f, 2).size() == static_cast<std::size_t>(Protocol::TALK_WORD_BURST));
+}
+
+namespace
+{
+	using TalkVotes::Ballot;
+	using TalkVotes::Outcome;
+	constexpr std::array<std::uint32_t, 1> ONE{ 2 };
+	constexpr std::array<std::uint32_t, 2> TWO{ 2, 3 };
+	constexpr std::array<std::uint32_t, 4> FOUR{ 2, 3, 4, 5 };
+
+	Board Voting(std::initializer_list<std::pair<std::uint32_t, std::uint8_t>> a_votes)
+	{
+		Board board;
+		board.Hear(Up(1), START);
+		for (const auto& [who, choice] : a_votes) {
+			CHECK(board.Suggest({ who, 1, 1, choice }, true));
+		}
+		return board;
+	}
+}
+
+TEST("talk votes: the most votes win, and the talker's own pick wins a tie")
+{
+	CHECK(Outcome(*Voting({ { 1, 0 }, { 2, 3 }, { 3, 3 } }).Of(1), 1, TWO, START) == std::optional<std::size_t>{ 3 });
+	CHECK(Outcome(*Voting({ { 1, 0 }, { 2, 0 }, { 3, 3 } }).Of(1), 1, TWO, START) == std::optional<std::size_t>{ 0 });
+	CHECK(Outcome(*Voting({ { 1, 0 }, { 2, 3 } }).Of(1), 1, ONE, START) == std::optional<std::size_t>{ 0 });  // two players who disagree
+	CHECK(Outcome(*Voting({ { 1, 1 }, { 2, 3 }, { 3, 3 }, { 4, 0 }, { 5, 0 } }).Of(1), 1, FOUR, START) == std::optional<std::size_t>{ 1 });  // a tie of others
+}
+
+TEST("talk votes: a vote is over once all have voted or its time is up, and never before the talker has picked")
+{
+	const auto friends = Voting({ { 2, 3 }, { 3, 3 } });
+	CHECK(!Outcome(*friends.Of(1), 1, TWO, START));
+	CHECK(!Outcome(*friends.Of(1), 1, TWO, START + 1h));  // the talker still reads
+	const auto one = Voting({ { 1, 0 }, { 2, 3 } });
+	CHECK(!Outcome(*one.Of(1), 1, TWO, START + 9s));
+	CHECK(Outcome(*one.Of(1), 1, TWO, START + 10s) == std::optional<std::size_t>{ 0 });
+	CHECK(Outcome(*one.Of(1), 1, ONE, START + 1s).has_value());  // the third went out of hearing
+	CHECK(one.Of(1)->Left(START) == 10);
+	CHECK(one.Of(1)->Left(START + 9500ms) == 1);
+	CHECK(one.Of(1)->Left(START + 10s) == 0);
+	// The same choices said again don't start the time anew; other ones do.
+	Board board;
+	board.Hear(Up(1), START);
+	board.Hear(Up(1), START + 3s);
+	CHECK(board.Of(1)->Left(START + 3s) == 7);
+	board.Hear(Up(1, 2), START + 4s);
+	CHECK(board.Of(1)->Left(START + 4s) == 10);
+}
+
+TEST("talk votes: the talker's press is held back as their vote, can be changed, and the winner is given once")
+{
+	Board board;
+	board.Hear(Up(1), START);
+	Ballot ballot;
+	CHECK(ballot.Holds(board.Of(1), ONE, START));
+	CHECK(!ballot.Holds(board.Of(1), {}, START));  // nobody beside us: the game's own
+	auto step = ballot.Frame(board.Of(1), 1, ONE, 0, START + 1s);
+	REQUIRE(step.vote);
+	CHECK(*step.vote == 0 && !step.give);
+	board.Suggest({ 1, 1, 1, 0 }, true);
+	CHECK(!ballot.Frame(board.Of(1), 1, ONE, std::nullopt, START + 2s).give);
+	step = ballot.Frame(board.Of(1), 1, ONE, 1, START + 3s);  // thought better of it
+	REQUIRE(step.vote);
+	board.Suggest({ 1, 1, 1, 1 }, true);
+	board.Suggest({ 2, 1, 1, 1 });
+	step = ballot.Frame(board.Of(1), 1, ONE, std::nullopt, START + 4s);
+	CHECK(step.give == std::optional<std::size_t>{ 1 });
+	CHECK(!ballot.Holds(board.Of(1), ONE, START + 4s));  // the press that gives it goes through
+	CHECK(!ballot.Frame(board.Of(1), 1, ONE, std::nullopt, START + 4100ms).give);
+	// The next choices are held again.
+	board.Hear(TalkChoices{ 1, 1, {} }, START + 5s);
+	(void)ballot.Frame(board.Of(1), 1, ONE, std::nullopt, START + 5s);
+	board.Hear(Up(1, 2), START + 6s);
+	CHECK(!ballot.Frame(board.Of(1), 1, ONE, std::nullopt, START + 6s).give);
+	CHECK(ballot.Holds(board.Of(1), ONE, START + 6s));
+}
+
+TEST("talk votes: a press held back is never lost")
+{
+	// Before the choices could be read: it waits for them, and goes through if they never come.
+	Ballot ballot;
+	CHECK(ballot.Holds(nullptr, ONE, START));
+	auto step = ballot.Frame(nullptr, 1, ONE, 3, START);
+	CHECK(!step.vote && !step.give);
+	step = ballot.Frame(nullptr, 1, ONE, std::nullopt, START + 600ms);
+	CHECK(step.give == std::optional<std::size_t>{ 3 });
+	CHECK(!ballot.Holds(nullptr, ONE, START + 600ms));
+	Board board;
+	board.Hear(Up(1), START);
+	Ballot late;
+	(void)late.Frame(nullptr, 1, ONE, 3, START);
+	CHECK(late.Frame(board.Of(1), 1, ONE, std::nullopt, START + 100ms).vote == std::optional<std::size_t>{ 3 });
+	// An answer the menu didn't take is given again, a few times, and then the talker's own presses are the game's.
+	board.Suggest({ 1, 1, 1, 3 }, true);
+	int gives = 0;
+	for (auto now = START + 200ms; now < START + 10s; now += 100ms) {
+		gives += late.Frame(board.Of(1), 1, {}, std::nullopt, now).give ? 1 : 0;
+	}
+	CHECK(gives == Ballot::GIVE_TRIES);
+	CHECK(!late.Holds(board.Of(1), ONE, START + 10s));
+	// A single answer is no vote.
+	Board one;
+	one.Hear({ 1, 1, { "GO ON", "", "", "" } }, START);
+	CHECK(!Ballot{}.Holds(one.Of(1), ONE, START));
+}
+
+TEST("talk votes: bTalkVotes is the host's rule, off unless they say, and goes to a session that runs")
+{
+	Config::Settings settings;
+	CHECK(!Protocol::SessionRules{}.talkVotes);
+	CHECK(!HostRules::FromSettings(settings).talkVotes);
+	Config::Read("bTalkVotes = true\n", settings, [](bool, const std::string&) {});
+	const auto rules = HostRules::FromSettings(settings);
+	CHECK(rules.talkVotes);
+	CHECK(HostRules::Describe(rules).find("talkVotes=true") != std::string::npos);
+	CHECK(Protocol::SessionRules{}.WithLive(HostRules::LiveFrom(settings).rules).talkVotes);
+	for (const bool kept : { false, true }) {
+		const Protocol::Welcome said{ 3, 4, false, true, Protocol::SessionRules{ .storageKept = kept, .talkVotes = true }, 7 };
+		const auto              read = Protocol::DecodeWelcome(Protocol::Encode(said));
+		REQUIRE(read);
+		CHECK(read->rules == said.rules);
+	}
+}
+
+TEST("server: the talker's own vote goes to the others only while the host's vote is on")
+{
+	Server::Options options;
+	options.rules.talkVotes = true;
+	Fixture f{ options };
+	f.HoldClock();
+	const auto alice = f.Join(1, Fixture::MakeHello("Alice"));
+	const auto bob = f.Join(2, Fixture::MakeHello("Bob"));
+	REQUIRE(alice && bob);
+	f.fake->Deliver(1, Protocol::Encode(TalkSuggestion{ 0, alice->playerId, 4, 1 }));
+	Sync(f, 1);
+	const auto got = Decoded(Received(f, 2), MT::kTalkSuggestion, [](auto a_data) { return Protocol::DecodeTalkSuggestion(a_data); });
+	REQUIRE(got.size() == 1);
+	CHECK((got[0] == TalkSuggestion{ alice->playerId, alice->playerId, 4, 1 }));
+}
+
+TEST("talk votes: a dialogue mod's list is four choices in its order, or none friends can answer")
+{
+	using TalkVotes::ListAnswer;
+	const std::vector<ListAnswer> two{ { "I'll find your son." }, { "Not my problem." } };
+	const auto                    got = TalkVotes::FromList(two);
+	REQUIRE(got);
+	CHECK((*got)[0] == "I'll find your son." && (*got)[1] == "Not my problem." && (*got)[2].empty() && (*got)[3].empty());
+	CHECK(TalkVotes::FromList({}).has_value());
+	CHECK(TalkVotes::FromList(std::vector<ListAnswer>(4, { "x" })).has_value());
+	CHECK(!TalkVotes::FromList(std::vector<ListAnswer>(5, { "x" })));
+	CHECK(!TalkVotes::FromList(std::vector<ListAnswer>{ { "Pay" , true } }));
 }

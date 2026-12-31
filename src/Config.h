@@ -313,6 +313,9 @@ namespace Config
 		// The host's rule (bGroupRestart; Protocol::SessionRules::groupRestart): with everybody down, the group starts again
 		// together at the last safe spot, with no death and no load.
 		bool groupRestart = true;
+		// The host's rule (bTalkVotes; Protocol::SessionRules::talkVotes): with friends beside a player in a conversation, the
+		// answer most of them pick is given (game/TalkVotes.h).
+		bool talkVotes = false;
 
 		// A freeze this long (seconds without the game reading its window messages; a save, a load or a
 		// loading screen gets four times as long) is logged with a short report of where the game was

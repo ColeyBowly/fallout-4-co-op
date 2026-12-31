@@ -7,7 +7,7 @@ The first version of Sole Survivors, built on F4Multiplayer 0.44.0. Everyone in 
 - **Play together, from the main menu.** Multiplayer > Play together gathers your friends before anyone loads. Invite them from the Steam overlay, pick your characters, and the host starts for everyone at once.
 - **Escape Vault 111 together.** Everyone plays the opening in their own game, and you meet as the pods open. The gear door opens for all of you, you ride the lift together, and nobody goes without a Pip-Boy. The host can also start new characters right at the pods.
 - **Voices come from where your friends stand.** Louder up close, from their side, muffled through walls, and over the radio when they are far off.
-- **Conversations together.** Stand beside a friend who is talking to someone and you see their answers. Suggest one with the arrow keys or the D-pad.
+- **Conversations together.** Stand beside a friend who is talking to someone and you see their answers. Suggest one with the arrow keys or the D-pad. The host can turn on a vote (`bTalkVotes`): the most votes win, and the one talking breaks ties.
 - **Travel together.** When a friend beside you fast travels, you are offered to go along.
 - **NPCs do their work in every game.** Shopkeepers, sweepers, butchers and guards that a friend's game runs used to stand still in yours. Now they work at their spot, tool in hand, and shrug, think, clap and cower as they do.
 - **See friends at work.** At a workbench, a cooking fire, a terminal, a lock or a box.

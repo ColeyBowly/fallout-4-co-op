@@ -62,7 +62,7 @@ namespace RulesSummary
 		return parts;
 	}
 
-	// Everything told: the rules for being down, then per-player loot (bPerPlayerLoot), whatever the others are. A joiner's
+	// Everything told: the rules for being down, then per-player loot (bPerPlayerLoot) and votes on answers (bTalkVotes), whatever the others are. A joiner's
 	// own loot switch is never what their session plays by, so the host's is said.
 	inline std::vector<Part> Of(const Protocol::SessionRules& a_rules)
 	{
@@ -70,6 +70,9 @@ namespace RulesSummary
 		auto       parts = DownParts(rules);
 		if (rules.perPlayerLoot) {
 			parts.push_back({ "rules.per_player_loot", {} });
+		}
+		if (rules.talkVotes) {
+			parts.push_back({ "rules.talk_votes", {} });
 		}
 		return parts;
 	}

@@ -6309,6 +6309,20 @@ once and friends see the lines alone, as before.
   with" the one whose game keeps it, once no takeover came for 2.5 s. Once in 4 s for the same NPC.
 - Any menu of the watcher's own keeps the arrow keys and the pad (`OpenMenus::Book::TakesDirections`), the favorites included.
 - Not done in the opening, Vault 111 included.
+- **The vote** (`SessionRules::talkVotes`, `bTalkVotes`, off unless the host says). The suggestions count. The talker's pick is their own
+  vote, sent as a suggestion about themselves, which the server passes on only under this rule. It is held back until every friend
+  who can vote has (beside them, up, in no menu or talk of their own), or 10 s after the answers came up; then the answer with
+  the most votes is given, the talker's own on a tie (`Outcome`). Nothing is given before the talker has picked, and with nobody
+  beside them or a single answer the menu is the game's own. A pick is held in the menu's `Call` (vtable slot 1), where the
+  movie's `onButtonRelease(choice)` (user data 1) reaches the game; the winner goes in as the game's own key for that answer.
+  `Ballot` never loses a held pick: one made before the answers could be read goes through after 0.5 s, and an answer the menu didn't
+  take is given up to four times, after which the presses are the game's again.
+- **Extended Dialogue Interface** (DialogueList.cpp) shows the answers as a list of the whole lines in a movie of its own, in the
+  same menu. Its list (`root.List_mc.entryList`) is read instead of the four buttons, so friends see the whole lines too, up to
+  240 bytes each. A list of more than four answers, or with an amount to set, is not shown to friends nor voted on: they have
+  four keys. It makes its picks through the menu or through its own plugin (`BGSCodeObj.SelectDialogueOption`), which is
+  wrapped once a vote is on. It hides its list on any pick, so a held one brings the list back (`root.listToggle`), and the
+  winner is picked with `root.itemPressed`.
 - Tried with `tools/fastlane.ps1 talk-together` (watching) and `talk-codsworth` (talking), one game and bots.
 
 ### A conversation with no way out is ended (src/game/StalledDialogue.h, Dialogue.cpp)

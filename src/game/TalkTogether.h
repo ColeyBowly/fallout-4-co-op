@@ -10,7 +10,8 @@
 #include <vector>
 
 // Conversations together: while our player is in a conversation, friends beside them see what they can answer and suggest
-// one; while a friend is, we do. The rules are TalkVotes.h's, the panel UiTalkChoices'. The choices are read where the
+// one; while a friend is, we do. With the host's vote on, what they press counts: the talker's pick is held back in the menu's
+// own handler until the vote is over, and the winner is pressed in the menu for them. The rules are TalkVotes.h's, the panel UiTalkChoices'. The choices are read where the
 // game shows them, in its dialogue menu's movie, so they are in the player's language and are those the game offers.
 // Main thread only, except what the menu's own update calls inside.
 namespace TalkTogether
@@ -29,6 +30,8 @@ namespace TalkTogether
 
 	// Whether a friend beside us has choices up, so the game's keys for them are ours to take now (Hotkeys).
 	[[nodiscard]] bool Watching();
+	// Whether what friends press is a vote (the host's rule, SessionRules::talkVotes) and not only a suggestion.
+	[[nodiscard]] bool Voting();
 	// Our player pressed the key of a choice (its place in Protocol::TalkChoices::texts).
 	void Press(std::size_t a_choice);
 

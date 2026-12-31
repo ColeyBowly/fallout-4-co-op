@@ -304,7 +304,14 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - Against the real GitHub only "no release is out" was seen: the repository is private and has no release. `tools/publish.ps1` makes one; it waits for Cole.
 - Not tried: a real download over the internet, Vortex, Mod Organizer 2, a mouse click on the tenth row.
 
+### A vote on answers, and Extended Dialogue Interface
+- `bTalkVotes`, a host setting, off by default (Cole's wish): friends beside the one who talks have 10 s to pick an answer, the most votes win, the talker's
+  own pick on a tie. Nothing is said before the talker has picked.
+- With Extended Dialogue Interface friends should see its whole lines, and suggest or vote on them (its interface was read, no code was taken: it has no licence).
+  Not for lists of more than four answers.
+- Tested: unit tests only. **Neither was tried in the game yet.** To do in the test copies: `twin/vote.py`, `twin/xdi.py`.
+
 ### Next
 1. A session with a friend over Steam.
 2. Cole's OK to make the repository public and publish 0.45.0, which the update button needs.
-3. Dialogue mods (XDI, Full Dialogue Interface): try them, and show friends the choices with them as well.
+3. The vote and XDI in two real games; Full Dialogue Interface is not looked at yet.

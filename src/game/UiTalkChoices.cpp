@@ -149,7 +149,7 @@ namespace UiTalkChoices
 		State state;
 		if (view) {
 			state.view = std::move(*view);
-			state.hint = TalkTogether::Watching() ? Text::Get("talk.suggest_hint") : std::string{};
+			state.hint = TalkTogether::Watching() ? Text::Get(TalkTogether::Voting() ? "talk.vote_hint" : "talk.suggest_hint") : std::string{};
 			state.color = Equipment::InPowerArmor(RE::PlayerCharacter::GetSingleton()) ? UiPanel::POWER_ARMOR_COLOR : UiPanel::HudColor();
 		}
 		if (state != lastState || fresh.exchange(false)) {

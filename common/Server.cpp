@@ -7496,7 +7496,7 @@ void Server::Run()
 			return;
 		}
 		auto word = Protocol::DecodeTalkSuggestion(a_data);
-		if (!word || word->about == a_player.id || !playerById(word->about) || !a_player.talkWords.Take(Clock::now())) {
+		if (!word || (word->about == a_player.id && !options.rules.talkVotes) || !playerById(word->about) || !a_player.talkWords.Take(Clock::now())) {
 			return;
 		}
 		word->playerId = a_player.id;
