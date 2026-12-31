@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 // What NpcSync reads and decides around NpcSeatRules (an NPC in furniture, shown in the other games): which NPCs of ours are
@@ -75,6 +76,22 @@ namespace NpcSeatCopy
 	constexpr bool WaitsForWord(bool a_told, Clock::duration a_sinceChange, bool a_walks)
 	{
 		return !a_told && !a_walks && a_sinceChange < WORD_WAIT;
+	}
+
+	// A copy that sits though its owner told of no seat: this game's own AI had sat it down before the other game took it over,
+	// or as it was loaded, and their word would have come by now. A copy whose owner's walks is stood up at once (Puppets); one
+	// whose owner's stands still sat on. a_since: when it was first seen so, kept by the caller.
+	constexpr auto UNASKED_FOR = std::chrono::seconds(3);
+	constexpr bool SitsUnasked(bool a_against, Clock::time_point a_now, std::optional<Clock::time_point>& a_since)
+	{
+		if (!a_against) {
+			a_since.reset();
+			return false;
+		}
+		if (!a_since) {
+			a_since = a_now;
+		}
+		return a_now - *a_since >= UNASKED_FOR;
 	}
 
 	// Whether its owner's copy walks, by the last of the places their states gave it (oldest first, each with at, x and y).

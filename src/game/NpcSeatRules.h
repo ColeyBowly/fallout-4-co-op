@@ -98,7 +98,7 @@ namespace NpcSeatRules
 		bool inOther = false;   // in other furniture (not a seat on an actor)
 		bool inAmbush = false;  // ... which is ambush furniture: AmbushShare's own
 		bool moves = false;     // its owner's copy walks or runs now, by its states
-		bool busy = false;      // in a scene or a talk in this game
+		bool busy = false;      // in a scene or a talk with this game's player
 		bool down = false;      // dead or bleeding out
 	};
 

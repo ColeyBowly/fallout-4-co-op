@@ -147,6 +147,8 @@ namespace NpcSync
 			std::optional<Protocol::Seat>        told;    // the seat the rest is for
 			Seats::Search                        search;  // ours of it
 			std::optional<ArmorFrames::PlayTime> readySince;
+			std::optional<Clock::time_point>     leftSince;     // told of a seat, and not on its way into it
+			std::optional<Clock::time_point>     unaskedSince;  // in a seat its owner told nothing of (NpcSeatCopy::SitsUnasked)
 			bool                                 held = false;  // held for it (Puppets::Hold): no one else's hold
 			int                                  tries = 0;     // ways in asked for, for the log (NpcSeatRules::Copies counts its own)
 			int                                  triesLogged = 0;
@@ -871,6 +873,16 @@ namespace NpcSync
 		}
 
 		std::unordered_set<std::uint32_t> keptForScene;  // NPCs a scene kept with us, said once each
+
+		// Whether a copy is in a scene our player is in too: what it does then is that scene's. Any other scene a copy is in here
+		// says nothing of it: its AI is off, so our game's run of the scene stands still for as long as another game plays it
+		// (SceneFollow.h), and the copies stood while Preston's people sat on the ground in Sanctuary.
+		bool InOurScene(const RE::Actor* a_actor)
+		{
+			const auto scene = a_actor->GetCurrentScene();
+			const auto player = scene ? RE::PlayerCharacter::GetSingleton() : nullptr;
+			return player && player->GetCurrentScene() == scene;
+		}
 
 		// Whether an NPC of ours that a friend stands nearer to stays with us because it is in a quest's scene our game
 		// plays (FriendlyHandOff::Npc::questScene).
@@ -1773,7 +1785,22 @@ namespace NpcSync
 		{
 			const auto it = std::ranges::find_if(mirrors, [&](const auto& a_entry) { return a_entry.second.registered == a_user; });
 			return it != mirrors.end() && Puppets::IsRegistered(a_user) && !seatCopies.SeatOf(it->first) && !seatOwnerSince.contains(it->first) &&
-			       it->first != talkingTo && !a_user->GetCurrentScene() && !Puppets::IsHeld(a_user) && !a_user->IsDead(false) && !Puppets::IsNpcDown(a_user);
+			       it->first != talkingTo && !InOurScene(a_user) && !Puppets::IsHeld(a_user) && !a_user->IsDead(false) && !Puppets::IsNpcDown(a_user);
+		}
+
+		// The same of one copy, sat in furniture its owner would have told of: a chair, a couch, a bed. What an NPC only leans on or
+		// works at is mostly not told, so a copy at such a spot is no contradiction.
+		bool SitsAgainstWord(std::uint32_t a_id, RE::Actor* a_actor, const Mirror& a_mirror)
+		{
+			if (a_mirror.seat.held || a_mirror.work.On() || seatCopies.SeatOf(a_id) || a_id == talkingTo) {
+				return false;
+			}
+			const auto in = Puppets::FurnitureOf(a_actor);
+			if (!in || InOurScene(a_actor) || Puppets::IsHeld(a_actor) || a_actor->IsDead(false) || Puppets::IsNpcDown(a_actor) || WorldSync::IsAmbushFurniture(in.get())) {
+				return false;
+			}
+			const auto used = Seats::Read(a_actor, Equipment::InPowerArmor(a_actor));
+			return used.rests && NpcSeatRules::Tell({ .own = used.own, .rests = true }).has_value();
 		}
 
 		// Our copy at the work spot its owner's game told of (NpcWork): it plays that spot's animation files where it stands. False:
@@ -1808,6 +1835,16 @@ namespace NpcSync
 		void StepSeat(std::uint32_t a_id, std::uint32_t a_owner, RE::Actor* a_actor, Mirror& a_mirror, const Protocol::ActorState& a_latest, Clock::time_point a_now, ArmorFrames::PlayTime a_played)
 		{
 			auto& work = a_mirror.seat;
+			if (NpcSeatCopy::SitsUnasked(SitsAgainstWord(a_id, a_actor, a_mirror), a_now, work.unaskedSince)) {
+				work.unaskedSince.reset();
+				const auto from = Puppets::FurnitureOf(a_actor);
+				const bool stood = Puppets::StandUp(a_actor);
+				if (MoveSync::Loggable(++seatsLeft)) {
+					REX::INFO("NpcSync: our copy {:08X} sat in furniture {:08X} by this game's own doing, and in player {}'s game it is up: {} ({} so far)", a_actor->GetFormID(), from ? from->GetFormID() : 0,
+						a_owner, stood ? "stood up" : "not stood up", seatsLeft);
+				}
+				return;
+			}
 			if (seatCopies.Size() == 0 && !work.held && !a_mirror.work.On()) {
 				return;
 			}
@@ -1857,7 +1894,7 @@ namespace NpcSync
 				.inAmbush = in && WorldSync::IsAmbushFurniture(in.get()),
 				.moves = walks,
 				// Held by a kill move, a grab or its frame copy: theirs till they let go.
-				.busy = a_actor->GetCurrentScene() || a_id == talkingTo || (!work.held && Puppets::IsHeld(a_actor)),
+				.busy = InOurScene(a_actor) || a_id == talkingTo || (!work.held && Puppets::IsHeld(a_actor)),
 				.down = a_actor->IsDead(false) || Puppets::IsNpcDown(a_actor) || a_latest.life == Protocol::ActorLife::kDown,
 			};
 			if (StepWork(a_actor, a_mirror, works, copy, in != nullptr, a_latest, a_now)) {
@@ -1872,6 +1909,17 @@ namespace NpcSync
 			}
 
 			const auto act = seatCopies.Step(a_id, copy, Clock::time_point{ a_played.time_since_epoch() });
+			// Told of a seat and left out of it: why, once a seat, for whoever reads the log of an NPC that stands where theirs sits.
+			if (!told || act != NpcSeatRules::Act::kFollow) {
+				work.leftSince.reset();
+			} else if (!work.leftSince) {
+				work.leftSince = a_now;
+			} else if (!work.logged && a_now - *work.leftSince >= 3s) {
+				work.logged = true;
+				REX::INFO("NpcSync: our copy {:08X} is not put in furniture {:08X} yet: found={} near={} ({:.0f} units) moves={} busy={} (scene={} held={}) down={} armor={} ambush={}", a_actor->GetFormID(),
+					told->ref, copy.found, copy.near, RE::NiPoint3{ a_latest.x, a_latest.y, a_latest.z }.GetDistance(spot), copy.moves, copy.busy, InOurScene(a_actor), Puppets::IsHeld(a_actor), copy.down,
+					copy.inArmor, copy.inAmbush);
+			}
 			switch (NpcSeatCopy::GripFor(act, work.held)) {
 			case NpcSeatCopy::Grip::kTake:
 				Puppets::Hold(a_actor, true);
@@ -1972,7 +2020,7 @@ namespace NpcSync
 			const auto act = idleCopies.Step(a_id,
 				{ .figure = figure,
 					.ready = !a_mirror.work.On() && a_actor->currentProcess && !a_actor->IsDead(false) && !Puppets::IsNpcDown(a_actor) && a_latest.life != Protocol::ActorLife::kDown &&
-				             !a_actor->GetCurrentScene() && a_id != talkingTo && (!Puppets::IsHeld(a_actor) || a_mirror.seat.held),
+				             !InOurScene(a_actor) && a_id != talkingTo && (!Puppets::IsHeld(a_actor) || a_mirror.seat.held),
 					.walks = a_latest.speed > 1.0f,
 					.itself = own != idlesOfTheirOwn.end() && own->second.first == idle && a_now - own->second.second < 3s },
 				a_now);

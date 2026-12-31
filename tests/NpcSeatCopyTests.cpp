@@ -158,3 +158,16 @@ TEST("npc seat copies: only the seat's own hold is let go of")
 	CHECK(NpcSeatCopy::GripFor(kEnter, false) == kKeep);   // Puppets::Enter takes it
 	CHECK(NpcSeatCopy::GripFor(kStand, true) == kKeep);    // Puppets::StandUp lets go
 }
+
+TEST("npc seat copies: one that sits though its owner told of no seat is stood up once their word would have come")
+{
+	using namespace std::chrono_literals;
+	std::optional<NpcSeatCopy::Clock::time_point> since;
+	const NpcSeatCopy::Clock::time_point          start{ 100s };
+	CHECK(!NpcSeatCopy::SitsUnasked(true, start, since));
+	CHECK(!NpcSeatCopy::SitsUnasked(true, start + 2s, since));
+	CHECK(!NpcSeatCopy::SitsUnasked(false, start + 2500ms, since));  // their word came
+	CHECK(!NpcSeatCopy::SitsUnasked(true, start + 4s, since));       // counted anew
+	CHECK(NpcSeatCopy::SitsUnasked(true, start + 7s, since));
+	static_assert(NpcSeatCopy::UNASKED_FOR > NpcSeatCopy::WORD_WAIT);
+}
