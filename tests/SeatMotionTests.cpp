@@ -156,38 +156,23 @@ TEST("stand-in seat motion: getting up early, another marker, a blocked figure, 
 	}
 }
 
-TEST("stand-in seat motion: a delayed file starts at zero, a missing file yields to the existing snap")
+TEST("stand-in seat motion: a seat never seen taken gets no way out of it")
 {
 	Scene s;
 	s.Approach();
-	auto pending = sit;
-	pending.loading = true;
-	for (int i = 0; i < 10; ++i) {
-		const auto step = s.Frame(pending);
-		CHECK(!step.stop && step.seconds == 0);
+	for (int i = 1; i < 70; ++i) {
+		CHECK(!s.Frame(sit).stop);
 	}
-	const auto timedOut = s.Frame(pending);
-	CHECK(timedOut.stop && !timedOut.snap);
-	CHECK(s.track.phase == Phase::kNone);
-	CHECK(!s.Frame(sit).start);
-
-	Scene late;
-	late.Approach();
-	late.Frame(pending);
-	CHECK(late.Frame(sit).seconds == 0.05f);
-	for (int i = 2; i < 70; ++i) {
-		CHECK(!late.Frame(sit).stop);
-	}
-	CHECK(late.Frame(sit).snap);
-	// No confirmed occupancy within the ordinary entry wait, so never play an exit for a later retry.
+	CHECK(s.Frame(sit).snap);
+	// Held where it is, in no seat, for longer than an entry is waited for: taken after that, it is some later retry's.
 	auto held = sit;
 	held.act = Act::kHold;
 	for (int i = 0; i < 41; ++i) {
-		late.Frame(held);
+		s.Frame(held);
 	}
 	held.occupied = true;
-	late.Frame(held);
-	CHECK(!late.Frame(rise).start);
+	s.Frame(held);
+	CHECK(!s.Frame(rise).start);
 }
 
 TEST("stand-in seat motion: the last two spots must be close to the marker and to each other")

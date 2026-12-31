@@ -122,7 +122,6 @@ namespace SeatMotion
 		bool  wanted = false;
 		bool  standing = false;
 		bool  occupied = false;
-		bool  loading = false;     // the dynamic idle is still being fetched
 		bool  near = false;        // both the previous and current spot are near this marker
 		bool  available = false;   // still loaded, place free (or occupied by us at stand-up)
 		Place place;
@@ -142,7 +141,8 @@ namespace SeatMotion
 		Phase             phase = Phase::kNone;
 		Place             place;
 		Files             files;
-		Clock::time_point last{}, asked{}, began{};
+		Clock::time_point last{}, began{};
+		bool              smooth = false;  // the last frame came in time
 		bool              stood = false;
 		bool              seated = false;  // observed in this place after our snap
 		Clock::time_point confirmBy{};
@@ -152,7 +152,7 @@ namespace SeatMotion
 		Step Frame(const Facts& a, Clock::time_point now)
 		{
 			using namespace std::chrono_literals;
-			const bool smooth = now >= last && now - last <= 125ms;
+			smooth = now >= last && now - last <= 125ms;
 			last = now;
 			const bool waiting = waitingFor && waitingFor == a.place.ref && now < markerBy;
 			const bool start = (stood || waiting) && smooth;
@@ -161,12 +161,8 @@ namespace SeatMotion
 			const bool same = ok && a.place == place;
 			if (phase != Phase::kNone) {
 				const bool in = phase == Phase::kIn;
-				// No travel before the file arrives. Even a permanently pending load is bounded.
-				if (a.loading) {
-					began = now;
-				}
 				const float elapsed = std::chrono::duration<float>(now - began).count();
-				const bool keep = same && began - asked <= 500ms && (in ? a.wanted && a.act == Act::kEnter : !a.wanted && a.act == Act::kFollow);
+				const bool keep = same && (in ? a.wanted && a.act == Act::kEnter : !a.wanted && a.act == Act::kFollow);
 				if (keep && elapsed < (in ? files.in : files.out)) {
 					return { .seconds = elapsed };
 				}
@@ -208,7 +204,7 @@ namespace SeatMotion
 			} else {
 				return {};
 			}
-			asked = began = now;
+			began = now;
 			return { .start = true };
 		}
 	};

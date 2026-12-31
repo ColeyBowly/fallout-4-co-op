@@ -14,7 +14,8 @@ What was changed and decided in this project, newest first. 0.45.0 is public on 
 
 ### Changes
 - Steps drawn at a friend's real speed (the "ice"), looting and reaching drawn, crouching and jumping told at once.
-- Each place of a couch is told, so a friend sits where they really sit.
+- Each place of a couch is told, so a friend sits where they really sit, and is seen sitting down and getting up (Astra's work,
+  put right in the game: the file's arrival can't be read, and the sit prompt and a talk don't stop it).
 - The hotkeys are read on a thread of their own, Havok checks and the Pip-Boy's door reads spread over frames.
 - After Astra's review: a new game's character gets nothing the last one's friends found, a lost answer about an NPC no longer
   leaves two talks open, a full list of finds gives nothing, and F1 closing our menu can't open it again.

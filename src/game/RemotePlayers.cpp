@@ -2172,8 +2172,15 @@ namespace RemotePlayers
 			if (a_player.downed || !a_player.health || (facts.wanted && !facts.near)) {
 				facts.wanted = false;
 			}
+			// Seated, the game's own sit and wait prompt is up (SitWaitMenu: kPaused), and may still be told as they get up. Somebody may
+			// speak to them on the way in or out, too.
+			const bool menuAllows = a_player.menu == Protocol::MenuKind::kNone || ((a_player.menu == Protocol::MenuKind::kPaused || a_player.menu == Protocol::MenuKind::kTalking) && (a_player.seat || in || a_player.seatPose.Playing()));
 			const bool allowed = a_quiet && !a_player.downed && a_player.health && !a_player.inPowerArmor && !a_player.powerArmorOn &&
-			                     a_player.menu == Protocol::MenuKind::kNone && !a_player.reaching && !a_actor->IsInCombat() && !DownRules::IsDownState(LifeState(a_actor));
+			                     menuAllows && !a_player.reaching && !a_actor->IsInCombat() && !DownRules::IsDownState(LifeState(a_actor));
+			if (a_player.seatPose.Playing() && !allowed) {
+				REX::INFO("RemotePlayers: player {}'s way in or out of their seat is cut short: quiet={} downed={} health={} armor={}/{} menu={} reaching={} combat={}", a_player.id, a_quiet, a_player.downed,
+					a_player.health, a_player.inPowerArmor, a_player.powerArmorOn, Protocol::MenuKind::Name(a_player.menu), a_player.reaching, a_actor->IsInCombat());
+			}
 			const auto marker = a_player.seat ? a_player.seat->marker : Protocol::Seat::NO_MARKER;
 			const auto act = a_player.seatPose.Frame(a_actor, target.get(), in.get(), marker, facts, allowed, a_spot, a_now, a_player.work);
 			switch (act) {

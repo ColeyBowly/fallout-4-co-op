@@ -56,7 +56,6 @@ namespace SeatPose
 		facts.wanted = a_facts.wanted;
 		facts.standing = !a_in && !a_work.On() && facts.allowed && a_actor->DoGetSitSleepState() == RE::SIT_SLEEP_STATE::kNormal;
 		facts.occupied = a_facts.inTarget;
-		facts.loading = Playing() && facts.allowed && !std::string_view{ process->high->loadingDynamicIdleFilename.c_str() }.empty();
 		figure = root;
 
 		const bool entering = facts.act == StandInSeat::Act::kEnter && !a_facts.tries && (track.stood || track.waitingFor || track.phase == kIn);
@@ -108,6 +107,9 @@ namespace SeatPose
 		if (step.stop) {
 			IdleFile::Stop(a_actor);
 			a_work.Rest(a_actor, false);
+			REX::INFO("SeatPose: {:08X} over after {:.2f}s, {}: smooth={} allowed={} near={} available={} place={:08X}/{} wanted={} act={}", a_actor->GetFormID(),
+				std::chrono::duration<float>(track.last - track.began).count(), step.snap ? "seated" : "cut short or up", track.smooth, facts.allowed, facts.near, facts.available, facts.place.ref, facts.place.marker,
+				facts.wanted, std::to_underlying(facts.act));
 			if (step.snap) {
 				a_actor->SetPosition(anchor, true);
 				a_actor->SetHeading(heading);
@@ -141,6 +143,8 @@ namespace SeatPose
 			Puppets::Hold(a_actor, true);
 		}
 		a_work.Rest(a_actor, true);
+		// From the frame it was asked for: the engine keeps the file's name in loadingDynamicIdleFilename for as long as it plays, so
+		// that says nothing of when it arrived (two games, 2026-12-31).
 		const auto at = SeatMotion::At({ anchor.x, anchor.y, heading }, track.files, in, step.seconds);
 		// Same controller warp as Puppets (+C60B50, ID 2229706). No velocity carried into the snap.
 		a_actor->SetPosition({ at.x, at.y, anchor.z }, true);
