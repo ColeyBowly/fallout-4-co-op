@@ -1,6 +1,6 @@
 # Work log
 
-What was changed and decided in this project, newest first. Local only: nothing has been pushed or published.
+What was changed and decided in this project, newest first. 0.45.0 is public on GitHub; nothing is on Nexus.
 
 ## 2026-12-30
 
@@ -315,7 +315,13 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - Not tried: lists of more than four answers, keyboard and mouse picks in XDI's list, a friend with a menu open other than the favorites. The game offers
   answers only to a player who looks at the speaker from a step away: a test that stood inside Codsworth got none, with and without XDI.
 
+### 0.45.0 is published
+- With Cole's OK: the repository is public, `coop` is its default branch, and v0.45.0 (build 16e114b) is on its releases page. Downloaded without an account:
+  the same file. Upstream's GitHub Actions workflows are switched off in the repository's settings; they were theirs, one uploads to Nexus.
+- Not tried: the update button against the real page, which needs a version after this one.
+- Not on Nexus. Nothing was posted anywhere else.
+
 ### Next
 1. A session with a friend over Steam.
-2. Cole's OK to make the repository public and publish 0.45.0, which the update button needs.
+2. The update button against the real page, with the next version.
 3. Full Dialogue Interface is not looked at yet.
