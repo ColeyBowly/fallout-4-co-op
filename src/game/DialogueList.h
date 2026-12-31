@@ -19,13 +19,13 @@ namespace DialogueList
 	// Whether this movie is that mod's.
 	[[nodiscard]] bool Is(Scaleform::GFx::Movie* a_movie);
 
-	// The answers in the list, in its order; nothing while the list isn't up, or when friends can't answer with four keys (more
+	// The answers in the list, as choices (TalkVotes::FromList); nothing while the list isn't up, or when friends can't answer with four keys (more
 	// answers than those, or one that sets an amount). a_voting: the picks the mod keeps to itself are to be asked about (OnPick).
 	[[nodiscard]] Texts Read(Scaleform::GFx::Movie* a_movie, bool a_voting);
 
-	// The place in the list of the answer the movie picks with this call (its one argument is the answer's number), if friends are
+	// The choice the movie picks with this call (its one argument is the answer's number), if friends are
 	// shown it.
-	[[nodiscard]] std::optional<std::size_t> PlaceOf(const Scaleform::GFx::FunctionHandler::Params& a_pick);
+	[[nodiscard]] std::optional<std::size_t> ChoiceOf(const Scaleform::GFx::FunctionHandler::Params& a_pick);
 
 	// The mod hands some picks to its own plugin and not to the game's menu: a_take is asked for those first, once Read has seen
 	// a vote on, and says whether it holds the pick back.
@@ -33,7 +33,7 @@ namespace DialogueList
 
 	// A pick was held back: the list, which hides itself on any, is to come up again. And the answer to be picked (any thread).
 	void ShowAgain();
-	void Give(std::size_t a_place);
+	void Give(std::size_t a_choice);
 	// Each update of the menu: does what the two above asked for, once the UI is settled (Hud::IsSettled).
 	void Update(Scaleform::GFx::Movie* a_movie);
 	// The menu is gone.

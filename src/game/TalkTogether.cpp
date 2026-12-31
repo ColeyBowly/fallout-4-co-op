@@ -88,9 +88,9 @@ namespace TalkTogether
 		}
 
 		// The same in a dialogue mod's list, which hides itself on any pick.
-		bool HoldInList(std::size_t a_place)
+		bool HoldInList(std::size_t a_choice)
 		{
-			if (!Hold(a_place)) {
+			if (!Hold(a_choice)) {
 				return false;
 			}
 			DialogueList::ShowAgain();
@@ -101,7 +101,7 @@ namespace TalkTogether
 		{
 			if (holding && reinterpret_cast<std::uintptr_t>(a_params.userData) == ON_BUTTON_RELEASE && a_params.argCount == 1 && a_params.args) {
 				if (DialogueList::Up()) {
-					if (const auto place = DialogueList::PlaceOf(a_params); place && HoldInList(*place)) {
+					if (const auto choice = DialogueList::ChoiceOf(a_params); choice && HoldInList(*choice)) {
 						return;
 					}
 				} else if (a_params.args[0].IsUInt() && Hold(a_params.args[0].GetUInt())) {

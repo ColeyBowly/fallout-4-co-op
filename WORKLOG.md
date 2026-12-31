@@ -309,9 +309,13 @@ What was changed and decided in this project, newest first. Local only: nothing 
   own pick on a tie. Nothing is said before the talker has picked.
 - With Extended Dialogue Interface friends should see its whole lines, and suggest or vote on them (its interface was read, no code was taken: it has no licence).
   Not for lists of more than four answers.
-- Tested: unit tests only. **Neither was tried in the game yet.** To do in the test copies: `twin/vote.py`, `twin/xdi.py`.
+- Tested in two real games with Codsworth: the countdown, a tie (the talker's pick), the time running out, a changed vote, a talk ended in the middle of a
+  vote, the setting turned off in the menu as the session runs. With a scripted third player: two friends outvote the talker, who is told so.
+- The same with XDI 1.11.240, on both sides and on the talker's only: friends see the whole lines in the talker's order. XDI is not in Cole's own game.
+- Not tried: lists of more than four answers, keyboard and mouse picks in XDI's list, a friend with a menu open other than the favorites. The game offers
+  answers only to a player who looks at the speaker from a step away: a test that stood inside Codsworth got none, with and without XDI.
 
 ### Next
 1. A session with a friend over Steam.
 2. Cole's OK to make the repository public and publish 0.45.0, which the update button needs.
-3. The vote and XDI in two real games; Full Dialogue Interface is not looked at yet.
+3. Full Dialogue Interface is not looked at yet.

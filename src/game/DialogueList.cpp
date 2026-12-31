@@ -48,7 +48,7 @@ namespace DialogueList
 		public:
 			void Call(const Params& a_params) override
 			{
-				if (const auto place = take ? PlaceOf(a_params) : std::nullopt; place && take(*place)) {
+				if (const auto choice = take ? ChoiceOf(a_params) : std::nullopt; choice && take(*choice)) {
 					return;
 				}
 				GValue asked;
@@ -115,13 +115,13 @@ namespace DialogueList
 		return std::move(texts).value_or(Texts{});
 	}
 
-	std::optional<std::size_t> PlaceOf(const Scaleform::GFx::FunctionHandler::Params& a_pick)
+	std::optional<std::size_t> ChoiceOf(const Scaleform::GFx::FunctionHandler::Params& a_pick)
 	{
 		const auto       id = a_pick.argCount == 1 && a_pick.args ? Whole(a_pick.args[0]) : std::nullopt;
 		std::scoped_lock l{ lock };
 		for (std::size_t i = 0; id && i < ids.size(); ++i) {
 			if (ids[i] == *id) {
-				return i;
+				return TalkVotes::ListPlace(i);
 			}
 		}
 		return std::nullopt;
@@ -137,9 +137,9 @@ namespace DialogueList
 		again = true;
 	}
 
-	void Give(std::size_t a_place)
+	void Give(std::size_t a_choice)
 	{
-		give = static_cast<int>(a_place);
+		give = static_cast<int>(TalkVotes::ListPlace(a_choice));
 	}
 
 	void Update(Movie* a_movie)

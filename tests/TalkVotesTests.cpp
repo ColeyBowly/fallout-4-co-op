@@ -332,13 +332,13 @@ TEST("server: the talker's own vote goes to the others only while the host's vot
 	CHECK((got[0] == TalkSuggestion{ alice->playerId, alice->playerId, 4, 1 }));
 }
 
-TEST("talk votes: a dialogue mod's list is four choices in its order, or none friends can answer")
+TEST("talk votes: a dialogue mod's list is four choices from the top key down, or none friends can answer")
 {
 	using TalkVotes::ListAnswer;
 	const std::vector<ListAnswer> two{ { "I'll find your son." }, { "Not my problem." } };
 	const auto                    got = TalkVotes::FromList(two);
 	REQUIRE(got);
-	CHECK((*got)[0] == "I'll find your son." && (*got)[1] == "Not my problem." && (*got)[2].empty() && (*got)[3].empty());
+	CHECK((*got)[3] == "I'll find your son." && (*got)[2] == "Not my problem." && (*got)[1].empty() && (*got)[0].empty());
 	CHECK(TalkVotes::FromList({}).has_value());
 	CHECK(TalkVotes::FromList(std::vector<ListAnswer>(4, { "x" })).has_value());
 	CHECK(!TalkVotes::FromList(std::vector<ListAnswer>(5, { "x" })));

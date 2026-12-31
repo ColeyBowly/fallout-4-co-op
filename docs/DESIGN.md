@@ -6319,7 +6319,7 @@ once and friends see the lines alone, as before.
   take is given up to four times, after which the presses are the game's again.
 - **Extended Dialogue Interface** (DialogueList.cpp) shows the answers as a list of the whole lines in a movie of its own, in the
   same menu. Its list (`root.List_mc.entryList`) is read instead of the four buttons, so friends see the whole lines too, up to
-  240 bytes each. A list of more than four answers, or with an amount to set, is not shown to friends nor voted on: they have
+  240 bytes each, the first line on the Up key and on top of their panel (`FromList`). A list of more than four answers, or with an amount to set, is not shown to friends nor voted on: they have
   four keys. It makes its picks through the menu or through its own plugin (`BGSCodeObj.SelectDialogueOption`), which is
   wrapped once a vote is on. It hides its list on any pick, so a held one brings the list back (`root.listToggle`), and the
   winner is picked with `root.itemPressed`.

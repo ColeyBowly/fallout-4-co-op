@@ -54,8 +54,12 @@ namespace TalkVotes
 		}
 	}
 
-	// The answers of a dialogue mod that shows a list (DialogueList.cpp), as the four choices friends have keys for, in the list's
-	// order. Nothing for a list they can't answer: more than four, or one with an amount to set.
+	// The answers of a dialogue mod that shows a list (DialogueList.cpp), as the four choices friends have keys for: the first of
+	// the list is the Up key's, the choice the friends' panel has on top, so they read them in the talker's order. Nothing for a list they can't answer: more than four, or one with an amount to set.
+	[[nodiscard]] constexpr std::size_t ListPlace(std::size_t a_other)
+	{
+		return Protocol::TALK_CHOICES - 1 - a_other;  // a line of the list to its choice, and back
+	}
 	struct ListAnswer
 	{
 		std::string text;
@@ -67,7 +71,9 @@ namespace TalkVotes
 			return std::nullopt;
 		}
 		std::array<std::string, Protocol::TALK_CHOICES> out;
-		std::ranges::transform(a_answers, out.begin(), &ListAnswer::text);
+		for (std::size_t i = 0; i < a_answers.size(); ++i) {
+			out[ListPlace(i)] = a_answers[i].text;
+		}
 		return out;
 	}
 

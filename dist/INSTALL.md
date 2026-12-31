@@ -49,7 +49,8 @@ To share a mod's content, everyone needs the same version of that mod. What come
 - **[Sim Settlements 2](https://www.nexusmods.com/fallout4/mods/47976)** partly works. Friends see the plots, but many buildings are still incomplete on their screen.
 - **[New Equipment Overhaul (NEO)](https://www.nexusmods.com/fallout4/mods/65761)** has a known problem. Friends may see your character without armor.
 - **[Fusion Vehicles](https://www.nexusmods.com/fallout4/mods/112130)** has a known problem. You can drive, but the vehicle is invisible.
-- **Mods that replace the dialogue menu** (Extended Dialogue Interface, Full Dialogue Interface) are not tested yet. They need the version for your game. Friends beside you may not see your answers while you use one.
+- **[Extended Dialogue Interface](https://www.nexusmods.com/fallout4/mods/27216)** (XDI) works in our tests, with its file for 1.11.240. Friends beside you see the whole lines and can suggest or vote on them, and don't need the mod themselves. They can't when a conversation offers more than four answers. Like any mod with a plugin, it turns achievements off.
+- **Full Dialogue Interface** and other mods that replace the dialogue menu are not tested yet. They need the version for your game. Friends beside you may not see your answers while you use one.
 - **Fallout: London** doesn't work yet, because it needs Fallout 4 1.10.163.
 
 ## Linux and Steam Deck
