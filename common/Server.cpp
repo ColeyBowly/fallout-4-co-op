@@ -7587,6 +7587,17 @@ void Server::Run()
 		}
 	};
 
+	// How far a quest's scene is in a player's game (Protocol::ScenePhase): passed on, never kept, as it is said again while it goes on.
+	const auto handleScenePhase = [&](Player& a_player, std::span<const std::uint8_t> a_data) {
+		if (!allowEvent(a_player)) {
+			return;
+		}
+		if (auto word = Protocol::DecodeScenePhase(a_data)) {
+			word->playerId = a_player.id;
+			broadcast(Protocol::Encode(*word), true, a_player.key);
+		}
+	};
+
 	// The name a player asked for last (pendingName) becomes theirs and is told to the others, two a second at most:
 	// one that comes sooner waits for the tick that may send it, so the last name sent is always the one that stays,
 	// even when the network brings two of a game's once-a-second changes together. A flood costs the others two
@@ -9341,6 +9352,9 @@ void Server::Run()
 			break;
 		case MessageType::kLaidMines:
 			handleLaidMines(a_player, a_data);
+			break;
+		case MessageType::kScenePhase:
+			handleScenePhase(a_player, a_data);
 			break;
 		case MessageType::kNpcIdle:
 			handleNpcIdle(a_player, a_data);

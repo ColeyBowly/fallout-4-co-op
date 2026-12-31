@@ -192,6 +192,9 @@ namespace
 		case MT::kLaidMines:
 			add(DecodeLaidMines(a_packet));
 			break;
+		case MT::kScenePhase:
+			add(DecodeScenePhase(a_packet));
+			break;
 		case MT::kNpcIdle:
 			add(DecodeNpcIdle(a_packet));
 			break;

@@ -683,6 +683,14 @@ TEST("form translate: an NPC's seat goes by its own game's IDs, and furniture th
 	CHECK((!After(Encode(NpcSeat{ 2, MINE, chair }, MT::kReportNpcSeat), MISSING, Way::kToSession)));
 }
 
+TEST("form translate: a quest's scene goes by its record, and one the other side lacks is not told")
+{
+	const auto packet = After(Encode(ScenePhase{ 2, SHARED, 4 }), MISSING, Way::kToSession);
+	REQUIRE(packet);
+	CHECK(DecodeScenePhase(*packet)->scene == SESSION_SHARED);
+	CHECK(!After(Encode(ScenePhase{ 2, MINE, 4 }), MISSING, Way::kToSession));
+}
+
 TEST("form translate: a laid mine goes by its projectile and its place, and one of a mod the other side lacks is left out")
 {
 	const LaidMine ours{ .base = SHARED, .worldspace = SHARED, .position = { 1.0f, 2.0f, 3.0f } };

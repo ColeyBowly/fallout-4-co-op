@@ -625,6 +625,8 @@ namespace ProtocolSamples
 			s.push_back({ "Together(stop)", Encode(Together{ TogetherWord::kStop, TogetherKind::kNone, 0, 0, 0 }, type), D(DecodeTogether) });
 		}
 		s.push_back({ "LaidMines", Encode(LaidMines{ 1, { { 0x000E56C3, 0, 0x3C, { 100.0f, -200.0f, 300.5f }, { 0.0f, 0.0f, 1.5f } }, { 0x000E56C3, 0x0001A2B3, 0, { 1.0f, 2.0f, 3.0f }, {} } } }), D(DecodeLaidMines) });
+		s.push_back({ "ScenePhase", Encode(ScenePhase{ 1, 0x0011807E, 16 }), D(DecodeScenePhase) });
+		s.push_back({ "ScenePhase(over)", Encode(ScenePhase{ 1, 0x0011807E, 16, true }), D(DecodeScenePhase) });
 		s.push_back({ "LaidMines(none)", Encode(LaidMines{ 1, {} }), D(DecodeLaidMines) });
 		s.push_back({ "NpcIdle", Encode(NpcIdle{ 2, REF_A, 0x001E81AC }), D(DecodeNpcIdle) });
 		s.push_back({ "NpcIdle(stopped)", Encode(NpcIdle{ 2, RUNTIME_REF, 0 }), D(DecodeNpcIdle) });
@@ -741,6 +743,7 @@ namespace ProtocolSamples
 		case MT::kReturnFrame:
 		case MT::kReportFrameKit:
 		case MT::kLaidMines:
+		case MT::kScenePhase:
 		case MT::kNpcIdle:
 		case MT::kReportLimbs:
 		case MT::kLimbs:

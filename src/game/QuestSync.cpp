@@ -4437,8 +4437,12 @@ namespace QuestSync
 	bool InQuestScene(const RE::Actor* a_actor)
 	{
 		const auto scene = a_actor ? a_actor->GetCurrentScene() : nullptr;
-		const auto quest = scene ? scene->parentQuest : nullptr;
-		return quest && Shared(quest) && !IsDialogue(quest);
+		return scene && SharesScenesOf(scene->parentQuest);
+	}
+
+	bool SharesScenesOf(const RE::TESQuest* a_quest)
+	{
+		return a_quest && Shared(a_quest) && !IsDialogue(a_quest);
 	}
 
 	const char* Kind(const RE::TESQuest* a_quest)

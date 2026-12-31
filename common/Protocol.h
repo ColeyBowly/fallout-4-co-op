@@ -256,8 +256,8 @@ namespace Protocol
 	//
 	// After 0.44.0 (the release that takes it is a new minor version): the limbs NPCs lose (kReportLimbs 290, kLimbs 291,
 	// NpcLimbs), three more kinds of menu (MenuKind::kLock to kTrading, a value of a byte that was there), work spots among the
-	// furniture of an NPC (NpcSeat), the idles NPCs play (kNpcIdle 292, NpcIdle) and the mines players lay (kLaidMines 293). New message ids
-	// only, no welcome bytes, no session layout change.
+	// furniture of an NPC (NpcSeat), the idles NPCs play (kNpcIdle 292, NpcIdle), the mines players lay (kLaidMines 293) and how far a quest's scene is
+	// (kScenePhase 294). New message ids only, no welcome bytes, no session layout change.
 	inline constexpr std::uint16_t LAST_NUMBER = 86;
 	// What every hello from 0.24.0 on holds in the old number's slot: above every number a release used, so no server
 	// of an older release takes a new hello for its own, and it never changes again.
@@ -455,6 +455,7 @@ namespace Protocol
 	//   290, 291  the limbs an NPC has lost (kReportLimbs, kLimbs)
 	//   292       an idle an NPC plays (kNpcIdle, the same number both ways)
 	//   293       the mines a player has laid (kLaidMines, the same number both ways)
+	//   294       how far a quest's scene is, or that it is over (kScenePhase, the same number both ways)
 	// A new type also goes in IsMessageType() and Samples() in tests/ProtocolSamples.h (the tests fail to build or fail without them), so the robustness tests reach its decoder.
 	// Up to 254 a type is one byte on the wire. 255 is none: it says that the real one follows in two bytes, and those
 	// begin at 256, so each type has one way to be written (Writer, Reader::Type; PeekType for a packet not read yet).
@@ -696,6 +697,7 @@ namespace Protocol
 		kLimbs = 291,             // all an NPC has lost in the session, or that it is whole again (NpcLimbs; a joiner gets each one that lost any)
 		kNpcIdle = 292,           // both ways: an idle an NPC the sender (or another player) runs begins to play, or that it is stopped (NpcIdle)
 		kLaidMines = 293,         // both ways: every mine of the sender's (or another player's) game that lies armed now (LaidMines)
+		kScenePhase = 294,        // both ways: the phase a quest's scene is in where the sender (or another player) runs its NPCs, or that it is over (ScenePhase)
 		kPlacing = 252,           // both ways: the piece the sender (or another player) holds in workshop mode now, or that they hold none (Placing)
 	};
 
@@ -10341,6 +10343,45 @@ namespace Protocol
 			}
 		}
 		return r.Ok() && r.AtEnd() ? std::optional{ std::move(msg) } : std::nullopt;
+	}
+
+	// How far a quest's scene is in the game that runs its NPCs (src/game/SceneFollow.h): what a game that takes them over goes on from.
+	struct ScenePhase
+	{
+		std::uint32_t playerId = 0;  // whose game (set by the server)
+		std::uint32_t scene = 0;     // a plugin's record
+		std::uint16_t phase = 0;     // the one it is in, from 0; the last one, when it is over
+		bool          over = false;
+
+		friend bool operator==(const ScenePhase&, const ScenePhase&) = default;
+	};
+
+	inline constexpr std::uint16_t MAX_SCENE_PHASE = 1000;
+
+	inline std::vector<std::uint8_t> Encode(const ScenePhase& a_msg)
+	{
+		Writer w{ MessageType::kScenePhase };
+		w.U32(a_msg.playerId);
+		w.U32(a_msg.scene);
+		w.U16(a_msg.phase);
+		w.U8(a_msg.over ? 1 : 0);
+		return w.Data();
+	}
+
+	inline std::optional<ScenePhase> DecodeScenePhase(std::span<const std::uint8_t> a_data)
+	{
+		Reader r{ a_data };
+		r.Type();
+		ScenePhase msg;
+		msg.playerId = r.U32();
+		msg.scene = r.U32();
+		msg.phase = r.U16();
+		const auto over = r.U8();
+		if (!r.Ok() || !r.AtEnd() || !IsShareableRef(msg.scene) || msg.phase > MAX_SCENE_PHASE || over > 1) {
+			return std::nullopt;
+		}
+		msg.over = over != 0;
+		return msg;
 	}
 
 	// Whether a ping's target fits its kind: a spot names nothing; an NPC or an item names, if anything, a base form and

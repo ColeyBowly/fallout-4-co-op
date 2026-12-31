@@ -1001,6 +1001,9 @@ namespace FormTranslate
 				return true;
 			}, plain);
 			break;
+		case MessageType::kScenePhase:
+			Apply<ScenePhase>(a_packet, ctx, DecodeScenePhase, [&](ScenePhase& m) { return ctx.Key(m.scene); }, plain);
+			break;
 		case MessageType::kReportObjectRest:
 		case MessageType::kObjectRested:
 			Apply<ObjectRest>(a_packet, ctx, DecodeObjectRest, [&](ObjectRest& m) { return ctx.Key(m.refId) && ctx.Place(m.cell, m.worldspace); }, typed);

@@ -51,6 +51,9 @@ namespace QuestSync
 	// themselves): run by our game, it goes to no friend meanwhile (FriendlyHandOff::Npc::questScene).
 	[[nodiscard]] bool InQuestScene(const RE::Actor* a_actor);
 
+	// Whether that goes for this quest's scenes at all.
+	[[nodiscard]] bool SharesScenesOf(const RE::TESQuest* a_quest);
+
 	// A mark of a count the session shares (QuestTally.h), told as our own stages are, though it is none: never set in a game
 	// and never the quest's current stage.
 	void ReportMark(const RE::TESQuest* a_quest, std::uint16_t a_mark);

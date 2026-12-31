@@ -54,6 +54,7 @@
 #include "game/MenuIcons.h"
 #include "game/MirrorFrames.h"
 #include "game/Companions.h"
+#include "game/SceneSync.h"
 #include "game/SettlementAttacks.h"
 #include "game/SettlementGoals.h"
 #include "game/RadioTogether.h"
@@ -1445,6 +1446,11 @@ namespace Session
 					PlacingPreview::Hear(*msg);
 				}
 				break;
+			case MessageType::kScenePhase:
+				if (const auto msg = Protocol::DecodeScenePhase(a_data)) {
+					SceneSync::Hear(*msg);
+				}
+				break;
 			case MessageType::kLaidMines:
 				if (const auto msg = Protocol::DecodeLaidMines(a_data)) {
 					PlacingPreview::Hear(*msg);
@@ -1948,6 +1954,7 @@ namespace Session
 			FrameLoans::Reset();  // before Spawns: a frame lent to us and not worn yet is emptied while our copy of it is there
 			Spawns::Reset(std::exchange(lastHeard, std::nullopt).value_or(std::chrono::steady_clock::now()));  // our copies of friends' spawns go (before NpcSync forgets their mirrors)
 			NpcSync::Reset();
+			SceneSync::Reset();
 			Sneaking::Reset();
 			Overboss::Reset();
 			WeaponFire::EndAllShields();
@@ -3250,6 +3257,11 @@ namespace Session
 				}
 			}
 		}
+		if (welcomed && InGame()) {
+			for (const auto& word : SceneSync::Frame()) {
+				SendOut(Protocol::Encode(word), true);
+			}
+		}
 		for (auto& packet : WorkshopSync::TakeOutgoing(welcomed)) {
 			SendOut(std::move(packet), true);
 		}
@@ -3585,6 +3597,7 @@ namespace Session
 		Limbs::OnGameLoaded();
 		RackDisplays::OnGameLoaded();
 		NpcSync::OnGameLoaded();  // what it kept of the world before
+		SceneSync::Reset();
 		QuestWatch::OnGameLoaded();  // the loaded world's quest actors are logged afresh
 		blastCasts.Clear();
 		WeaponFire::OnGameLoaded();  // a ghost of ours a save brought comes off, once in a session
