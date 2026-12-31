@@ -48,6 +48,7 @@ Other mods:
 - **[Sim Settlements 2](https://www.nexusmods.com/fallout4/mods/47976)** partly works. Friends see the plots, but many buildings are still incomplete on their screen.
 - **[New Equipment Overhaul (NEO)](https://www.nexusmods.com/fallout4/mods/65761)** has a known problem. Friends may see your character without armor.
 - **[Fusion Vehicles](https://www.nexusmods.com/fallout4/mods/112130)** has a known problem. You can drive, but the vehicle is invisible.
+- **Mods that replace the dialogue menu** (Extended Dialogue Interface, Full Dialogue Interface) are not tested yet. They need the version for your game. Friends beside you may not see your answers while you use one.
 - **Fallout: London** doesn't work yet, because it needs Fallout 4 1.10.163.
 
 ## Building

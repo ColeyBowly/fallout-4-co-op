@@ -117,6 +117,7 @@
 #include "SessionBack.h"
 #include "net/Session.h"
 #include "Text.h"
+#include "Updater.h"
 
 // user32 (windows.h clashes with CommonLibF4's names).
 extern "C" {
@@ -1031,6 +1032,7 @@ namespace
 			InertShots::Frame();  // inert shots that are stale or in a cell no longer attached are ended
 			PERF_SCOPE("Menu");
 			NewGame::Frame();
+			Updater::Frame();  // once, at the main menu: whether a newer version is out
 			UiPages::Frame();  // after Session: a button's action sees this frame's connection state
 			BugReport::Frame();  // once, after start-up: an earlier launch's crash or hang that has no bug report yet
 		}
@@ -1510,6 +1512,7 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
 	CrashWatch::Install();  // a crash to desktop is written up before the game closes (CrashReport.h; bCrashReport)
 	CallGuardSetup::Install();  // the mod's calls into Windows' network and timer functions are checked as they come back (CallGuard.h; bCallGuard)
 	SteadySound::Install();  // the game's sound outlives its sound device (SteadyStream.h; bSteadySound); before the game makes its sound engine
+	Updater::Install();     // the last update's old files go
 	BugReport::Install();   // what of this PC the bug report takes out, read now (BugReport.h)
 	Perf::StartTracy();  // a developer build with Tracy only (Perf.h)
 

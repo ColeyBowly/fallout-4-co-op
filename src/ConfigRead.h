@@ -265,6 +265,8 @@ namespace Config
 				a_settings.chainHooks = detail::ParseBool(value);
 			} else if (key == "bHideTutorials") {
 				a_settings.hideTutorials = detail::ParseBool(value);
+			} else if (key == "bCheckForUpdates") {
+				a_settings.checkForUpdates = detail::ParseBool(value);
 			} else if (key == "bShareMap") {
 				a_settings.shareMap = detail::ParseBool(value);
 			} else if (key == "bVatsSkipsFriends") {

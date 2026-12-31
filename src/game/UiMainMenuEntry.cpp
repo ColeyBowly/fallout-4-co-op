@@ -2,9 +2,11 @@
 
 #include "MainThread.h"
 #include "Text.h"
+#include "Updater.h"
 #include "game/Hud.h"
 #include "game/HookChain.h"
 #include "game/UiMainMenuPlace.h"
+#include "game/UiPages.h"
 #include "game/UiPanel.h"
 
 #include <array>
@@ -48,6 +50,7 @@ namespace UiMainMenuEntry
 		// Whether either update has run here: another plugin that hooks AdvanceMovie and doesn't chain to ours keeps it false.
 		std::atomic<bool> updateSeen{ false };
 
+		std::string updateLabel;
 		std::string label;  // read once at Install, after Text::Load: the menus' update threads only read it
 
 		// A list rebuilt by the menu gets our entry again and another listener with it; the older listeners stay on a
@@ -123,15 +126,24 @@ namespace UiMainMenuEntry
 				GValue selected;
 				GValue index;
 				if (!a_params.movie || !FindList(a_params.movie, list) || !list.GetMember("selectedEntry", &selected) || !selected.IsObject() ||
-					!selected.GetMember("index", &index) || static_cast<int>(Number(index)) != UiMainMenuPlace::ENTRY_INDEX) {
+					!selected.GetMember("index", &index)) {
+					return;
+				}
+				const int  row = static_cast<int>(Number(index));
+				const bool update = row == UiMainMenuPlace::UPDATE_INDEX;
+				if (row != UiMainMenuPlace::ENTRY_INDEX && !update) {
 					return;
 				}
 				const auto now = advances.load();
 				if (pressedAt.exchange(now) == now) {
 					return;
 				}
-				REX::INFO("UiMainMenuEntry: Multiplayer pressed");
-				MainThread::Post([] { OpenPanel(); });
+				REX::INFO("UiMainMenuEntry: {} pressed", update ? "the update row" : "Multiplayer");
+				if (update) {
+					MainThread::Post([] { UiPages::OpenAtUpdate(); });
+				} else {
+					MainThread::Post([] { OpenPanel(); });
+				}
 			}
 		};
 		PressHandler* handler = nullptr;  // made on the first update (Scaleform's heap is up by then), never let go
@@ -213,6 +225,56 @@ namespace UiMainMenuEntry
 			}
 		}
 
+		// The list has nine rows' clips, which the game's own eight and Multiplayer fill: one more would push Quit out of sight. It
+		// is given another as its own SetNumListItems makes them (which nothing outside the list can call), and its rows are set as
+		// much closer as its height asks for: 28 high, about 1 apart.
+		void MakeRoom(Scaleform::GFx::Movie* a_movie, GValue& a_list, std::uint32_t a_rows)
+		{
+			GValue shown;
+			GValue first;
+			GValue holder;
+			GValue border;
+			if (!a_list.GetMember("numListItems", &shown) || Number(shown) != a_rows - 1.0) {
+				return;
+			}
+			const GValue zero{ 0.0 };
+			if (!a_list.Invoke("GetClipByIndex", &first, &zero, 1) || !first.IsDisplayObject() || !first.GetMember("parent", &holder) || !holder.IsDisplayObject() ||
+				!a_list.GetMember("border", &border) || !border.IsDisplayObject()) {
+				return;
+			}
+			GValue clip;
+			GValue over;
+			GValue press;
+			GValue platform;
+			a_movie->CreateObject(&clip, "MainMenuListEntry");
+			if (!clip.IsDisplayObject() || !a_list.GetMember("onEntryRollover", &over) || !a_list.GetMember("onEntryPress", &press)) {
+				REX::INFO("UiMainMenuEntry: the list keeps its {:.0f} rows: the last of {} is scrolled to", Number(shown), a_rows);
+				return;
+			}
+			if (first.GetMember("iPlatform", &platform)) {
+				clip.SetMember("iPlatform", platform);
+			}
+			clip.SetMember("clipIndex", GValue(static_cast<double>(a_rows - 1)));
+			const std::array<GValue, 2> onOver{ GValue("mouseOver"), over };
+			const std::array<GValue, 2> onPress{ GValue("click"), press };
+			clip.Invoke("addEventListener", nullptr, onOver.data(), onOver.size());
+			clip.Invoke("addEventListener", nullptr, onPress.data(), onPress.size());
+			if (!holder.Invoke("addChild", nullptr, &clip, 1)) {
+				return;
+			}
+			a_list.SetMember("numListItems", GValue(static_cast<double>(a_rows)));
+			GValue height;
+			GValue row;
+			GValue space;
+			if (border.GetMember("height", &height) && first.GetMember("height", &row) && a_list.GetMember("verticalSpacing", &space)) {
+				const auto fits = (Number(height) - 0.5 - Number(row) * a_rows) / (a_rows - 1);
+				if (fits < Number(space)) {
+					a_list.SetMember("verticalSpacing", GValue(fits));
+				}
+				REX::DEBUG("UiMainMenuEntry: {} rows of {:.1f} in {:.1f}, {:.2f} apart (were {:.2f})", a_rows, Number(row), Number(height), fits, Number(space));
+			}
+		}
+
 		// Inside the menu's update: our entry after Load, once per list the menu builds.
 		void Apply(Hooked& a_hooked, RE::IMenu* a_menu)
 		{
@@ -269,7 +331,9 @@ namespace UiMainMenuEntry
 				}
 			}
 			PassMouse(movie, list, read);
-			const auto at = UiMainMenuPlace::InsertAt(read);
+			const auto ours = UiMainMenuPlace::InsertAt(read);
+			const bool update = !ours && &a_hooked == &mainMenu && Updater::Offers();  // ours first, and theirs in the next update
+			const auto at = update ? UiMainMenuPlace::InsertUpdateAt(read) : ours;
 			if (!at) {
 				return;
 			}
@@ -278,13 +342,20 @@ namespace UiMainMenuEntry
 			}
 			GValue entry;
 			movie->CreateObject(&entry);
-			entry.SetMember("text", GValue(label.c_str()));
-			entry.SetMember("index", GValue(static_cast<double>(UiMainMenuPlace::ENTRY_INDEX)));
+			entry.SetMember("text", GValue(update ? updateLabel.c_str() : label.c_str()));
+			entry.SetMember("index", GValue(static_cast<double>(update ? UiMainMenuPlace::UPDATE_INDEX : UiMainMenuPlace::ENTRY_INDEX)));
 			const std::array<GValue, 3> splice{ GValue(static_cast<double>(*at)), GValue(0.0), entry };
 			if (!entries.Invoke("splice", nullptr, splice.data(), splice.size())) {
 				return;
 			}
+			if (update) {
+				MakeRoom(movie, list, count + 1);
+			}
 			list.Invoke("InvalidateData");
+			if (update) {
+				REX::INFO("UiMainMenuEntry: the update row is in the main menu");
+				return;  // our entry's listener hears the whole list
+			}
 			GValue onPress;
 			movie->CreateFunction(&onPress, handler);
 			const std::array<GValue, 2> listen{ GValue(ITEM_PRESS), onPress };
@@ -371,6 +442,7 @@ namespace UiMainMenuEntry
 	void Install()
 	{
 		label = Text::Get("mainmenu.entry");
+		updateLabel = Text::Get("mainmenu.update");
 		Hook(mainMenu, RE::VTABLE::MainMenu[0].address(), &MainMenuAdvance, &MainMenuDestroy);
 		Hook(pauseMenu, RE::VTABLE::PauseMenu[0].address(), &PauseMenuAdvance, &PauseMenuDestroy);
 	}

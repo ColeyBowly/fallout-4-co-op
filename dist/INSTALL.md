@@ -20,6 +20,16 @@ Always start the game with F4SE (`f4se_loader.exe`, or your mod manager's F4SE l
 
 The mod checks this at start-up. With a game version the mod does not know (the old-gen 1.10.163, a newer patch), or with a cut-off Address Library file, a box says what is wrong and the mod is off for that launch. Without the Address Library's file for 1.11.240 (`version-1-11-240-0.bin` in `Data\F4SE\Plugins`, deployed by your mod manager), F4SE itself says so before the mod loads ("address library needs to be updated") and turns the mod off. Either way F4SE may then ask whether to go on: choose the answer that keeps playing, and the game starts without the mod. When the mod loads, the first lines of `F4Multiplayer.log` always name the game version, the F4SE version, the Address Library file and whether Steam is running.
 
+## Updating from the game
+
+The main menu shows **UPDATE MOD** when a newer version is out. Press it, then *Update now*: the new version is downloaded
+from the mod's page on GitHub, checked, and put in place. Quit the game and start it again to use it. Your settings and
+saves stay as they are. Friends who play together update the same way; the multiplayer menu has *Check for updates* too.
+
+- **Mod Organizer 2** keeps the mod's files itself, so the button opens the download page instead. Install the new zip there.
+- **Vortex** may say that files were changed outside of it. Keep the changed files, or it puts the old version back.
+- To have the mod never ask GitHub on its own, set `bCheckForUpdates = false`.
+
 ## Older versions of the game
 
 The mod is built for and tested in Fallout 4 1.11.240. It does not run in 1.10.980 and 1.10.984 yet. There it only compares the game's code with what it needs, writes the result to `F4Multiplayer.log` and stays off. It also loads in 1.11.169, 1.11.191 and 1.11.221, as an experiment. Two players have played a short test in 1.11.191. **The other two have only had a short test alone.** Back up your saves first.
@@ -39,6 +49,7 @@ To share a mod's content, everyone needs the same version of that mod. What come
 - **[Sim Settlements 2](https://www.nexusmods.com/fallout4/mods/47976)** partly works. Friends see the plots, but many buildings are still incomplete on their screen.
 - **[New Equipment Overhaul (NEO)](https://www.nexusmods.com/fallout4/mods/65761)** has a known problem. Friends may see your character without armor.
 - **[Fusion Vehicles](https://www.nexusmods.com/fallout4/mods/112130)** has a known problem. You can drive, but the vehicle is invisible.
+- **Mods that replace the dialogue menu** (Extended Dialogue Interface, Full Dialogue Interface) are not tested yet. They need the version for your game. Friends beside you may not see your answers while you use one.
 - **Fallout: London** doesn't work yet, because it needs Fallout 4 1.10.163.
 
 ## Linux and Steam Deck
@@ -168,7 +179,7 @@ you pick another.
 - *Playing together*: `bVatsSkipsFriends`, `bVatsSkipsFriendsCompanions`, `bLendPowerArmor`,
   `bPutAwayOwnSettlements`, `bPutAwayWalkThrough` (from your next session), `bHideTutorials`.
 - *Sharing*: `bSyncQuests`, `bSharedRadiants`, `bShareMap`, `bSyncTime`, `fXpShare`.
-- *Game*: `bFastLoading`, `bRunInBackground`, `bForceSteamRelay` (from your next session), `sPlayerName` (your character's name or your Steam name, from your
+- *Game*: `bFastLoading`, `bRunInBackground`, `bCheckForUpdates`, `bForceSteamRelay` (from your next session), `sPlayerName` (your character's name or your Steam name, from your
   next session; a name of your own is written in the ini), `sLanguage` (from the next start of the game).
 - *Password*: `sPassword`. The hotkeys are on the main page's *Keybinds*.
 - *Session options*, which count at once in the session you host, but for the ones marked *: *Session and story* (`iMaxPlayers`, `bSaveSession`, `sStory`*,
@@ -418,6 +429,8 @@ These change only your own game. Set them as you like; friends don't need the sa
   Fallout 4 can freeze, crash or stay silent then.
 - `bRunInBackground` (true): your game keeps running when you alt-tab, while you are in a session or from the moment
   you start hosting or accept a join (so the main menu and the load before it go on too).
+- `bCheckForUpdates` (true): at the main menu, the mod asks its page on GitHub once whether a newer version is out. When
+  one is, the main menu has an *UPDATE MOD* row (*Updating from the game*, below).
 - `bForceSteamRelay` (false): on, all your Steam connections go through Steam's relays, joining and hosting, so no other
   player can see your IP address. It can be slower. Off, that holds only with players who aren't your Steam friends. It
   counts from your next session, and not for joins by address.

@@ -784,6 +784,18 @@
   `ownerRate= ownScaled= ownScale=`; the log line `Puppets: our game runs at x0.30, its owner's runs it at x1.00:
   ...'s animation is stepped x3.33` marks a puppet's change of scale.
 
+## Updating from the main menu (src/UpdateRules.h, src/Updater.cpp)
+
+At the main menu the mod asks GitHub once whether a newer release is out (`bCheckForUpdates`): `mod-files.txt` of the latest release, a
+version and a list of files with their SHA-256 and size. Only then does an UPDATE MOD row stand under MULTIPLAYER. "Update now" gets
+`mod-files.bin`, the same files one after another, and checks every one before anything is touched. Paths outside the mod's own folders
+and any `.ini` are refused whatever the list says. The new files are written beside the old, the old are renamed `*.f4mp-old` (Windows allows
+that for the DLL in use), and if one fails all are put back. The next start clears the old ones away. The connection is HTTPS by Windows' own
+WinHTTP, loaded from System32; nothing about the player is sent. The release's own hashes catch a damaged download, not a taken-over GitHub
+account: nothing is signed yet. Under Mod Organizer 2 the files aren't where the game sees them, so the row opens the download page.
+The list of the main menu has nine rows; `UiMainMenuEntry`'s MakeRoom gives it a tenth, or Quit would be out of sight.
+`tools\package.ps1` writes the two files, `tools\publish.ps1` puts them on a release. Dev: `updater from <address>`, `ask`, `get`.
+
 ## Other versions of the game (src/GameVersions.h, src/EngineCheck.h, src/EngineIds.h)
 
 The mod is tested in 1.11.240 only. In the versions `GameVersions::EXPERIMENTAL` lists it also loads, as an experiment
@@ -6169,6 +6181,19 @@ played alone. Read in the game's data: 520 player talks of 81 quests with such a
 and 100 have neither and are left alone. No stage found that only such a talk can set and that a shared quest needs later without
 the friend's game having it: what is left is payments and choices that are each player's own.
 
+### A scene goes on where it was when its NPCs change hands (src/game/SceneFollow.h, SceneSync.cpp)
+
+A shared quest's scene of NPCs starts in every game, but only the game that runs its NPCs plays it: the copies elsewhere run no AI, so
+the scene there stands in its first phase. When that player went far ahead or stayed far behind, the other game took the NPCs over
+with its own scene still at the start: on the walk from Concord to Sanctuary Preston's people turned back.
+The game that runs an NPC of a scene tells the phase it is in (`kScenePhase` 294: on a change, and every 10 s) and that it is over. The
+others keep the last word on 64 scenes, and use it once they run one of the scene's NPCs with its 3D here: their copy is moved on
+(`startPhase`, which the scene's next update goes to), started there, or ended (`SetSceneActive(false)`). Never back: whoever is
+further is right. Ends come first, since a scene's end starts the next. A scene that only stopped because its NPCs left is not told as over.
+Followed are scenes of a quest whose scenes are shared (`QuestSync::SharesScenesOf`), with no part for the player, that
+neither repeat, are a random pick, nor speak on the radio. Many scenes list no actors of their own: the cast is read from their actions too.
+Gap: whoever joins with a save in the middle of a scene the others have long finished hears no "over" of it. Dev: `scenes of <scene>`.
+
 ### A scene another game's NPCs play is stopped here (src/game/ForeignScene.h, Dialogue.cpp)
 
 A shared quest's stage runs its fragment in every game, and a scene's start conditions hold in every game the quest has
@@ -7379,7 +7404,9 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   does, and as it dies or is gone: each game forgets the seat on the owner's change itself. It keeps 1024 at most, and one past
   that is not told on. Not in the session file. A copy takes the seat with a stand-in's pick, ways in and waits
   (`StandInSeat::Pick`, `Choose`), and gets up at the word, as its owner's copy walks, or as another game runs it (one ours runs now is left to its own AI). One in a scene
-  or a talk in this game, in ambush furniture or down is left alone, and so is one that sat down with no word of a seat.
+  or a talk with this game's player, in ambush furniture or down is left alone. A scene of NPCs alone is no reason: a copy's scene stands
+  still here, and one would otherwise stand or half sit for as long as it lasts (`InOurScene`). One that rests in furniture for 3 s with no word
+  of a seat, its owner's standing still, is stood up (`NpcSeatCopy::SitsUnasked`): this game's own AI had sat it down before.
   The game's half is `NpcSync` (`TellSeat` beside the ambush look, every 250 ms; `StepSeat` for each copy it mirrors), and what
   it shares with a friend's stand-in is `Seats` (reading, finding and checking furniture). `NpcSeatCopy.h` holds what of it needs
   no game. Whether the owner's copy walks goes by the places in its states, not by the speed they say, and one that sits is walked
@@ -7407,7 +7434,7 @@ game, and a friend who arrives later sees the hulk too (`destruct near` reads de
   that runs the NPC tells each that began, of a plugin file and on nobody else (one on two actors is a kill move or a grab), and
   the end of one that no other follows: 12 a second at most, where a full market has about one in four seconds. The server takes it from the
   NPC's owner, not for a dead one, passes it on and keeps nothing, so a joiner misses a pose already held. A copy plays the same
-  idle, its own conditions off, if it is free within 3 s: alive, up, at no work spot, in no scene or talk here and not held but for a
+  idle, its own conditions off, if it is free within 3 s: alive, up, at no work spot, in no scene or talk with our player here and not held but for a
   seat. A figure made anew plays it again for 10 minutes (hands up lasts); a copy whose owner's walks 1.5 s after it began is done with it. One that this
   game's own script began on the copy within 3 s is not played twice. `net status`: `npcIdles=` told/heard/played/stopped,
   `npcIdlesLeft=` (over the 12), `npcIdlesKept=`. The console's `<ref>.playidle IdleClapping` in the running game tries it.
@@ -11005,6 +11032,7 @@ game trusts that connection, and `Welcome::hostId` names it.
 | `kRevived` | a friend helping a downed player up | a known player, not the sender, whose last status says they are down (`PlayerStatus::downed`), and the helper within 2048 units of them in the same space (`HELP_UP_REACH`, as for hits); refusals logged once a connection | taken only from a friend whose stand-in is within 2048 units of our player in our cell or worldspace (`DownRules::HelpFromBeside`), and only while we are down: each help-up uses one of our revives | no |
 | `kKillMove` | the game that runs the attacker (its player, or an NPC it runs) | the event budget; an NPC attacker only from its owner; a victim not dead, within 4096 units of the reporter where another game that ran it last had it (`KILL_MOVE_REACH`); an actor id, never the attacker, and a plugin file's idle | played only on our copies of both, loaded, alive, within 1024 units of each other and in no pair already; the victim's death waits at most 8 s for it | no |
 | `kNpcIdle` (292, both ways) | the game that runs the NPC | the event budget; only from the NPC's owner, the NPC not dead; a plugin file's idle or 0 (stopped); goes on as the sender's; not kept | played only on a copy, alive, up, in no scene or talk of its own | no |
+| `kScenePhase` (294, both ways) | the game that runs the scene's NPCs | the event budget; a plugin file's form, a phase up to 1000; goes on as the sender's; not kept (said again every 10 s) | used only on a scene of a shared quest with no part for the player, once our game runs one of its NPCs, and never to go back | no |
 | `kLaidMines` (293, both ways) | any player, of the mines they have laid: all of them each time | the event budget; at most 16, each a plugin's object in one space, a place in the world and finite angles; goes on as the sender's; not kept (said again every 10 s) | only models, in our own space within 8000 units; nothing in the world or the save changes | no |
 | `kPlayerGrab` | the game that runs the NPC that grabs | the event budget; a beginning only from the NPC's owner, the NPC not dead, the victim another player here within 32768 units of the reporter, in the same space (`HIT_REACH`, as for hits); an NPC's id and a plugin file's idle; an end is passed on as it comes, and ends only the same player's grab with its number; a refusal only from the victim, to the runner alone; a kill move only while the host's rule is on | played only on a copy the sender runs, loaded, alive, within 1024 units and in no pair already; on our own player only while free to be grabbed and 3 s after the last; a kill move only with a blow that our own game finds would put our player down; ended after 10 s whatever comes | no |
 | `kPlayerVitals` | each player's own game | the event budget; health finite and not negative; the sender's own id; only while the host's kill moves are on | only whether a creature we run asks for a kill move on that player; their own game judges the blow again | no |

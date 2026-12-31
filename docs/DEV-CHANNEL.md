@@ -33,6 +33,9 @@ game's own code can:
   actor's place, heading or size. `tools/rig/repro/standin-gun-parts.sh` compares the two by part name. A
   holstered gun is not shown by the game, and its moving parts (bolt, magazine, releases) rest elsewhere on a
   stand-in until it is drawn: compare drawn guns.
+- **Scenes and updates:** `scenes [radius]` lists the NPCs in a scene, its phase and who runs them; `scenes of <scene>` says whether
+  SceneSync follows it, its phase here and its cast. `updater [ask|get|from <address>]` is the main menu's UPDATE MOD: `from` takes a
+  folder served on this PC (`python -m http.server`, with `mod-files.txt` and `mod-files.bin`) instead of GitHub.
 - **Find enemies:** `enemies [radius]` lists the actors near the player that are hostile to it, or
   fighting a player, nearest first: whether the player can see each one (`los`), what it fights as a
   session player number (`targetPlayer`, the same in every game, where a friend's stand-in has another

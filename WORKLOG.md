@@ -251,8 +251,8 @@ What was changed and decided in this project, newest first. Local only: nothing 
   Step" begun and the first mark of "Sanctuary" (000AD463) set in both, within 12 s. That run was the friend's game running the group: the host was
   left in the museum by the test script and brought after them. A run with the host's game running four of them went well up to the bridge.
 - Poses: none stuck. But Jun, Mama Murphy and Sturges sat down on the ground in Sanctuary in the friend's game while the host's copies of Jun and
-  Mama stood and Sturges hung half seated, 15 s or more; once Sturges got up both were alike again. The host had heard of the seats. Open.
-- Open: once the host's game has unloaded the group (seen with both players about 8000 units behind, and with the host alone about 10000 off), the
+  Mama stood and Sturges hung half seated, 15 s or more; once Sturges got up both were alike again. The host had heard of the seats. Fixed since, see below.
+- Fixed since, see below: once the host's game has unloaded the group (seen with both players about 8000 units behind, and with the host alone about 10000 off), the
   friend's game runs them, with its own copy of the walk's scene still at its start: four of them turn back to Concord, and the two games have the
   group in different places meanwhile. Each game plays its own copy of a scene and nothing tells the other how far it is. A fix has to tell the scene's phase
   when an NPC is let go, and bring the other copy on to it or wait while that copy is behind; the engine's way to do that was not looked into far enough.
@@ -285,6 +285,26 @@ What was changed and decided in this project, newest first. Local only: nothing 
 - Snapping: a friend's floor and wall snap to the host's floor; the floor was built and stood there in both games. SYNCED.md said they didn't. New hooks written for it
   never fired, and it works the same without them, so they were taken out again. Not tried: conduits, fences, roofs.
 
+### Preston's group no longer turns back, and NPCs sit as they do in the game that runs them
+- The game that runs a scene's NPCs now tells the others how far the scene is; whoever takes the NPCs over goes on from there (`kScenePhase` 294).
+- Seen in two real games, both ways round: both players left behind in Concord, the friend's game took Preston's group over in phase 10 instead of 3 and
+  nobody turned back; the stop at the statue changed hands in the middle and went on; the walk ended in Sanctuary, and as the host took the settlers
+  over there, its leftover walk was ended and they stayed. Starting a scene that never began here was only seen in unit tests.
+- Sitting: a copy whose own scene stood still here was never put in its seat. It is now. Seen in Sanctuary: Sturges, Mama Murphy and Jun sat down
+  and got up within a moment of the game that ran them. New: a copy that sits while its owner's stands is stood up after 3 s (tried by
+  putting Sturges in a chair by hand).
+- Left as it is: a settler whose place differs by more than 4096 units between the two saves (Marcy, 5267) lives their own life in the friend's game
+  until the player who runs them is near. Upstream's rule. Jun once stuck behind a guard rail in the host's own game: the game's own path finding.
+
+### Updating from the main menu
+- UPDATE MOD stands under MULTIPLAYER when a newer release is out. It downloads the files, checks each, swaps them while the game runs; the next start is the
+  new version. Settings are never touched. Mod Organizer 2 users get the download page instead.
+- Tested in one real game against a local folder as the release: the row, the page, a damaged download (nothing changed), the update (26 files swapped,
+  the settings file the same to the byte), the restart (new files in use, old ones cleared). Quit had been pushed out of the menu's nine rows: there are ten now.
+- Against the real GitHub only "no release is out" was seen: the repository is private and has no release. `tools/publish.ps1` makes one; it waits for Cole.
+- Not tried: a real download over the internet, Vortex, Mod Organizer 2, a mouse click on the tenth row.
+
 ### Next
 1. A session with a friend over Steam.
-2. Bring a friend's copy of a scene on when it takes the scene's NPCs over (Preston's group on the way to Sanctuary), and copies sitting on the ground.
+2. Cole's OK to make the repository public and publish 0.45.0, which the update button needs.
+3. Dialogue mods (XDI, Full Dialogue Interface): try them, and show friends the choices with them as well.

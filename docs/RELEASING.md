@@ -4,6 +4,12 @@ Builds go to GitHub freely and to Nexus rarely, as settled versions in batches, 
 decides. Until 0.7.1 every Nexus upload was quarantined and needed a support email; 0.8.7, the first
 without the dedicated server's `F4MPServer.exe` (that stays on GitHub), passed the scan on its own.
 
+## Sole Survivors: `tools/publish.ps1`
+
+This fork's releases are made by `tools\package.ps1` and then `tools\publish.ps1`, which shows what it would publish and does so only
+with `-Publish`, on Cole's word. A release holds the zip and `mod-files.txt` / `mod-files.bin`, which the main menu's UPDATE MOD reads: without
+those two, players are offered no update. The rest of this page is upstream's.
+
 ## Release candidates
 
 A version is first published as a GitHub pre-release tagged `vX.Y.Z-rcN`. Players who want the fixes

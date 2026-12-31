@@ -16,6 +16,8 @@
 
 #include <random>
 
+#include "Updater.h"
+#include "game/SceneSync.h"
 #include "game/ActivateWatch.h"
 #include "game/AimCheck.h"
 #include "game/ArmPose.h"
@@ -1496,6 +1498,10 @@ namespace DevCommands
 			if (!player || !player->GetParentCell() || !tes) {
 				return "error: not in game";
 			}
+			if (a_args.starts_with("of ")) {
+				const auto id = ParseHex(a_args.substr(3));
+				return id ? SceneSync::Describe(*id) : "error: usage: scenes [radius] | of <scene>";
+			}
 			const float radius = ParseFloat(a_args).value_or(3000.0f);
 			std::string out;
 			int         count = 0;
@@ -1506,8 +1512,8 @@ namespace DevCommands
 					const auto base = actor->GetObjectReference();
 					const auto quest = scene->parentQuest;
 					const auto sid = NpcSync::SessionId(actor->GetFormID());
-					out += std::format("{}{:08X} '{}' scene={:08X} sceneFlags={:X} quest={:08X} sid={:08X} session={} owner={} dead={} dist={:.0f} kind={}", count ? "; " : "", actor->GetFormID(),
-						base ? RE::TESFullName::GetFullName(*base) : ""sv, scene->GetFormID(), scene->flags, quest ? quest->GetFormID() : 0, sid, scene->GetFormID() == QuestSync::SessionScene(),
+					out += std::format("{}{:08X} '{}' scene={:08X} phase={} active={} sceneFlags={:X} quest={:08X} sid={:08X} session={} owner={} dead={} dist={:.0f} kind={}", count ? "; " : "", actor->GetFormID(),
+						base ? RE::TESFullName::GetFullName(*base) : ""sv, scene->GetFormID(), static_cast<std::int32_t>(scene->currentActivePhase), scene->niFlags.flags & 1, scene->flags, quest ? quest->GetFormID() : 0, sid, scene->GetFormID() == QuestSync::SessionScene(),
 						NpcSync::Owner(sid), actor->IsDead(false), actor->data.location.GetDistance(player->data.location), QuestSync::Kind(quest));
 					++count;
 				}
@@ -6548,6 +6554,24 @@ namespace DevCommands
 			return result.written ? "report=" + result.shown : "error: " + result.error;
 		}
 
+		// updater [ask | get | from <address>]: the update button without the menu, and where this run looks for a release (a folder
+		// served on this machine, to try an update out; dev channel only, as every command here).
+		std::string UpdaterCommand(std::string_view a_args)
+		{
+			const auto args = SplitArgs(a_args);
+			if (args.size() == 2 && args[0] == "from") {
+				Updater::SetSource(args[1]);
+			} else if (args.size() == 1 && args[0] == "ask") {
+				Updater::Ask();
+			} else if (args.size() == 1 && args[0] == "get") {
+				Updater::Get();
+			} else if (!args.empty()) {
+				return "error: usage: updater [ask | get | from <address>]";
+			}
+			const auto now = Updater::Now();
+			return std::format("stage={} version={} percent={} offers={}", static_cast<int>(now.stage), now.version, now.percent, Updater::Offers());
+		}
+
 		// crashtest <read|write|cpp|stack|abort|terminate> [thread]: crashes the game on purpose, for the crash report's rig test (CrashReport.h).
 		// On the main thread (this handler runs there; the channel then times out waiting for it), or with `thread` on a
 		// plain thread made for it. cpp always takes a thread of its own: the channel's and the frame's guards would catch a
@@ -6921,6 +6945,7 @@ namespace DevCommands
 			Entry{ "storage", StorageCommand },
 			Entry{ "crashtest", CrashTest },
 			Entry{ "report", BugReportCommand },
+			Entry{ "updater", UpdaterCommand },
 		};
 	}
 

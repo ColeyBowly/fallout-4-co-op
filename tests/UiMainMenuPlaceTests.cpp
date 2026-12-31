@@ -44,3 +44,15 @@ TEST("main menu entry: Load is found whatever its case")
 	constexpr std::array entries{ Entry{ "$Load", 4 }, Entry{ "$SETTINGS", 8 } };
 	CHECK(InsertAt(entries) == 1u);
 }
+
+TEST("main menu entry: the update row goes right under ours, once, and not without ours")
+{
+	using UiMainMenuPlace::InsertUpdateAt;
+	using UiMainMenuPlace::UPDATE_INDEX;
+	constexpr std::array ours{ Entry{ "$LOAD", 4 }, Entry{ "MULTIPLAYER", ENTRY_INDEX }, Entry{ "$SETTINGS", 8 } };
+	CHECK(InsertUpdateAt(ours) == 2u);
+	constexpr std::array both{ Entry{ "$LOAD", 4 }, Entry{ "MULTIPLAYER", ENTRY_INDEX }, Entry{ "UPDATE MOD", UPDATE_INDEX }, Entry{ "$SETTINGS", 8 } };
+	CHECK(!InsertUpdateAt(both));
+	constexpr std::array none{ Entry{ "$LOAD", 4 }, Entry{ "$SETTINGS", 8 } };
+	CHECK(!InsertUpdateAt(none));
+}

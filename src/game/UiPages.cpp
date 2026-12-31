@@ -41,6 +41,7 @@
 #include "steam/Steam.h"
 #include "steam/SteamTransport.h"
 #include "Text.h"
+#include "Updater.h"
 
 #include <filesystem>
 #include <fstream>
@@ -106,6 +107,7 @@ namespace UiPages
 		// UiHold): the box is one of the game's menus, and is shown once the UI has settled, from Frame.
 		bool                openWaiting = false;
 		bool                keyWaiting = false;  // the same for the panel, asked for with the menu key
+		bool                updateAsked = false;  // the panel opens on the update's page
 		bool                chatAsked = false;  // the panel opens on the chat, not on the main page
 		std::chrono::steady_clock::time_point chatOpened{};
 		std::string         typedChat;  // kept when the box is closed without sending; never logged
@@ -190,6 +192,8 @@ namespace UiPages
 		std::uint64_t     reportAskShowing = 0;
 		std::string       reportBody;
 		Clock::time_point nextReportCheck{};
+		std::string       updateBody;  // the update's page as it was drawn, "" while another shows; redrawn as it changes
+		Clock::time_point nextUpdateCheck{};
 		bool modsShowing = false;  // the Mods page is the one showing, in the panel
 		std::string modsBody;      // what it says, to redraw when the host's answer changes that
 		Clock::time_point nextModsCheck{};
@@ -203,6 +207,7 @@ namespace UiPages
 			listeningFor = -1;    // ShowKeybinds says so after this
 			voiceShowing = false; // ShowGroup says so after this
 			modsShowing = false;  // ShowMods says so after this
+			updateBody.clear();   // ShowUpdate says so after this
 			reportShowing = false;  // ShowFriendReport says so after this
 			reportAskShowing = 0;   // ShowReportAsk says so after this
 			// The panel: no limit on buttons, and the first, the page's way back (see ShowPaged), is Esc rather than a row.
@@ -463,7 +468,7 @@ namespace UiPages
 			}
 			// A friend's question for our log, and ours on its way, each have a row.
 			const auto question = FriendReports::Waiting();
-			return now + std::format("\n{} {}", question ? question->serial : 0, FriendReports::Sending());
+			return now + std::format("\n{} {} {}", question ? question->serial : 0, FriendReports::Sending(), Updater::Offers());
 		}
 
 		void Host()
@@ -1228,6 +1233,67 @@ namespace UiPages
 			reportAskShowing = asked;
 		}
 
+		// The update button's page (Updater.h).
+		std::string UpdateBody()
+		{
+			using Updater::Stage;
+			const auto now = Updater::Now();
+			const auto say = [&](std::string_view a_key) {
+				return Text::Format(a_key, { { "version", now.version } });
+			};
+			switch (now.stage) {
+			case Stage::kOut:
+				return Text::Format("update.out", { { "version", now.version }, { "own", Text::OwnVersion() } }) + (Updater::ManagedElsewhere() ? "\n\n" + Text::Get("update.managed") : "");
+			case Stage::kGetting:
+				return Text::Format("update.getting", { { "version", now.version }, { "percent", now.percent } });
+			case Stage::kPlacing:
+				return Text::Get("update.placing");
+			case Stage::kDone:
+				return say("update.done");
+			case Stage::kUnreached:
+				return Text::Get("update.unreached");
+			case Stage::kDamaged:
+				return Text::Get("update.damaged");
+			case Stage::kNotPlaced:
+				return Text::Get("update.not_placed");
+			case Stage::kCurrent:
+				return Text::Format("update.current", { { "version", Text::OwnVersion() } });
+			default:
+				return Text::Get("update.asking");
+			}
+		}
+
+		void ShowUpdate()
+		{
+			using Updater::Stage;
+			const auto          stage = Updater::Now().stage;
+			const auto          body = UpdateBody();
+			std::vector<Button> rows{ { Text::Get("menu.back"), ShowMain } };
+			const bool          busy = stage == Stage::kAsking || stage == Stage::kGetting || stage == Stage::kPlacing;
+			if (Updater::Offers() && !busy && stage != Stage::kDone) {
+				if (!Updater::ManagedElsewhere()) {
+					rows.push_back({ Text::Get("update.now"), [] {
+										Updater::Get();
+										ShowUpdate();
+									} });
+				}
+				rows.push_back({ Text::Get("update.page"), [] {
+									Updater::OpenPage();
+									nextPage.keepRow = true;
+									ShowUpdate();
+								} });
+			} else if (!busy && stage != Stage::kDone) {
+				rows.push_back({ Text::Get("menu.update"), [] {
+									Updater::Ask();
+									ShowUpdate();
+								} });
+			} else {
+				rows.push_back({ Text::Get("menu.close"), {} });
+			}
+			Show(body, std::move(rows));
+			updateBody = body;
+		}
+
 		void ShowAbout()
 		{
 			std::ifstream in{ Platform::GamePath("Data/F4SE/Plugins/F4Multiplayer/about.txt"), std::ios::binary };
@@ -1551,6 +1617,15 @@ namespace UiPages
 			}
 			entries.push_back({ Text::Get("menu.bug_report"), [] { WriteBugReport(ShowMain); }, Text::Get("menu.bug_report_hint") });
 			entries.push_back({ Text::Get("menu.settings"), [] { ShowSettings(0); } });
+			if (AtMainMenu()) {
+				entries.push_back({ Updater::Offers() ? Text::Format("menu.update_to", { { "version", Updater::Now().version } }) : Text::Get("menu.update"), [] {
+									   if (!Updater::Offers()) {
+										   Updater::Ask();
+									   }
+									   ShowUpdate();
+								   },
+					Text::Get("menu.update_hint") });
+			}
 			if (inPanel) {
 				entries.push_back({ Text::Get("menu.keybinds"), [] { ShowKeybinds(-1, {}); } });
 				entries.push_back({ Text::Get("menu.about"), ShowAbout });
@@ -2189,6 +2264,16 @@ namespace UiPages
 		}
 	}
 
+	void OpenAtUpdate()
+	{
+		if (inPanel && UiPanel::Showing()) {
+			ShowUpdate();
+		} else {
+			updateAsked = true;
+			UiMainMenuEntry::OpenPanel();
+		}
+	}
+
 	void OpenInPanel()
 	{
 		inPanel = true;
@@ -2197,6 +2282,10 @@ namespace UiPages
 			return;
 		}
 		pendingHost.reset();
+		if (std::exchange(updateAsked, false)) {
+			ShowUpdate();
+			return;
+		}
 		if (std::exchange(chatAsked, false)) {
 			// A page first: the movie sizes the dialog by the one under it.
 			Show(Text::Get("chat.hint"), { { Text::Get("menu.close"), {} } });
@@ -2479,6 +2568,13 @@ namespace UiPages
 					if (const auto question = FriendReports::Waiting(); !question || question->serial != reportAskShowing) {
 						ShowReportAsk();  // over, or another's: never under the same buttons
 					}
+				}
+			}
+			if (inPanel && !updateBody.empty() && Clock::now() >= nextUpdateCheck) {
+				nextUpdateCheck = Clock::now() + 200ms;
+				if (UpdateBody() != updateBody) {
+					nextPage.keepRow = true;
+					ShowUpdate();
 				}
 			}
 			if (inPanel && buildersShowing && !pendingHost && Session::BuildersSerial() != buildersDrawn) {

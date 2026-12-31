@@ -35,6 +35,9 @@ namespace UiPages
 	// A friend's invite was accepted at the main menu: the party's page, in the panel beside the menu.
 	void OpenAtParty();
 
+	// Main thread: the panel beside the main menu, on the update's page (Updater.h).
+	void OpenAtUpdate();
+
 	// From the panel's movie, on any thread: row a_row of page a_serial was pressed (rows leave out the page's way back).
 	void PanelPress(std::uint32_t a_serial, std::uint32_t a_row);
 

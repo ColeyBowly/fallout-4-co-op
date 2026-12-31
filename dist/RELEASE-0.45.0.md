@@ -14,6 +14,7 @@ The first version of Sole Survivors, built on F4Multiplayer 0.44.0. Everyone in 
 - **Limbs come off in every game,** not only in the game of whoever fired.
 - **Gun bashes show.**
 - **You see the mines your friends lay,** right where they are. Their blast already went off for everyone.
+- **Update from the main menu.** When a newer version is out, UPDATE MOD appears under MULTIPLAYER. It downloads, checks and installs it; start the game again and you have it. Your settings stay.
 - **Bug reports.** F1 > Write a bug report gathers what is needed into one file you can read first. After a crash, the next start tells you about it.
 
 ## Fixes
@@ -22,6 +23,8 @@ The first version of Sole Survivors, built on F4Multiplayer 0.44.0. Everyone in 
 - **Tutorial boxes no longer stop you in the middle of a session's fight.**
 - **Preston, or anyone leaving through a door beside both of you, could be pulled back out of it again and again.**
 - **A Talk that does nothing now says why:** who the NPC is talking to, or whom they are busy with.
+- **Preston's group no longer turns back to Concord** when the player they were with falls behind. Any scene of people walking and talking goes on where it was when another player's game takes over.
+- **NPCs sit down and get up together in every game,** also in the middle of a quest's scene.
 - **A new name for your character no longer ends the session.**
 
 Sole Survivors is based on [F4Multiplayer by Jolley71717](https://github.com/Jolley71717/F4Multiplayer) (GPL-3.0). [Report bugs here](https://github.com/ColeyBowly/fallout-4-co-op/issues/new?template=bug_report.yml).

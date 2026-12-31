@@ -204,6 +204,23 @@ if ($leaks) {
 }
 
 New-Zip $stage $zip
+
+# What the mod's own UPDATE MOD button downloads (src/UpdateRules.h): the same files, one after another, and a list of them.
+# Published beside the zip by tools\publish.ps1.
+if (-not $Nexus) {
+	$update = Join-Path $OutDir "$name-update"
+	New-Item -ItemType Directory -Force $update | Out-Null
+	$lines = @("version=$version")
+	$bin = [IO.File]::Create((Join-Path $update 'mod-files.bin'))
+	try {
+		foreach ($file in @(Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName)) {
+			$bytes = [IO.File]::ReadAllBytes($file.FullName)
+			$bin.Write($bytes, 0, $bytes.Length)
+			$lines += "file=$((Get-Sha256 $file.FullName).ToLowerInvariant()) $($bytes.Length) $($file.FullName.Substring($stage.Length + 1).Replace('\', '/'))"
+		}
+	} finally { $bin.Dispose() }
+	[IO.File]::WriteAllText((Join-Path $update 'mod-files.txt'), ($lines -join "`n") + "`n", [Text.Encoding]::ASCII)
+}
 $dllHash = Get-Sha256 (Join-Path $stage 'F4SE\Plugins\F4Multiplayer.dll')
 Remove-Item -Recurse -Force $stage
 

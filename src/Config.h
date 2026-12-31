@@ -283,6 +283,9 @@ namespace Config
 		// its tutorial boxes that come in a fight are notices (game/TutorialBoxes.h).
 		bool hideTutorials = true;
 
+		// At the main menu, the mod asks its page on GitHub once whether a newer version is out (Updater.h).
+		bool checkForUpdates = true;
+
 		// Locations a friend discovers show up on your map, ready for fast travel.
 		bool shareMap = true;
 
